@@ -3,6 +3,7 @@ deploy_versions/
 .temp/
 .rn_temp/
 tmp/
+tmp/cloudbase-export/
 node_modules/
 .DS_Store
 .swc
