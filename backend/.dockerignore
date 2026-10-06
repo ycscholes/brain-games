@@ -1,0 +1,15 @@
+.env
+.env.*
+.venv/
+data/
+tests/
+.pytest_cache/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets.json

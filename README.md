@@ -34,8 +34,8 @@ Cici的脑部锻炼是一个基于 Taro 和 React 的微信小程序脑力训练
 - 首页：游戏分类、搜索、训练摘要、推荐游戏和宠物入口。
 - 训练记录：统一保存游戏、分数、积分、难度、模式、时长和完成状态。
 - 宠物小院：使用训练积分领养和喂养宠物，详见[宠物模块说明](src/pages/pet/README.md)。
-- 云同步：本地数据发生变化后，通过 CloudBase 云函数同步用户快照。
-- 远程素材：宠物和食物等可复用图片存放于 CloudBase Storage，仓库仅保留源文件备份。
+- 云同步：本地数据通过 FastAPI HTTP 服务同步用户快照；失败时保留本地数据。
+- 远程素材：宠物、食物、音频和车辆图集由后端按版本化 `/assets/` 路径提供；用户上传文件仍按身份授权。
 
 积分换算、难度倍率、单局上限和宠物经济的权威规则见 [docs/points-economy.md](docs/points-economy.md)。
 
@@ -46,7 +46,8 @@ Cici的脑部锻炼是一个基于 Taro 和 React 的微信小程序脑力训练
 - TypeScript 5
 - SCSS、Tailwind CSS、weapp-tailwindcss
 - Jest
-- CloudBase 云函数、云存储和用户数据同步
+- FastAPI、PostgreSQL JSONB 和独立持久任务 worker
+- CloudBase 导出仅用于迁移与恢复；保留的旧云函数不参与小程序运行
 - 腾讯 AIArt 图生图（AI 自定义宠物）
 
 运行环境要求 Node.js 22，版本记录在 `.nvmrc`。
@@ -56,9 +57,10 @@ Cici的脑部锻炼是一个基于 Taro 和 React 的微信小程序脑力训练
 ```text
 src/pages/                    Taro 路由入口、游戏实现及对应说明
 src/utils/                    训练记录、积分、宠物存储、分享和资源预加载
-src/services/user-data/       本地数据仓库、事件通知和云同步
-src/config/                   远程素材地址解析
-cloudfunctions/               登录、读取与同步用户数据的云函数
+src/services/user-data/       本地数据仓库、事件通知和 HTTP 云同步
+src/config/                   后端 API 与远程素材地址解析
+backend/                      FastAPI、PostgreSQL、文件访问和持久任务 worker
+cloudfunctions/               保留的旧实现，供迁移回滚参考
 tests/unit/                   纯逻辑与存储单元测试
 docs/                         长期维护的全局规则和候选池
 docs/architecture.md          架构总览、依赖方向、生命周期和证据边界
@@ -77,15 +79,15 @@ nvm use
 npm install
 ```
 
-复制 `.env.example` 为 `.env.development.local`、`.env.production.local` 或 `.env.test.local`，再按目标环境填写配置。CloudBase 相关配置包括：
+复制 `.env.example` 为 `.env.development.local`、`.env.production.local` 或 `.env.test.local`，再按目标环境填写：
 
-- `TARO_CLOUD_ENV_ID`
-- `TARO_CLOUD_STORAGE_BUCKET`
-- `TARO_REMOTE_ASSETS_PUBLIC`：生产素材桶确认“所有用户可读”后设为 `true`
+- `TARO_API_BASE_URL`：FastAPI 服务的基础 HTTPS 地址
+- `TARO_ASSET_BASE_URL`：静态素材服务的基础地址；未单独使用 CDN 时与 API 地址相同
+- `TARO_DEV_IDENTITY`：仅供本地 H5 使用，生产构建会忽略
 
-AI 自定义宠物的 `customPetWorker` 需要可调用腾讯混元生图 `ImageToImage` 的服务身份。推荐给云函数绑定最小权限角色；也可在函数环境变量中配置 `TENCENTCLOUD_SECRET_ID`、`TENCENTCLOUD_SECRET_KEY` 和可选的 `TENCENTCLOUD_AI_REGION`。
+后端运行变量、开发身份开关和微信 AppSecret 只配置在被 Git 忽略的 `backend/.env`。不要在小程序配置、文档或提交中加入 `WECHAT_APP_SECRET`、JWT 密钥或数据库口令。当前未配置外部 AI 服务时，新建宠物生成返回服务不可用且不扣积分；已保存宠物仍可预览、领养和取消。
 
-不要在文档或提交中写入真实标识、密钥或云环境名称。微信小程序 App ID 写入被忽略的 `project.private.config.json`，云环境配置只写入 `.env.*.local`。提交前运行 `npm run secrets:check`；本地提交钩子和 GitHub Actions 会重复执行检查。
+微信小程序 App ID 写入被忽略的 `project.private.config.json`。提交前运行 `npm run secrets:check`；本地提交钩子和 GitHub Actions 会重复执行检查。
 
 ## 开发命令
 
@@ -100,15 +102,13 @@ npm test                # 默认快速确定性测试（排除认证套件）
 npm run test:puzzle-certification # 车阵突围完整题库认证（按触发条件运行）
 npm run verify          # 快速测试、类型、lint、素材、音频、密钥与 diff 检查
 npm run assets:check    # 校验 CloudBase 远程图片备份
-npm run assets:upload   # 上传远程图片，需要有效云环境配置
-npm run deploy:cloudfunctions # 部署云函数与自定义宠物恢复定时器
 ```
 
-部署脚本会使用 `Nodejs20.19` 部署自定义宠物 Worker、把超时设为 900 秒，并确保恢复函数每五分钟运行一次。
+小程序和 H5 的生产构建都使用仓库的 `dist/` 输出目录，请顺序运行，不要并发构建。旧 CloudBase 部署脚本保留为迁移前版本的历史材料；新客户端运行不依赖 `wx.cloud`。
 
 宠物素材使用 `config/remote-assets.json` 中的版本化目录。替换图片时应提升版本号并上传到新目录，不要覆盖线上同一路径文件，以避免 CDN 和客户端继续使用旧缓存。
 
-`TARO_REMOTE_ASSETS_PUBLIC` 默认保持 `false`。只有 CloudBase 存储规则已成功切换为公有读并验证匿名访问后才能启用；部分套餐不允许修改存储安全规则，此时继续使用自动续期的临时链接。
+本地 FastAPI、恢复、Compose 部署、健康检查和切换步骤见[后端运行与迁移指南](docs/backend-migration.md)及[后端 README](backend/README.md)。生产 API 必须通过外部 HTTPS 反向代理提供；小程序平台的 request、uploadFile 和 downloadFile 域名需配置为已备案且合法的 HTTPS 域名。
 
 提交代码前至少运行与改动相关的检查。项目禁止显式 `any`，异步调用需要遵守项目规则校验器的错误处理约束。
 
@@ -126,7 +126,7 @@ npm run deploy:cloudfunctions # 部署云函数与自定义宠物恢复定时器
 
 ## 远程图片
 
-会显著增加小程序包体的宠物、食物和复用图片存放在 `asset-backups/cloudbase-images/`，运行时通过 `src/config/remoteAssets.ts` 加载 CloudBase Storage 地址。
+会显著增加小程序包体的宠物、食物和复用图片源文件存放在 `asset-backups/cloudbase-images/`，运行时通过 `src/config/remoteAssets.ts` 请求后端的版本化 `/assets/` 路径。`assets:check` 检查仓库副本；本地检查不会上传或发布素材。
 
 新增或替换图片时：
 
@@ -139,6 +139,7 @@ npm run deploy:cloudfunctions # 部署云函数与自定义宠物恢复定时器
 
 - 根 README 负责项目总览与开发入口。
 - [架构指南](docs/architecture.md)是新 GPT session 的架构、生命周期和验证证据入口。
+- [后端迁移指南](docs/backend-migration.md)记录备份、恢复、本地运行、独立部署和回滚步骤。
 - [游戏模块契约](docs/game-module-contract.md)规定 route registration、gameCatalog、share metadata、pure logic、tests、points economy、gauntlet 和 result surface。
 - [验证与题库认证](docs/verification.md)记录默认测试、认证触发条件和证据边界。
 - [仓库清理清单](docs/repository-cleanup.md)记录仍有外部所有者的保留项和已完成的清理证据；Task 11 不删除其中的保留项。

@@ -15,9 +15,18 @@ describe("customPetFlowSteps", () => {
     expect(canGenerateCustomPet(false)).toBe(false);
   });
 
-  test("shows the backend unavailable reason with a readable fallback", () => {
+  test("maps known unavailability codes and hides unknown machine codes", () => {
     expect(getGenerationUnavailableCopy(false, "  暂无可用模型  ")).toBe("暂无可用模型");
-    expect(getGenerationUnavailableCopy(false, "  ")).toBe("AI 生成服务未配置，暂不可用。");
+    expect(getGenerationUnavailableCopy(false, "ai_not_configured")).toBe(
+      "AI 图片生成服务尚未配置，暂时无法生成新宠物。已有宠物仍可使用。",
+    );
+    expect(getGenerationUnavailableCopy(false, "generation_limit_reached")).toBe(
+      "自定义宠物生成次数已用完。",
+    );
+    expect(getGenerationUnavailableCopy(false, "unknown_internal_code")).toBe(
+      "AI 图片生成暂不可用，请稍后再试。",
+    );
+    expect(getGenerationUnavailableCopy(false, "  ")).toBe("AI 图片生成暂不可用，请稍后再试。");
     expect(getGenerationUnavailableCopy(undefined, undefined)).toBe("");
   });
 

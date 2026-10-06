@@ -32,3 +32,98 @@ node scripts/verify-cloudbase-backup.mjs tmp/cloudbase-export/<timestamp>
 ```
 
 此导出不是数据库原子快照：源环境在读取期间仍可写入。导出前后计数和对象元数据用于发现变化，但不能证明读窗口内没有等量更新。正式切换前应再次执行导出并记录截止时间。恢复时以 manifest 中的相对 `file` 路径、对象 `cloudPath` 映射和逐文件 SHA-256 为依据；失败记录在 `manifest.json` 与 `report.json` 中。
+
+## 后端本地运行
+
+后端目录提供 FastAPI 服务、PostgreSQL JSONB 文档存储、文件访问和持久任务 worker。原始 CloudBase 文档按原字段写入 `cloud_documents`，供业务读取的数据会解码 Extended JSON；原始备份格式不因此改变。API 与 worker 共用 `DATA_DIR`，公开 `assets/` 前缀用于版本化静态资源，`users/` 源图保持私有并通过授权 URL 读取。不要把整个存储目录配置成 Web 静态目录。
+
+使用 Python 3.14 和 PostgreSQL。建立后端环境并安装锁定依赖：
+
+```sh
+python3 -m venv backend/.venv
+backend/.venv/bin/python -m pip install -r backend/requirements-dev.txt
+cp backend/.env.example backend/.env
+```
+
+在被忽略的 `backend/.env` 中将 `DATABASE_URL` 指向一个专用本地数据库，设 `APP_ENV=development`，并只在本地显式设置 `DEV_AUTH_ENABLED=true`。启动 API 和 worker 使用两个终端：
+
+```sh
+cd backend
+.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+```sh
+cd backend
+.venv/bin/python -m app.worker
+```
+
+API 的 `GET /healthz` 会通过一次数据库查询检查服务可用性。H5 可配置 `TARO_API_BASE_URL=http://127.0.0.1:8000`、`TARO_ASSET_BASE_URL=http://127.0.0.1:8000` 和一个仅供开发的 `TARO_DEV_IDENTITY`。开发身份会生成 `dev_` 开头的合成用户，不是微信登录凭据；生产构建会忽略该身份，生产后端也拒绝开启开发身份。
+
+备份恢复 CLI 位于 `app.restore`。对独立空目标先验证备份，再 dry-run，最后恢复：
+
+```sh
+PYTHONPATH=backend backend/.venv/bin/python -m app.restore verify tmp/cloudbase-export/<timestamp>
+PYTHONPATH=backend backend/.venv/bin/python -m app.restore dry-run tmp/cloudbase-export/<timestamp> --database-url "$DATABASE_URL" --data-dir "$DATA_DIR"
+PYTHONPATH=backend backend/.venv/bin/python -m app.restore restore tmp/cloudbase-export/<timestamp> --database-url "$DATABASE_URL" --data-dir "$DATA_DIR"
+```
+
+恢复会拒绝包含后端记录或非空目标存储目录的目标。成功恢复后，逐集合核对文档数、身份与快照字段，并核对对象路径、文件数、字节数和 SHA-256；只看到恢复 CLI 成功不足以确认客户端引用均有效。
+
+## Compose 部署
+
+`compose.yaml` 启动 PostgreSQL 18、API 和独立 worker。数据库、导入文件和上传资源分别由名为 `postgres-data`、`app-data` 的 Docker 卷持久化。API 容器作为非 root 用户运行；API 与 worker 挂载同一个数据卷，worker 在 API 完成数据库初始化并通过健康检查后启动。数据库 5432 不发布到主机；API 只绑定主机回环地址的 8000 端口，供同机 HTTPS 反向代理连接。
+
+在服务器检出代码后，复制并安全填写被忽略的后端配置：
+
+```sh
+cp backend/.env.example backend/.env
+```
+
+配置 PostgreSQL 用户、数据库和 URL 安全的高熵 `POSTGRES_PASSWORD`，以及 `WECHAT_APP_ID`、`WECHAT_APP_SECRET`、至少 32 字节的随机 `JWT_SECRET`、`PUBLIC_BASE_URL=https://api.example.cn`。可用 `openssl rand -hex 32` 生成 URL 安全的随机密码和 JWT 值；把每次生成的结果直接保存在受保护的配置文件中，不要放入仓库或日志。设置 `CORS_ALLOWED_ORIGINS` 为 H5 网站的精确 HTTPS origin 数组；只运行微信小程序时可为空数组。Compose 会强制 `APP_ENV=production`、`DEV_AUTH_ENABLED=false`、容器内数据库地址和持久数据目录。后端生产校验会拒绝弱或默认 JWT 密钥、缺失微信凭据、HTTP 或 localhost 公网地址、开发身份或通配 CORS。
+
+由仓库根目录启动并检查：
+
+```sh
+docker compose --env-file backend/.env config
+docker compose --env-file backend/.env up -d --build
+docker compose --env-file backend/.env ps
+curl --fail http://127.0.0.1:8000/healthz
+docker compose --env-file backend/.env logs --tail=100 api worker
+```
+
+`docker compose config` prints resolved environment values. Run it only in a trusted terminal and do not save or share its output. For an initial data restore, keep the API and worker stopped until the target import has passed verification. Copy the final export to a protected server-side directory outside the repository, set `BACKUP_DIR` in the shell to that absolute directory, then run the CLI in a one-off API container so the database and file volume match the deployed services:
+
+```sh
+docker compose --env-file backend/.env build api
+docker compose --env-file backend/.env up -d db
+docker compose --env-file backend/.env run --rm --no-deps \
+  --volume "$BACKUP_DIR:/backup:ro" \
+  --entrypoint sh api -c 'python -m app.restore verify /backup'
+docker compose --env-file backend/.env run --rm --no-deps \
+  --volume "$BACKUP_DIR:/backup:ro" \
+  --entrypoint sh api -c 'python -m app.restore dry-run /backup --database-url "$DATABASE_URL" --data-dir "$DATA_DIR"'
+docker compose --env-file backend/.env run --rm --no-deps \
+  --volume "$BACKUP_DIR:/backup:ro" \
+  --entrypoint sh api -c 'python -m app.restore restore /backup --database-url "$DATABASE_URL" --data-dir "$DATA_DIR"'
+docker compose --env-file backend/.env up -d api worker
+```
+
+Review each summary before continuing. The target database and `storage/` directory must be empty; after restore, compare collection counts, user identities, snapshots, task states and object hashes before starting the public API.
+
+配置站点 DNS 指向服务器后，在 Compose 外配置 Caddy、Nginx 或等效代理，为 API 域名签发并自动续期 TLS 证书，再将 HTTPS 请求转发到 `127.0.0.1:8000`。代理需要允许最大 4 MiB 文件上传并转发 `Authorization`、`Content-Type` 与请求体。将 `PUBLIC_BASE_URL`、小程序构建的 `TARO_API_BASE_URL` 和 `TARO_ASSET_BASE_URL` 设为对外 HTTPS 服务地址；资产 base URL 不附加 `/assets`，客户端会在其后添加版本化路径。签名素材 URL 把短期 bearer-like token 放在路径中；Uvicorn 已关闭 access log，反向代理也必须对 `/api/files/signed/` 关闭访问日志或移除完整请求路径，避免记录 token 和其中的用户/资源标识。保留代理错误日志并单独检查服务端错误，不记录该路由的完整 URL。
+
+微信公众平台需把同一 HTTPS 域名加入 request、uploadFile 和 downloadFile 合法域名。部署在中国大陆的服务还需先满足适用的 ICP 备案要求。证书、DNS、合法域名或备案尚未就绪时，不要将小程序指向服务器的明文地址。
+
+运营期间定期备份 PostgreSQL 与持久文件卷，并将备份存到仓库之外的受保护位置。为获得一致的数据与文件副本，先停止 API 和 worker 写入，再导出数据库和 `app-data` 中的 `storage/`；完成后启动服务并检查 `/healthz`、worker 进程状态、日志和数据库 lease 状态。worker 没有独立 HTTP health endpoint，Compose 不会把 API 的 HTTP 检查误用作 worker 健康状态。worker 重启后会重新轮询持久任务；过期 lease 在 `WORKER_LEASE_SECONDS` 到期后可重新领取，默认轮询间隔为 `WORKER_POLL_SECONDS`。不要在 worker 仍运行时手工清除任务 lease。备份保留周期、异地副本和恢复演练频率应按正式服务的运维要求配置，本 Compose 文件不会自动执行外部备份。
+
+## 最终切换与回滚
+
+本项目的云端导出是在源环境持续可写时按分页读取，不构成原子快照。正式迁移必须安排写入暂停窗口并按以下顺序操作：
+
+1. 记录停写时间，暂停 CloudBase 侧用户快照、宠物任务和资源写入；此时保留旧函数源码，不部署、删除或清空源环境。
+2. 在写入暂停后重新导出全部集合、Storage 对象和可读取配置。运行 `verify-cloudbase-backup.mjs` 与 `app.restore verify`，检查错误清单、集合数量、对象清单和每个文件哈希。配置导出缺项必须单独列明。
+3. 在空 PostgreSQL 数据库和空数据目录运行 dry-run，再恢复最终导出。逐集合核对用户身份、训练记录、宠物余额、任务状态和资源映射；抽查图片、音频与 atlas 的 HTTPS URL，以及私有用户图的授权读取。
+4. 在小程序构建配置中填写新 API 与素材域名，清空 `TARO_DEV_IDENTITY`，运行 `npm run build:weapp` 并检查构建产物不包含开发身份。完成微信合法域名配置后再通过官方发布流程切换客户端。
+5. 监控 API 健康检查、worker 错误和业务同步结果。只有确认客户端请求落到新服务且无数据/文件差异后，才将切换记为完成。
+
+当前仓库和 Compose 文件只准备本地及服务器运行能力；没有在云服务器、DNS、TLS 或微信公众平台执行部署，也没有发布小程序。若切换后需要退回旧客户端，先决定唯一权威数据源。CloudBase 与 PostgreSQL 不能无协调地同时接受写入；新后端已经接受的写入必须先保存并迁移或对账，不能单纯恢复旧客户端就假设数据一致。旧 cloudfunctions 目录可供回滚实现参考，但本文不提供把切换后 PostgreSQL 增量反向写回 CloudBase 的工具。

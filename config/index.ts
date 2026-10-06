@@ -3,6 +3,7 @@ import fs from "fs";
 import { defineConfig, type UserConfigExport } from "@tarojs/cli";
 import TsconfigPathsPlugin from "tsconfig-paths-webpack-plugin";
 import { UnifiedWebpackPluginV5 } from "weapp-tailwindcss/webpack";
+import { resolveDevelopmentIdentity } from "../src/config/backend";
 import devConfig from "./dev";
 import prodConfig from "./prod";
 
@@ -49,7 +50,11 @@ export default defineConfig<"webpack5">(async (merge) => {
   const productionBuild = process.env.NODE_ENV !== "development";
   const apiBaseUrl = resolveEnvValue("TARO_API_BASE_URL");
   const assetBaseUrl = resolveEnvValue("TARO_ASSET_BASE_URL");
-  const devIdentity = productionBuild ? "" : resolveEnvValue("TARO_DEV_IDENTITY");
+  const devIdentity = resolveDevelopmentIdentity(
+    resolveEnvValue("TARO_DEV_IDENTITY"),
+    process.env.TARO_ENV,
+    productionBuild,
+  );
   const baseConfig: UserConfigExport<"webpack5"> = {
     projectName: "cici-brain-training",
     date: "2024-11-19",

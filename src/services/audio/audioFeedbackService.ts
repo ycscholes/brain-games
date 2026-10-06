@@ -25,11 +25,25 @@ function getAudioUrl(assetId: AudioAssetId): Promise<string> {
 
 function createContext(useWebAudioImplement: boolean): AudioContext {
   const context = Taro.createInnerAudioContext({ useWebAudioImplement });
-  context.obeyMuteSwitch = true;
+  if (process.env.TARO_ENV !== "h5") context.obeyMuteSwitch = true;
   context.onError(() => {
     // Audio is optional feedback and must never surface a playback error to the player.
   });
   return context;
+}
+
+function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
+  if ((typeof value !== "object" || value === null) && typeof value !== "function") {
+    return false;
+  }
+  return "then" in value && typeof value.then === "function";
+}
+
+function playSafely(context: AudioContext): void {
+  const result: unknown = context.play();
+  if (isPromiseLike(result)) {
+    void Promise.resolve(result).catch(() => undefined);
+  }
 }
 
 function getCueContext(cue: SoundCue): AudioContext {
@@ -51,7 +65,7 @@ async function playCue(cue: SoundCue): Promise<void> {
     const context = getCueContext(cue);
     context.stop();
     context.src = url;
-    context.play();
+    playSafely(context);
   } catch {
     // Some platform implementations reject a context before it has loaded. Silence is the fallback.
   }
@@ -92,7 +106,7 @@ export async function startAmbient(): Promise<void> {
     context.loop = true;
     context.volume = AMBIENT_VOLUME;
     context.src = url;
-    context.play();
+    playSafely(context);
   } catch {
     // Ambient music is deliberately best-effort.
   }

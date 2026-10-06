@@ -7,6 +7,14 @@ export interface BackendConfig {
 
 type BackendEnvironment = Record<string, string | undefined>;
 
+export function resolveDevelopmentIdentity(
+  identity: string | undefined,
+  targetEnvironment: string | undefined,
+  productionBuild: boolean,
+): string {
+  return productionBuild || targetEnvironment !== "h5" ? "" : (identity || "").trim();
+}
+
 function normalizeBaseUrl(value: string | undefined): string {
   return (value || "").trim().replace(/\/+$/, "");
 }

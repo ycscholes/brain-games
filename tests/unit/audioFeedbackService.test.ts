@@ -1,6 +1,19 @@
 const mockResolveAudioAssetUrl = jest.fn();
 const mockReadAppSettings = jest.fn();
-const mockContexts: Array<Record<string, jest.Mock | string | boolean | number>> = [];
+type MockAudioContext = {
+  options: { useWebAudioImplement: boolean };
+  src: string;
+  loop: boolean;
+  volume: number;
+  obeyMuteSwitch: boolean;
+  play: jest.Mock;
+  stop: jest.Mock;
+  destroy: jest.Mock;
+  onError: jest.Mock;
+};
+const mockContexts: MockAudioContext[] = [];
+let mockRejectMuteSwitch = false;
+let mockPlayResult: unknown;
 
 jest.mock("../../src/config/remoteAssets", () => ({
   resolveAudioAssetUrl: mockResolveAudioAssetUrl,
@@ -20,11 +33,20 @@ jest.mock("@tarojs/taro", () => ({
         loop: false,
         volume: 1,
         obeyMuteSwitch: false,
-        play: jest.fn(),
+        play: jest.fn(() => mockPlayResult),
         stop: jest.fn(),
         destroy: jest.fn(),
         onError: jest.fn(),
       };
+      if (mockRejectMuteSwitch) {
+        Object.defineProperty(context, "obeyMuteSwitch", {
+          configurable: true,
+          get: () => false,
+          set: () => {
+            throw new Error("obeyMuteSwitch is unsupported in H5");
+          },
+        });
+      }
       mockContexts.push(context);
       return context;
     }),
@@ -40,6 +62,9 @@ describe("audioFeedbackService", () => {
   beforeEach(() => {
     jest.resetModules();
     mockContexts.length = 0;
+    mockRejectMuteSwitch = false;
+    mockPlayResult = undefined;
+    process.env.TARO_ENV = "weapp";
     mockResolveAudioAssetUrl.mockReset();
     mockResolveAudioAssetUrl.mockImplementation((assetId: string) => Promise.resolve(`https://audio.example/${assetId}.m4a`));
     mockReadAppSettings.mockReturnValue({ soundEnabled: true, musicEnabled: true });
@@ -62,7 +87,37 @@ describe("audioFeedbackService", () => {
     expect(mockResolveAudioAssetUrl).toHaveBeenCalledWith("tap");
     expect(mockContexts).toHaveLength(1);
     expect(mockContexts[0].options).toEqual({ useWebAudioImplement: true });
+    expect(mockContexts[0].obeyMuteSwitch).toBe(true);
     expect(mockContexts[0].play).toHaveBeenCalledTimes(1);
+  });
+
+  test("skips unsupported mute-switch configuration in H5 and still plays", async () => {
+    process.env.TARO_ENV = "h5";
+    mockRejectMuteSwitch = true;
+    const { playCorrect } = await import("../../src/services/audio/audioFeedbackService");
+
+    playCorrect();
+    await flushPromises();
+
+    expect(mockContexts).toHaveLength(1);
+    expect(mockContexts[0].play).toHaveBeenCalledTimes(1);
+  });
+
+  test("handles an H5 playback Promise rejection", async () => {
+    process.env.TARO_ENV = "h5";
+    let rejectPlayback: (reason: Error) => void = () => undefined;
+    const playback = new Promise<void>((_resolve, reject) => {
+      rejectPlayback = reject;
+    });
+    const catchPlayback = jest.spyOn(playback, "catch");
+    mockPlayResult = playback;
+    const { startAmbient } = await import("../../src/services/audio/audioFeedbackService");
+
+    await startAmbient();
+    expect(catchPlayback).toHaveBeenCalledTimes(1);
+
+    rejectPlayback(new Error("play() requires a user gesture"));
+    await flushPromises();
   });
 
   test("does not resolve or create a cue context when sound is disabled", async () => {

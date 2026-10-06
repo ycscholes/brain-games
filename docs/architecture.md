@@ -130,29 +130,41 @@ Interrupted ordinary runs may record an `interrupted` session with zero score
 and zero awarded points. Interrupted gauntlet legs report through the gauntlet
 callback and do not create an ordinary record.
 
-## CloudBase and remote assets
+## Backend API and remote assets
 
-`src/services/user-data/cloud/` is the client boundary for CloudBase login,
-snapshot reads and sync functions. It checks that `wx.cloud` and the configured
-environment are available, initializes the client once, and applies a bounded
-function timeout. Feature/domain code should depend on a repository or typed
-service boundary rather than calling CloudBase directly.
+The user-data services retain some historical `cloud/` names, but their
+runtime boundary is the configured FastAPI HTTP service. The client obtains a
+WeChat login code through Taro, sends it to the backend, and uses the returned
+short-lived bearer token for snapshot and pet requests. The backend exchanges
+the code for the same AppID's OpenID; client-supplied OpenIDs do not authorize
+requests. `WECHAT_APP_SECRET` and the JWT signing key stay on the server.
+`TARO_DEV_IDENTITY` is only for local H5 development, and production builds
+ignore it.
 
-Reusable or package-heavy images and audio have Git source backups under
+The backend stores original CloudBase documents as JSONB in PostgreSQL and
+decodes supported Extended JSON wrappers only for business reads. Public,
+versioned images, audio and vehicle atlases are served from `/assets/`; source
+uploads under `users/` stay private and are read through owner-authorized,
+short-lived URLs. The API and its durable worker use one persistent `DATA_DIR`
+volume, while PostgreSQL uses a separate persistent volume. Do not expose the
+whole storage directory from a reverse proxy.
+
+Reusable or package-heavy images and audio retain Git source backups under
 `asset-backups/cloudbase-images/` and `asset-backups/cloudbase-audio/`.
 `config/remote-assets.json` is the manifest for `petAssetVersion`,
 `audioAssetVersion` and `trafficVehicleAssetVersion`; runtime paths in
-`src/config/remoteAssets.ts` include those versioned values. Remote asset
-replacement means a new versioned path, a client manifest/reference update,
-`npm run assets:check`, and only when explicitly required
-`npm run assets:upload`. Do not overwrite an existing CloudBase path to try to
-beat CDN caching. This task performs no upload, deployment or publish action.
+`src/config/remoteAssets.ts` include those versioned values. The client appends
+these paths to `TARO_ASSET_BASE_URL`. Remote asset replacement means a new
+versioned path, a client manifest/reference update and `npm run assets:check`.
+That check validates repository copies; it does not upload or publish the
+backend assets. The old CloudBase functions and their deployment scripts remain
+as migration rollback history. The mini program's current API and asset
+runtime does not require `wx.cloud`.
 
-CloudBase environment ids, buckets, App IDs and secrets belong in ignored
-`.env.*.local` or private project configuration. They must not be copied into
-source, docs or commits. A local asset check or mock CloudBase response proves
-code/config consistency only; it is not proof that a deployed function,
-anonymous URL or production storage rule is live.
+Local backend setup, Compose deployment, persistent-volume operations and the
+safe cutover sequence are documented in
+[`docs/backend-migration.md`](backend-migration.md) and
+[`backend/README.md`](../backend/README.md).
 
 ## Generated and historical files
 

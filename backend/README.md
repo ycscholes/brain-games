@@ -1,6 +1,6 @@
 # FastAPI backend
 
-This service keeps all imported CloudBase collections as original JSON documents in PostgreSQL. Snapshot endpoints use the authenticated OpenID as their only user key. They decode supported Mongo Extended JSON numeric and date wrappers for the business response while leaving imported documents available in their original form.
+This service keeps all imported CloudBase collections as original JSON documents in PostgreSQL. Snapshot endpoints use the authenticated OpenID as their only user key. They decode supported Mongo Extended JSON numeric and date wrappers for the business response while leaving imported documents available in their original form. Static files under the `assets/` prefix are public; files under `users/` remain private and require owner authorization or an expiring signed URL.
 
 ## Local setup
 
@@ -18,14 +18,23 @@ Set a local PostgreSQL connection in `backend/.env`, then start the API:
 
 ```sh
 cd backend
-.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
 The health endpoint is `GET /healthz`. `DEV_AUTH_ENABLED=true` enables the local-only `POST /api/auth/login` request `{ "devIdentity": "local-user" }`; this creates an explicitly synthetic `dev_...` identity and does not validate a WeChat account. Production refuses this setting. For WeChat login, the mini program sends its one-time `Taro.login()` code to `POST /api/auth/login` as `{ "code": "..." }`. The server exchanges it with `jscode2session` using its environment credentials and returns `{ "openid", "accessToken", "expiresIn" }`. Keep `WECHAT_APP_SECRET` server-side.
 
+Run the persistent custom-pet task worker in a second terminal:
+
+```sh
+cd backend
+.venv/bin/python -m app.worker
+```
+
+The API and worker must use the same `DATABASE_URL` and persistent `DATA_DIR`. When no external AI provider is configured, new image-generation requests return HTTP 503 before reserving points; stored pet previews, adoption and cancellation continue to work.
+
 Authenticated snapshot routes are `GET /api/user-data` → `{ "snapshot": object | null }` and `POST /api/user-data` with `{ "snapshot": object }` → `{ "updatedAt": string }`. A deliberate clear must additionally set `action` to `clearProductData` and `confirmDestructiveSync` to `true`. The API ignores any OpenID supplied in a login body and replaces the snapshot's OpenID with the authenticated token subject.
 
-Configure `CORS_ALLOWED_ORIGINS` as a JSON string array for local H5 development. Production settings require PostgreSQL, a strong `JWT_SECRET`, the matching WeChat AppID and AppSecret, an HTTPS `PUBLIC_BASE_URL`, and no wildcard CORS origin. `DATA_DIR` must be a persistent server directory. Restored objects are private files under `DATA_DIR/storage/objects/` with restrictive permissions; do not expose that directory through a static web server.
+Configure `CORS_ALLOWED_ORIGINS` as a JSON string array for local H5 development. Production settings require PostgreSQL, a strong `JWT_SECRET`, the matching WeChat AppID and AppSecret, an HTTPS `PUBLIC_BASE_URL` with a public host, and no wildcard CORS origin. `DATA_DIR` must be a persistent server directory. Restored objects live under `DATA_DIR/storage/objects/`; serve only the public `assets/` route and never expose the storage directory itself. User uploads use restrictive permissions and owner checks.
 
 ## Backup verification and restore
 
@@ -45,3 +54,23 @@ Run the backend tests with an isolated loopback PostgreSQL database whose name s
 cd backend
 TEST_DATABASE_URL='postgresql+psycopg://...@127.0.0.1:5432/cici_migration_test_local' .venv/bin/pytest -q
 ```
+
+## Docker Compose deployment
+
+The repository-root `compose.yaml` starts PostgreSQL 18, the API, and the separate worker. `postgres-data` persists PostgreSQL files; `app-data` is shared by the API and worker for restored objects and private uploads. Only the API binds to host loopback on port 8000. The database port is internal to Compose.
+
+On a server, copy `backend/.env.example` to `backend/.env` and replace every placeholder. Generate a URL-safe database password and JWT key with `openssl rand -hex 32`. Set the production WeChat AppID and AppSecret, a public HTTPS `PUBLIC_BASE_URL`, and exact H5 origins in `CORS_ALLOWED_ORIGINS`. Do not enable development identity in production. Compose forces `APP_ENV=production`, sets the container database URL and persistent data path, and the backend rejects invalid production credentials and origins.
+
+Run these commands from the repository root:
+
+```sh
+docker compose --env-file backend/.env config
+docker compose --env-file backend/.env up -d --build
+docker compose --env-file backend/.env ps
+curl --fail http://127.0.0.1:8000/healthz
+docker compose --env-file backend/.env logs --tail=100 api worker
+```
+
+Put a Caddy, Nginx, or equivalent HTTPS reverse proxy outside Compose. Point DNS at the server, issue and renew a TLS certificate, and proxy the public API host to `127.0.0.1:8000`. Allow at least 4 MiB request bodies for image uploads. Set both client base URLs to the external HTTPS origin; the client appends `/assets/...` to the asset base URL. Register the HTTPS host as the WeChat request, uploadFile, and downloadFile legal domain. Mainland deployments must meet applicable ICP filing requirements.
+
+The worker has no HTTP health endpoint. Monitor its process state, logs, and task lease recovery separately from the API's database-backed `/healthz` check. Back up the PostgreSQL volume and `app-data/storage` to a protected location outside the repository; this Compose file does not create off-host backups. The full final-export, restore, cutover, and data-aware rollback sequence is in [`docs/backend-migration.md`](../docs/backend-migration.md).

@@ -374,7 +374,12 @@ describe("backend HTTP client", () => {
   });
 
   test("uses only an explicitly configured development identity and never enables it in production", async () => {
-    const { resolveBackendConfig } = await import("../../src/config/backend");
+    const { resolveBackendConfig, resolveDevelopmentIdentity } = await import(
+      "../../src/config/backend"
+    );
+    expect(resolveDevelopmentIdentity("local-user", "h5", false)).toBe("local-user");
+    expect(resolveDevelopmentIdentity("local-user", "weapp", false)).toBe("");
+    expect(resolveDevelopmentIdentity("local-user", "h5", true)).toBe("");
     expect(
       resolveBackendConfig(
         {

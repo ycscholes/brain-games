@@ -19,7 +19,11 @@ export type CustomPetFlowStep = {
 
 export type CustomPetStepState = "done" | "active" | "pending";
 
-const GENERATION_UNAVAILABLE_FALLBACK = "AI 生成服务未配置，暂不可用。";
+const GENERATION_UNAVAILABLE_FALLBACK = "AI 图片生成暂不可用，请稍后再试。";
+const GENERATION_UNAVAILABLE_REASONS: Record<string, string> = {
+  ai_not_configured: "AI 图片生成服务尚未配置，暂时无法生成新宠物。已有宠物仍可使用。",
+  generation_limit_reached: "自定义宠物生成次数已用完。",
+};
 
 export function canGenerateCustomPet(generationAvailable?: boolean): boolean {
   return generationAvailable !== false;
@@ -30,7 +34,11 @@ export function getGenerationUnavailableCopy(
   unavailableReason?: string,
 ): string {
   if (canGenerateCustomPet(generationAvailable)) return "";
-  return unavailableReason?.trim() || GENERATION_UNAVAILABLE_FALLBACK;
+  const reason = unavailableReason?.trim();
+  if (!reason) return GENERATION_UNAVAILABLE_FALLBACK;
+  const knownCopy = GENERATION_UNAVAILABLE_REASONS[reason];
+  if (knownCopy) return knownCopy;
+  return /^[a-z0-9_.:-]+$/i.test(reason) ? GENERATION_UNAVAILABLE_FALLBACK : reason;
 }
 
 export const CUSTOM_PET_FLOW_STEPS: CustomPetFlowStep[] = [
