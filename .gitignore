@@ -27,6 +27,14 @@ credentials.json
 secrets.json
 tcb_custom_login.json
 
+# FastAPI local environment and runtime data
+backend/.venv/
+backend/.env
+backend/data/
+backend/**/__pycache__/
+backend/**/*.py[cod]
+.pytest_cache/
+
 # Local agent/editor state
 .claude/settings.local.json
 .agents/
