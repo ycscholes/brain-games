@@ -1,11 +1,8 @@
-import { CLOUD_ENV_ID } from "../../../config/cloud";
+import { API_CONFIG } from "../../../config/backend";
 import { userDataCloudRepository } from "../cloud/userDataCloudRepository";
 import { registerUserDataChangeHandler } from "../local/changeNotifier";
 import { userDataLocalRepository } from "../local/userDataLocalRepository";
-import {
-  emitCloudSyncStatusChangedEvent,
-  emitUserDataChangedEvent,
-} from "../local/userDataEvents";
+import { emitCloudSyncStatusChangedEvent, emitUserDataChangedEvent } from "../local/userDataEvents";
 import type { CloudSyncMeta } from "../types";
 
 const CLOUD_SYNC_DEBOUNCE_MS = 1500;
@@ -17,10 +14,11 @@ let initializePromise: Promise<void> | null = null;
 let activeSyncPromise: Promise<void> | null = null;
 
 export function getCloudSyncStatusText(meta: CloudSyncMeta): string {
-  if (meta.lastSyncError === "missing cloud env id") return "云备份未启用：缺少云环境配置";
+  if (meta.lastSyncError === "missing backend api url") return "云备份未启用：缺少后端 API 地址";
   if (!meta.cloudEnabled) return "云备份未启用";
   if (meta.lastSyncStatus === "syncing") return "云端备份同步中";
-  if (meta.lastSyncStatus === "error") return meta.lastSyncError ? `云端备份失败：${meta.lastSyncError}` : "云端备份失败";
+  if (meta.lastSyncStatus === "error")
+    return meta.lastSyncError ? `云端备份失败：${meta.lastSyncError}` : "云端备份失败";
   if (meta.lastCloudSyncAt) return `最近云备份：${meta.lastCloudSyncAt}`;
   return "云端备份已启用";
 }
@@ -122,7 +120,8 @@ async function bootstrapCloudSync() {
         cloudEnabled: true,
         restoreAttempted: true,
         lastCloudSyncAt: cloudSnapshot.updatedAt,
-        lastSyncedSnapshotHash: userDataLocalRepository.createSnapshotHashFromCloudSnapshot(cloudSnapshot),
+        lastSyncedSnapshotHash:
+          userDataLocalRepository.createSnapshotHashFromCloudSnapshot(cloudSnapshot),
         lastSyncStatus: "success",
         lastSyncError: null,
       });
@@ -142,7 +141,8 @@ async function bootstrapCloudSync() {
         cloudEnabled: true,
         restoreAttempted: true,
         lastCloudSyncAt: cloudSnapshot.updatedAt,
-        lastSyncedSnapshotHash: userDataLocalRepository.createSnapshotHashFromCloudSnapshot(cloudSnapshot),
+        lastSyncedSnapshotHash:
+          userDataLocalRepository.createSnapshotHashFromCloudSnapshot(cloudSnapshot),
         lastSyncStatus: "success",
         lastSyncError: null,
       });
@@ -177,11 +177,11 @@ export async function initializeCloudSync() {
 }
 
 async function initializeCloudSyncOnce() {
-  if (!CLOUD_ENV_ID) {
+  if (!API_CONFIG.apiBaseUrl) {
     userDataLocalRepository.saveCloudSyncMeta({
       cloudEnabled: false,
       lastSyncStatus: "idle",
-      lastSyncError: "missing cloud env id",
+      lastSyncError: "missing backend api url",
     });
     emitCloudSyncStatusChangedEvent();
     return;
@@ -195,7 +195,7 @@ async function initializeCloudSyncOnce() {
 }
 
 export async function syncLocalUserDataToCloudNow() {
-  if (!CLOUD_ENV_ID) {
+  if (!API_CONFIG.apiBaseUrl) {
     return;
   }
 

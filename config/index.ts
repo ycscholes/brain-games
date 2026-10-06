@@ -46,9 +46,10 @@ function resolveEnvValue(key: string): string {
 
 // https://taro-docs.jd.com/docs/next/config#defineconfig-辅助函数
 export default defineConfig<"webpack5">(async (merge) => {
-  const cloudEnvId = resolveEnvValue("TARO_CLOUD_ENV_ID");
-  const cloudStorageBucket = resolveEnvValue("TARO_CLOUD_STORAGE_BUCKET");
-  const remoteAssetsPublic = resolveEnvValue("TARO_REMOTE_ASSETS_PUBLIC") === "true";
+  const productionBuild = process.env.NODE_ENV !== "development";
+  const apiBaseUrl = resolveEnvValue("TARO_API_BASE_URL");
+  const assetBaseUrl = resolveEnvValue("TARO_ASSET_BASE_URL");
+  const devIdentity = productionBuild ? "" : resolveEnvValue("TARO_DEV_IDENTITY");
   const baseConfig: UserConfigExport<"webpack5"> = {
     projectName: "cici-brain-training",
     date: "2024-11-19",
@@ -67,14 +68,15 @@ export default defineConfig<"webpack5">(async (merge) => {
     //   data: `@use "@nutui/nutui-taro/dist/styles/variables.scss";`,
     // },
     defineConstants: {
-      __CLOUD_ENV_ID__: JSON.stringify(cloudEnvId),
-      __CLOUD_STORAGE_BUCKET__: JSON.stringify(cloudStorageBucket),
-      __REMOTE_ASSETS_PUBLIC__: JSON.stringify(remoteAssetsPublic),
+      __TARO_API_BASE_URL__: JSON.stringify(apiBaseUrl),
+      __TARO_ASSET_BASE_URL__: JSON.stringify(assetBaseUrl),
+      __TARO_DEV_IDENTITY__: JSON.stringify(devIdentity),
+      __TARO_PRODUCTION_BUILD__: JSON.stringify(productionBuild),
     },
     env: {
-      TARO_CLOUD_ENV_ID: JSON.stringify(cloudEnvId),
-      TARO_CLOUD_STORAGE_BUCKET: JSON.stringify(cloudStorageBucket),
-      TARO_REMOTE_ASSETS_PUBLIC: JSON.stringify(String(remoteAssetsPublic)),
+      TARO_API_BASE_URL: JSON.stringify(apiBaseUrl),
+      TARO_ASSET_BASE_URL: JSON.stringify(assetBaseUrl),
+      TARO_DEV_IDENTITY: JSON.stringify(devIdentity),
     },
     copy: {
       patterns: [],

@@ -1,7 +1,8 @@
 import Taro from "@tarojs/taro";
+import { API_CONFIG } from "../../config/backend";
 import type { PetSpriteMood } from "../../domain/pet/sprite";
 import { savePetData } from "../../utils/petStorage";
-import { ensureCloudReady } from "../user-data/cloud/cloudFunctionsClient";
+import { requestBackendJson, uploadBackendFile } from "../user-data/cloud/cloudFunctionsClient";
 import { syncLocalUserDataToCloudNow } from "../user-data/sync/userDataSyncService";
 import type {
   CustomPetApiResponse,
@@ -10,8 +11,8 @@ import type {
   CustomPetUploadStage,
 } from "./types";
 
-const FUNCTION_NAME = "customPetApi";
-const URL_CACHE_KEY = "custom_pet_url_cache_v1";
+const CUSTOM_PET_ENDPOINT = "/api/custom-pets";
+const URL_CACHE_KEY = `custom_pet_url_cache_v2:${encodeURIComponent(API_CONFIG.apiBaseUrl)}`;
 const URL_CACHE_TTL_MS = 50 * 60 * 1000;
 const SOURCE_MAX_BYTES = 4 * 1024 * 1024;
 const SOURCE_COMPRESS_SIZE = 1280;
@@ -40,7 +41,7 @@ type ImageFileResult = {
 function readUrlCache(): UrlCache {
   try {
     const raw = Taro.getStorageSync(URL_CACHE_KEY);
-    return raw ? JSON.parse(raw) as UrlCache : {};
+    return raw ? (JSON.parse(raw) as UrlCache) : {};
   } catch {
     return {};
   }
@@ -54,16 +55,30 @@ function writeUrlCache(cache: UrlCache) {
   }
 }
 
-async function callCustomPetApi<T>(data: Record<string, unknown>): Promise<T> {
-  const cloud = await ensureCloudReady();
-  if (!cloud) {
-    throw new Error("云服务暂不可用");
+function getMoodUrlsCacheDuration(
+  values: Partial<Record<PetSpriteMood, { url: string; maxAge?: number }>>,
+): number {
+  const maxAges = Object.values(values)
+    .filter(
+      (value) =>
+        value?.url &&
+        typeof value.maxAge === "number" &&
+        Number.isFinite(value.maxAge) &&
+        value.maxAge > 0,
+    )
+    .map((value) => value?.maxAge as number);
+  if (maxAges.length === 0) {
+    return URL_CACHE_TTL_MS;
   }
-  const result = await cloud.callFunction<CustomPetApiResponse<T>>({
-    name: FUNCTION_NAME,
+  return Math.min(URL_CACHE_TTL_MS, Math.max(0, Math.min(...maxAges) * 1000 - 60_000));
+}
+
+async function callCustomPetApi<T>(data: Record<string, unknown>): Promise<T> {
+  const response = await requestBackendJson<CustomPetApiResponse<T>>(
+    CUSTOM_PET_ENDPOINT,
+    "POST",
     data,
-  });
-  const response = result.result;
+  );
   if (!response?.ok || !response.data) {
     throw new Error(response?.error || "自定义宠物操作失败");
   }
@@ -79,11 +94,12 @@ function getReadableErrorMessage(error: unknown, fallback: string): string {
   }
   if (error && typeof error === "object") {
     const value = error as { errMsg?: unknown; message?: unknown };
-    const message = typeof value.errMsg === "string" && value.errMsg.trim()
-      ? value.errMsg
-      : typeof value.message === "string" && value.message.trim()
-        ? value.message
-        : "";
+    const message =
+      typeof value.errMsg === "string" && value.errMsg.trim()
+        ? value.errMsg
+        : typeof value.message === "string" && value.message.trim()
+          ? value.message
+          : "";
     if (message) {
       return message;
     }
@@ -96,7 +112,9 @@ function isUserCancelledFilePicker(error: unknown): boolean {
   return /cancel|取消/.test(message);
 }
 
-function applyServerSnapshot(value: { snapshot?: { petData?: Parameters<typeof savePetData>[0] } | null }) {
+function applyServerSnapshot(value: {
+  snapshot?: { petData?: Parameters<typeof savePetData>[0] } | null;
+}) {
   if (value.snapshot?.petData) {
     savePetData(value.snapshot.petData, { markChanged: false });
   }
@@ -116,11 +134,7 @@ async function tryGetLocalFileSize(filePath: string): Promise<number | null> {
 }
 
 function resolveImageFilePath(result: ImageFileResult): string {
-  return result.tempFilePath
-    || result.filePath
-    || result.path
-    || result.tempFilePaths?.[0]
-    || "";
+  return result.tempFilePath || result.filePath || result.path || result.tempFilePaths?.[0] || "";
 }
 
 async function prepareUploadImage(filePath: string, maxBytes: number): Promise<string> {
@@ -184,12 +198,16 @@ export async function getCustomPetStatus(): Promise<{
   generationUsed: boolean;
   generationCount: number;
   maxGenerations: number;
+  generationAvailable?: boolean;
+  unavailableReason?: string;
 }> {
   return callCustomPetApi<{
     task: CustomPetTask | null;
     generationUsed: boolean;
     generationCount: number;
     maxGenerations: number;
+    generationAvailable?: boolean;
+    unavailableReason?: string;
   }>({
     action: "getStatus",
   });
@@ -228,18 +246,14 @@ export async function chooseAndSubmitCustomPet(options?: {
     throw new Error(CUSTOM_PET_UPLOAD_CANCELLED_MESSAGE);
   }
   options?.onStage?.("processing");
-  const uploadFilePath = await prepareUploadImage(file.tempFilePath, intent.maxBytes || SOURCE_MAX_BYTES);
-  const cloud = await ensureCloudReady();
-  if (!cloud) {
-    throw new Error("云服务暂不可用");
-  }
+  const uploadFilePath = await prepareUploadImage(
+    file.tempFilePath,
+    intent.maxBytes || SOURCE_MAX_BYTES,
+  );
   let uploaded: { fileID: string };
   try {
     options?.onStage?.("uploading");
-    uploaded = await cloud.uploadFile({
-      cloudPath: intent.cloudPath,
-      filePath: uploadFilePath,
-    });
+    uploaded = await uploadBackendFile(uploadFilePath, intent.jobId);
   } catch (error) {
     throw new Error(`图片上传失败：${getReadableErrorMessage(error, "请稍后重试")}`);
   }
@@ -256,7 +270,9 @@ export async function chooseAndSubmitCustomPet(options?: {
     applyServerSnapshot(result);
     return result.task;
   } catch (error) {
-    await cloud.deleteFile({ fileList: [uploaded.fileID] }).catch(() => null);
+    await requestBackendJson<{ deleted: boolean }>("/api/files", "DELETE", {
+      fileId: uploaded.fileID,
+    }).catch(() => null);
     throw error;
   }
 }
@@ -302,10 +318,7 @@ export async function deleteCustomPet(petId: string): Promise<void> {
   applyServerSnapshot(result);
 }
 
-export function resolveCachedCustomPetSpriteUrl(
-  assetId: string,
-  mood: PetSpriteMood,
-): string {
+export function resolveCachedCustomPetSpriteUrl(assetId: string, mood: PetSpriteMood): string {
   const cached = readUrlCache()[assetId];
   return cached && cached.expiresAt > Date.now() ? cached.urls[mood] || "" : "";
 }
@@ -340,7 +353,7 @@ export async function resolveCustomPetSpriteUrls(
       return acc;
     }, {});
     cache[assetId] = {
-      expiresAt: Date.now() + URL_CACHE_TTL_MS,
+      expiresAt: Date.now() + getMoodUrlsCacheDuration(result.urls),
       urls,
     };
     writeUrlCache(cache);

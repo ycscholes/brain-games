@@ -20,7 +20,9 @@ import {
   CUSTOM_PET_FLOW_STEPS,
   getActiveFlowStage,
   getActiveStatusText,
+  getGenerationUnavailableCopy,
   getFlowProgress,
+  canGenerateCustomPet,
   getStepState,
   getTerminalStatusCopy,
 } from "./customPetFlowSteps";
@@ -48,6 +50,8 @@ export default function CustomPetFlow({ onClose, onAdopted }: CustomPetFlowProps
   const [localStage, setLocalStage] = useState<CustomPetUploadStage | null>(null);
   const [generationCount, setGenerationCount] = useState(0);
   const [maxGenerations, setMaxGenerations] = useState(10);
+  const [generationAvailable, setGenerationAvailable] = useState(true);
+  const [generationUnavailableCopy, setGenerationUnavailableCopy] = useState("");
   const [showRefundNotice, setShowRefundNotice] = useState(false);
   const isPreview = task?.status === "preview_ready";
   const isQuotaWaiting = task?.errorCategory === "quota" && task.status !== "failed";
@@ -55,7 +59,7 @@ export default function CustomPetFlow({ onClose, onAdopted }: CustomPetFlowProps
   const readSeenRefundNotices = useCallback((): Record<string, boolean> => {
     try {
       const raw = Taro.getStorageSync(REFUND_NOTICE_SEEN_KEY);
-      return raw ? JSON.parse(raw) as Record<string, boolean> : {};
+      return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
     } catch {
       return {};
     }
@@ -75,6 +79,10 @@ export default function CustomPetFlow({ onClose, onAdopted }: CustomPetFlowProps
       setTask(status.task);
       setGenerationCount(Number(status.generationCount || 0));
       setMaxGenerations(Number(status.maxGenerations || 10));
+      setGenerationAvailable(canGenerateCustomPet(status.generationAvailable));
+      setGenerationUnavailableCopy(
+        getGenerationUnavailableCopy(status.generationAvailable, status.unavailableReason),
+      );
       if (status.task?.status === "preview_ready") {
         setUrls(await resolveCustomPetSpriteUrls(status.task.jobId));
       }
@@ -88,7 +96,10 @@ export default function CustomPetFlow({ onClose, onAdopted }: CustomPetFlowProps
   }, [refresh]);
 
   useEffect(() => {
-    if (!task || ["preview_ready", "adopted", "cancelled", "failed", "deleted"].includes(task.status)) {
+    if (
+      !task ||
+      ["preview_ready", "adopted", "cancelled", "failed", "deleted"].includes(task.status)
+    ) {
       return undefined;
     }
     const timer = setInterval(() => {
@@ -114,10 +125,14 @@ export default function CustomPetFlow({ onClose, onAdopted }: CustomPetFlowProps
     });
   }, [readSeenRefundNotices, task, writeSeenRefundNotices]);
 
-  const activeStage = useMemo(() => getActiveFlowStage({
-    localStage,
-    taskStatus: task?.status || null,
-  }), [localStage, task?.status]);
+  const activeStage = useMemo(
+    () =>
+      getActiveFlowStage({
+        localStage,
+        taskStatus: task?.status || null,
+      }),
+    [localStage, task?.status],
+  );
   const progress = useMemo(() => getFlowProgress(activeStage), [activeStage]);
 
   const activeStatusText = getActiveStatusText({
@@ -128,22 +143,26 @@ export default function CustomPetFlow({ onClose, onAdopted }: CustomPetFlowProps
   const activeStatusCopy = localStage
     ? "请保持本页打开，提交完成后云端会继续生成。"
     : isQuotaWaiting
-    ? "可以离开本页，额度恢复后云端会继续生成。"
-    : "可以离开本页，生成会在云端继续。";
-  const terminalStatusCopy = task?.status === "failed" || task?.status === "cancelled"
-    ? getTerminalStatusCopy({
-      status: task.status,
-      showRefundNotice,
-    })
-    : "";
+      ? "可以离开本页，额度恢复后云端会继续生成。"
+      : "可以离开本页，生成会在云端继续。";
+  const terminalStatusCopy =
+    task?.status === "failed" || task?.status === "cancelled"
+      ? getTerminalStatusCopy({
+          status: task.status,
+          showRefundNotice,
+        })
+      : "";
 
   const handleSubmit = useCallback(async () => {
+    if (!canGenerateCustomPet(generationAvailable)) return;
     setBusy(true);
     setLocalStage("syncing");
     try {
-      setTask(await chooseAndSubmitCustomPet({
-        onStage: setLocalStage,
-      }));
+      setTask(
+        await chooseAndSubmitCustomPet({
+          onStage: setLocalStage,
+        }),
+      );
     } catch (error) {
       if (error instanceof Error && error.message === CUSTOM_PET_UPLOAD_CANCELLED_MESSAGE) {
         return;
@@ -156,10 +175,10 @@ export default function CustomPetFlow({ onClose, onAdopted }: CustomPetFlowProps
       setLocalStage(null);
       setBusy(false);
     }
-  }, []);
+  }, [generationAvailable]);
 
   const handleReroll = useCallback(async () => {
-    if (!task) return;
+    if (!task || !canGenerateCustomPet(generationAvailable)) return;
     setBusy(true);
     try {
       setUrls({});
@@ -172,7 +191,7 @@ export default function CustomPetFlow({ onClose, onAdopted }: CustomPetFlowProps
     } finally {
       setBusy(false);
     }
-  }, [task]);
+  }, [generationAvailable, task]);
 
   const handleAdopt = useCallback(async () => {
     if (!task || !name.trim()) {
@@ -254,11 +273,20 @@ export default function CustomPetFlow({ onClose, onAdopted }: CustomPetFlowProps
           </View>
         ) : !task ? (
           <View className="custom-pet-intro">
+            {generationUnavailableCopy ? (
+              <Text className="custom-pet-copy">{generationUnavailableCopy}</Text>
+            ) : null}
             <Text className="custom-pet-copy">
-              最多可成功生成 {maxGenerations} 次，已用 {generationCount} 次。原图与结果仅本人可在应用内访问。
+              最多可成功生成 {maxGenerations} 次，已用 {generationCount}{" "}
+              次。原图与结果仅本人可在应用内访问。
             </Text>
-            <View className={`stage-button confirm-button ${busy ? "button-disabled" : ""}`} onClick={handleSubmit}>
-              <Text className="stage-button-text">{busy ? "正在上传" : "选择图片并生成"}</Text>
+            <View
+              className={`stage-button confirm-button ${busy || !generationAvailable ? "button-disabled" : ""}`}
+              onClick={busy || !generationAvailable ? undefined : handleSubmit}
+            >
+              <Text className="stage-button-text">
+                {busy ? "正在上传" : generationAvailable ? "选择图片并生成" : "暂不可生成"}
+              </Text>
             </View>
           </View>
         ) : isPreview ? (
@@ -269,9 +297,9 @@ export default function CustomPetFlow({ onClose, onAdopted }: CustomPetFlowProps
                   {(() => {
                     const imageUrl = urls[mood.id];
                     return imageUrl ? (
-                    <Image className="custom-pet-image" src={imageUrl} mode="aspectFit" />
-                  ) : (
-                    <View className="custom-pet-image-placeholder" />
+                      <Image className="custom-pet-image" src={imageUrl} mode="aspectFit" />
+                    ) : (
+                      <View className="custom-pet-image-placeholder" />
                     );
                   })()}
                   <Text className="custom-pet-tile-label">{mood.label}</Text>
@@ -286,14 +314,22 @@ export default function CustomPetFlow({ onClose, onAdopted }: CustomPetFlowProps
               maxlength={10}
               onInput={(event) => setName(event.detail.value)}
             />
+            {generationUnavailableCopy ? (
+              <Text className="custom-pet-copy">{generationUnavailableCopy}</Text>
+            ) : null}
             <View className="custom-pet-actions">
               <View
-                className={`stage-button custom-pet-secondary ${busy ? "button-disabled" : ""}`}
-                onClick={busy ? undefined : handleReroll}
+                className={`stage-button custom-pet-secondary ${busy || !generationAvailable ? "button-disabled" : ""}`}
+                onClick={busy || !generationAvailable ? undefined : handleReroll}
               >
-                <Text className="stage-button-text">重新生成</Text>
+                <Text className="stage-button-text">
+                  {generationAvailable ? "重新生成" : "暂不可重新生成"}
+                </Text>
               </View>
-              <View className={`stage-button confirm-button ${busy ? "button-disabled" : ""}`} onClick={handleAdopt}>
+              <View
+                className={`stage-button confirm-button ${busy ? "button-disabled" : ""}`}
+                onClick={handleAdopt}
+              >
                 <Text className="stage-button-text">确认领养</Text>
               </View>
             </View>
@@ -311,11 +347,16 @@ export default function CustomPetFlow({ onClose, onAdopted }: CustomPetFlowProps
         ) : task.status === "failed" || task.status === "cancelled" ? (
           <View className="custom-pet-progress">
             <Text className="custom-pet-status">{terminalStatusCopy}</Text>
+            {generationUnavailableCopy ? (
+              <Text className="custom-pet-copy">{generationUnavailableCopy}</Text>
+            ) : null}
             <View
-              className="stage-button custom-pet-secondary"
-              onClick={handleSubmit}
+              className={`stage-button custom-pet-secondary ${!generationAvailable ? "button-disabled" : ""}`}
+              onClick={generationAvailable ? handleSubmit : undefined}
             >
-              <Text className="stage-button-text">重新选择图片</Text>
+              <Text className="stage-button-text">
+                {generationAvailable ? "重新选择图片" : "暂不可重新生成"}
+              </Text>
             </View>
           </View>
         ) : (

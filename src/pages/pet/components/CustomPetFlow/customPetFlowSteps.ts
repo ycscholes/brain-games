@@ -19,6 +19,20 @@ export type CustomPetFlowStep = {
 
 export type CustomPetStepState = "done" | "active" | "pending";
 
+const GENERATION_UNAVAILABLE_FALLBACK = "AI 生成服务未配置，暂不可用。";
+
+export function canGenerateCustomPet(generationAvailable?: boolean): boolean {
+  return generationAvailable !== false;
+}
+
+export function getGenerationUnavailableCopy(
+  generationAvailable?: boolean,
+  unavailableReason?: string,
+): string {
+  if (canGenerateCustomPet(generationAvailable)) return "";
+  return unavailableReason?.trim() || GENERATION_UNAVAILABLE_FALLBACK;
+}
+
 export const CUSTOM_PET_FLOW_STEPS: CustomPetFlowStep[] = [
   { id: "choosing", label: "选择图片" },
   { id: "uploading", label: "上传原图" },
