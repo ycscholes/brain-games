@@ -83,9 +83,11 @@ npm run assets:upload
 - `tests/unit/customPetService.test.ts`：私有图片 URL 缓存。
 - `tests/unit/customPetDomain.test.js`：任务状态和错误分类。
 
-### 生图云函数验收
+### 历史 CloudBase 生图云函数验收
 
-AI 生图服务开通后，可先单独验证 `customPetImageGenerator`：
+> **历史 CloudBase 流程示例：**下面的 `wx.cloud.callFunction` 只用于理解旧云函数 `customPetImageGenerator`，不是当前 FastAPI 后端的调用方式。迁移后的 API、独立 worker 和备份切换流程见[后端迁移说明](../../../docs/backend-migration.md)；外部生图接口必须遵守[AI provider contract](../../../backend/AI_PROVIDER_CONTRACT.md)。
+
+仅在维护旧 CloudBase 部署时，可单独验证 `customPetImageGenerator`：
 
 ```js
 wx.cloud.callFunction({

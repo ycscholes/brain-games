@@ -102,7 +102,11 @@ class CloudStorageObject(Base):
 class Database:
     def __init__(self, database_url: str, engine: Engine | None = None) -> None:
         owns_engine = engine is None
-        self.engine = engine if engine is not None else create_engine(database_url, pool_pre_ping=True)
+        self.engine = engine if engine is not None else create_engine(
+            database_url,
+            pool_pre_ping=True,
+            hide_parameters=True,
+        )
         if self.engine.dialect.name != "postgresql":
             if owns_engine:
                 self.engine.dispose()

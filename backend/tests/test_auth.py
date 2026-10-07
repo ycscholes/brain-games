@@ -142,6 +142,28 @@ def test_wechat_code_exchange_sends_only_server_configured_credentials(monkeypat
             }
             return Response()
 
-    monkeypatch.setattr("app.auth.httpx.AsyncClient", lambda **kwargs: Client())
+    client_options: list[dict[str, object]] = []
+
+    def fake_client(**kwargs: object) -> Client:
+        client_options.append(kwargs)
+        return Client()
+
+    monkeypatch.setattr("app.auth.httpx.AsyncClient", fake_client)
 
     assert asyncio.run(exchange_wechat_code("one-time-code", settings)) == "openid-from-wechat"
+    assert client_options[0]["trust_env"] is False
+
+
+def test_wechat_client_initialization_failure_is_mapped_to_502(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    client.app.state.settings.wechat_app_id = "configured-app-id"
+    client.app.state.settings.wechat_app_secret = "test-server-only-secret"
+
+    def broken_client(**kwargs: object) -> object:
+        raise ImportError("proxy extras are unavailable")
+
+    monkeypatch.setattr("app.auth.httpx.AsyncClient", broken_client)
+
+    response = client.post("/api/auth/login", json={"code": "one-time-code"})
+
+    assert response.status_code == 502
+    assert response.json()["detail"] == "WeChat login is temporarily unavailable"

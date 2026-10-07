@@ -66,11 +66,11 @@ async def exchange_wechat_code(code: str, settings: Settings) -> str:
         "grant_type": "authorization_code",
     }
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(5.0, connect=2.0)) as client:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(5.0, connect=2.0), trust_env=False) as client:
             response = await client.get(WECHAT_SESSION_URL, params=params)
             response.raise_for_status()
             result = response.json()
-    except (httpx.HTTPError, ValueError) as error:
+    except (httpx.HTTPError, ImportError, ValueError) as error:
         raise WeChatAuthError("WeChat login service is unavailable") from error
     openid = result.get("openid") if isinstance(result, dict) else None
     if not isinstance(openid, str) or not openid:

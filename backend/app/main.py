@@ -14,7 +14,9 @@ from starlette.middleware.cors import CORSMiddleware
 from starlette.responses import JSONResponse
 
 from app.auth import WeChatAuthError, create_access_token, exchange_wechat_code
+from app.custom_pets import router as custom_pet_router
 from app.db import Database
+from app.files import router as files_router
 from app.settings import Settings, get_settings
 from app.snapshots import router as user_data_router
 
@@ -31,23 +33,30 @@ class SnapshotBodyLimitMiddleware:
         self.app = app
 
     async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
-        if (
-            scope.get("type") != "http"
-            or scope.get("method") != "POST"
-            or scope.get("path") != "/api/user-data"
-        ):
+        if scope.get("type") != "http" or scope.get("method") != "POST":
             await self.app(scope, receive, send)
             return
 
-        settings = getattr(scope.get("app"), "state", None)
-        max_bytes = getattr(settings, "settings", None)
-        max_bytes = getattr(max_bytes, "max_snapshot_bytes", 1_048_576)
+        app_state = getattr(scope.get("app"), "state", None)
+        app_settings = getattr(app_state, "settings", None)
+        path = scope.get("path")
+        if path == "/api/user-data":
+            max_bytes = getattr(app_settings, "max_snapshot_bytes", 1_048_576)
+        elif path == "/api/files/upload":
+            max_bytes = 4 * 1024 * 1024 + 64 * 1024
+        elif path == "/api/custom-pets":
+            max_bytes = 64 * 1024
+        elif path in ("/api/files", "/api/auth/login"):
+            max_bytes = 16 * 1024
+        else:
+            await self.app(scope, receive, send)
+            return
         headers = {key.lower(): value for key, value in scope.get("headers", [])}
         declared_length = headers.get(b"content-length")
         if declared_length:
             try:
                 if int(declared_length) > max_bytes:
-                    await JSONResponse(status_code=413, content={"detail": "snapshot request is too large"})(
+                    await JSONResponse(status_code=413, content={"detail": "request body is too large"})(
                         scope, receive, send
                     )
                     return
@@ -66,7 +75,7 @@ class SnapshotBodyLimitMiddleware:
             messages.append(message)
             total_size += len(message.get("body", b""))
             if total_size > max_bytes:
-                await JSONResponse(status_code=413, content={"detail": "snapshot request is too large"})(
+                await JSONResponse(status_code=413, content={"detail": "request body is too large"})(
                     scope, receive, send
                 )
                 return
@@ -103,6 +112,8 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
     app = FastAPI(title="brain-games API", docs_url=None, redoc_url=None, lifespan=lifespan)
     app.add_middleware(SnapshotBodyLimitMiddleware)
     app.include_router(user_data_router)
+    app.include_router(custom_pet_router)
+    app.include_router(files_router)
 
     auth_router = APIRouter(prefix="/api/auth", tags=["auth"])
 
