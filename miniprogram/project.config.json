@@ -48,7 +48,7 @@
     "tabIndent": "insertSpaces",
     "tabSize": 2
   },
-  "cloudfunctionRoot": "cloudfunctions/",
-  "cloudfunctionTemplateRoot": "cloudfunctionTemplate/",
+  "cloudfunctionRoot": "../cloudfunctions/",
+  "cloudfunctionTemplateRoot": "../cloudfunctionTemplate/",
   "simulatorPluginLibVersion": {}
 }

@@ -4,8 +4,9 @@ set -euo pipefail
 MODE="${1:---check}"
 REQUESTED_FILE="${2:-}"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+MINIPROGRAM_DIR="$ROOT_DIR/miniprogram"
 BACKUP_DIR="$ROOT_DIR/asset-backups/cloudbase-images"
-ASSET_MANIFEST="$ROOT_DIR/config/remote-assets.json"
+ASSET_MANIFEST="$MINIPROGRAM_DIR/config/remote-assets.json"
 CLOUD_DIR="${CLOUDBASE_IMAGE_CLOUD_DIR:-assets}"
 
 load_cloud_env_from_file() {
@@ -35,10 +36,10 @@ load_cloud_env_from_file() {
 
 # Match the project's production build fallback order. Existing shell values
 # remain untouched because local files are only used for unset variables.
-load_cloud_env_from_file "$ROOT_DIR/.env.production.local"
-load_cloud_env_from_file "$ROOT_DIR/.env.local"
-load_cloud_env_from_file "$ROOT_DIR/.env.production"
-load_cloud_env_from_file "$ROOT_DIR/.env"
+load_cloud_env_from_file "$MINIPROGRAM_DIR/.env.production.local"
+load_cloud_env_from_file "$MINIPROGRAM_DIR/.env.local"
+load_cloud_env_from_file "$MINIPROGRAM_DIR/.env.production"
+load_cloud_env_from_file "$MINIPROGRAM_DIR/.env"
 ENV_ID="${TARO_CLOUD_ENV_ID:-${CLOUD_ENV_ID:-}}"
 PET_ASSET_VERSION="$(
   node -e 'const manifest = require(process.argv[1]); process.stdout.write(manifest.petAssetVersion)' "$ASSET_MANIFEST"

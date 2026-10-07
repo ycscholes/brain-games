@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-const read = (file: string) => readFileSync(resolve(process.cwd(), file), "utf8");
+const read = (file: string) =>
+  readFileSync(resolve(process.cwd(), file.startsWith("scripts/") ? file : `../${file}`), "utf8");
 
 test("architecture guide covers the target boundaries", () => {
   const architecture = read("docs/architecture.md");

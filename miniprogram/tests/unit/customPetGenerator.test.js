@@ -23,7 +23,7 @@ const {
   removeNormalizedFootnote,
   shouldRemoveChromaKeyPixel,
   splitMoodSheet,
-} = require("../../cloudfunctions/shared/customPetGenerator");
+} = require("../../../cloudfunctions/shared/customPetGenerator");
 
 describe("custom pet generator", () => {
   const forbiddenPromptTerms = /人手|抚摸/;

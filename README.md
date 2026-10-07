@@ -6,11 +6,11 @@ Cici的脑部锻炼是一个基于 Taro 和 React 的微信小程序脑力训练
 
 | 游戏 | 训练方向 | 路由 | 说明 |
 | --- | --- | --- | --- |
-| 速算挑战 | 计算速度与准确性 | `/pages/mental-math/index` | [游戏说明](src/pages/mental-math/README.md) |
-| 找规律 | 多规则视觉推理 | `/pages/pattern-completion/index` | [游戏说明](src/pages/pattern-completion/README.md) |
-| 数字广度记忆 | 短时数字记忆 | `/pages/digit-span/index` | [游戏说明](src/pages/digit-span/README.md) |
-| 24 点 | 算术组合 | `/pages/twenty-four/index` | [游戏说明](src/pages/twenty-four/README.md) |
-| 逆向猜拳 | 抑制控制与反应 | `/pages/rock-paper-scissors/index` | [游戏说明](src/pages/rock-paper-scissors/README.md) |
+| 速算挑战 | 计算速度与准确性 | `/pages/mental-math/index` | [游戏说明](miniprogram/src/pages/mental-math/README.md) |
+| 找规律 | 多规则视觉推理 | `/pages/pattern-completion/index` | [游戏说明](miniprogram/src/pages/pattern-completion/README.md) |
+| 数字广度记忆 | 短时数字记忆 | `/pages/digit-span/index` | [游戏说明](miniprogram/src/pages/digit-span/README.md) |
+| 24 点 | 算术组合 | `/pages/twenty-four/index` | [游戏说明](miniprogram/src/pages/twenty-four/README.md) |
+| 逆向猜拳 | 抑制控制与反应 | `/pages/rock-paper-scissors/index` | [游戏说明](miniprogram/src/pages/rock-paper-scissors/README.md) |
 | 颜色陷阱 | 选择注意 | `/pages/color-trap/index` | — |
 | 旋影辨形 | 空间推理 | `/pages/spatial-rotation/index` | — |
 | 连数迷阵 | 逻辑路径 | `/pages/hidato/index` | — |
@@ -20,20 +20,20 @@ Cici的脑部锻炼是一个基于 Taro 和 React 的微信小程序脑力训练
 | 音符小探险 | 乐理识谱 | `/pages/music-theory/index` | — |
 | 网络回路 | 网络规划 | `/pages/netwalk/index` | — |
 | 环线谜踪 | 单环约束推理 | `/pages/loop-line/index` | — |
-| 星链回响 | 路径工作记忆 | `/pages/number-order/index` | [游戏说明](src/pages/number-order/README.md) |
-| 奇趣记忆 | N-Back 图形记忆 | `/pages/memory-challenge/index` | [游戏说明](src/pages/memory-challenge/README.md) |
-| 追踪任务 | 多目标视觉追踪 | `/pages/multiple-object-tracking/index` | [游戏说明](src/pages/multiple-object-tracking/README.md) |
-| 农场清点 | 选择性计数与动态计数 | `/pages/bird-count/index` | [游戏说明](src/pages/bird-count/README.md) |
-| 词语拼盘 | 语言重组与词义匹配 | `/pages/word-scramble/index` | [游戏说明](src/pages/word-scramble/README.md) |
+| 星链回响 | 路径工作记忆 | `/pages/number-order/index` | [游戏说明](miniprogram/src/pages/number-order/README.md) |
+| 奇趣记忆 | N-Back 图形记忆 | `/pages/memory-challenge/index` | [游戏说明](miniprogram/src/pages/memory-challenge/README.md) |
+| 追踪任务 | 多目标视觉追踪 | `/pages/multiple-object-tracking/index` | [游戏说明](miniprogram/src/pages/multiple-object-tracking/README.md) |
+| 农场清点 | 选择性计数与动态计数 | `/pages/bird-count/index` | [游戏说明](miniprogram/src/pages/bird-count/README.md) |
+| 词语拼盘 | 语言重组与词义匹配 | `/pages/word-scramble/index` | [游戏说明](miniprogram/src/pages/word-scramble/README.md) |
 | 游戏大闯关 | 综合训练 | `/pages/game-gauntlet/index` | — |
 
-`/pages/head-count/index` 是农场清点中“农场进出”模式的[兼容路由](src/pages/head-count/README.md)，不作为独立公开目录游戏列出。
+`/pages/head-count/index` 是农场清点中“农场进出”模式的[兼容路由](miniprogram/src/pages/head-count/README.md)，不作为独立公开目录游戏列出。
 
 ## 核心系统
 
 - 首页：游戏分类、搜索、训练摘要、推荐游戏和宠物入口。
 - 训练记录：统一保存游戏、分数、积分、难度、模式、时长和完成状态。
-- 宠物小院：使用训练积分领养和喂养宠物，详见[宠物模块说明](src/pages/pet/README.md)。
+- 宠物小院：使用训练积分领养和喂养宠物，详见[宠物模块说明](miniprogram/src/pages/pet/README.md)。
 - 云同步：本地数据通过 FastAPI HTTP 服务同步用户快照；失败时保留本地数据。
 - 远程素材：宠物、食物、音频和车辆图集由后端按版本化 `/assets/` 路径提供；用户上传文件仍按身份授权。
 
@@ -50,36 +50,37 @@ Cici的脑部锻炼是一个基于 Taro 和 React 的微信小程序脑力训练
 - CloudBase 导出仅用于迁移与恢复；保留的旧云函数不参与小程序运行
 - 腾讯 AIArt 图生图（AI 自定义宠物）
 
-运行环境要求 Node.js 22，版本记录在 `.nvmrc`。
+运行环境要求 Node.js 22，版本记录在 `miniprogram/.nvmrc`。
 
 ## 项目结构
 
 ```text
-src/pages/                    Taro 路由入口、游戏实现及对应说明
-src/utils/                    训练记录、积分、宠物存储、分享和资源预加载
-src/services/user-data/       本地数据仓库、事件通知和 HTTP 云同步
-src/config/                   后端 API 与远程素材地址解析
 backend/                      FastAPI、PostgreSQL、文件访问和持久任务 worker
+miniprogram/                  独立小程序工程；npm 命令在此目录执行
+miniprogram/src/pages/        Taro 路由入口、游戏实现及对应说明
+miniprogram/src/services/     本地数据仓库、事件通知和 HTTP 云同步
+miniprogram/config/           小程序构建配置与远程素材清单
+miniprogram/tests/            小程序单元测试与题库认证
 cloudfunctions/               保留的旧实现，供迁移回滚参考
-tests/unit/                   纯逻辑与存储单元测试
+scripts/                      仓库级检查、素材及 CloudBase 迁移工具
 docs/                         长期维护的全局规则和候选池
-docs/architecture.md          架构总览、依赖方向、生命周期和证据边界
-docs/game-module-contract.md  新增/迁移游戏的模块契约与验收清单
-docs/verification.md          快速检查与题库认证说明
-docs/superpowers/generation/  图片生成流程与提示词
-asset-backups/                CloudBase 远程图片的 Git 源文件备份
+asset-backups/                远程图片与音频的 Git 源文件备份
+compose.yaml                  后端部署配置（从仓库根目录执行）
 ```
+
+微信开发者工具导入 `miniprogram/`，构建产物位于 `miniprogram/dist/`。根目录不提供 npm 转发入口。
 
 ## 环境配置
 
 安装依赖前切换到 Node.js 22：
 
 ```bash
+cd miniprogram
 nvm use
 npm install
 ```
 
-复制 `.env.example` 为 `.env.development.local`、`.env.production.local` 或 `.env.test.local`，再按目标环境填写：
+复制 `miniprogram/.env.example` 为 `miniprogram/.env.development.local`、`miniprogram/.env.production.local` 或 `miniprogram/.env.test.local`，再按目标环境填写：
 
 - `TARO_API_BASE_URL`：FastAPI 服务的基础 HTTPS 地址
 - `TARO_ASSET_BASE_URL`：静态素材服务的基础地址；未单独使用 CDN 时与 API 地址相同
@@ -87,9 +88,11 @@ npm install
 
 后端运行变量、开发身份开关和微信 AppSecret 只配置在被 Git 忽略的 `backend/.env`。不要在小程序配置、文档或提交中加入 `WECHAT_APP_SECRET`、JWT 密钥或数据库口令。当前未配置外部 AI 服务时，新建宠物生成返回服务不可用且不扣积分；已保存宠物仍可预览、领养和取消。
 
-微信小程序 App ID 写入被忽略的 `project.private.config.json`。提交前运行 `npm run secrets:check`；本地提交钩子和 GitHub Actions 会重复执行检查。
+微信小程序 App ID 写入被忽略的 `miniprogram/project.private.config.json`。提交前运行 `npm run secrets:check`；本地提交钩子和 GitHub Actions 会重复执行检查。
 
 ## 开发命令
+
+以下命令全部在 `miniprogram/` 执行。
 
 ```bash
 npm run dev:weapp       # 微信小程序监听构建
@@ -104,9 +107,9 @@ npm run verify          # 快速测试、类型、lint、素材、音频、密�
 npm run assets:check    # 校验 CloudBase 远程图片备份
 ```
 
-小程序和 H5 的生产构建都使用仓库的 `dist/` 输出目录，请顺序运行，不要并发构建。旧 CloudBase 部署脚本保留为迁移前版本的历史材料；新客户端运行不依赖 `wx.cloud`。
+小程序和 H5 的生产构建都使用`miniprogram/dist/` 输出目录，请顺序运行，不要并发构建。旧 CloudBase 部署脚本保留为迁移前版本的历史材料；新客户端运行不依赖 `wx.cloud`。
 
-宠物素材使用 `config/remote-assets.json` 中的版本化目录。替换图片时应提升版本号并上传到新目录，不要覆盖线上同一路径文件，以避免 CDN 和客户端继续使用旧缓存。
+宠物素材使用 `miniprogram/config/remote-assets.json` 中的版本化目录。替换图片时应提升版本号并上传到新目录，不要覆盖线上同一路径文件，以避免 CDN 和客户端继续使用旧缓存。
 
 本地 FastAPI、恢复、Compose 部署、健康检查和切换步骤见[后端运行与迁移指南](docs/backend-migration.md)及[后端 README](backend/README.md)。生产 API 必须通过外部 HTTPS 反向代理提供；小程序平台的 request、uploadFile 和 downloadFile 域名需配置为已备案且合法的 HTTPS 域名。
 
@@ -122,11 +125,11 @@ npm run assets:check    # 校验 CloudBase 远程图片备份
 
 普通难度单局最多 40 积分，困难难度使用 1.5 倍倍率且最多 60 积分。页面不得自行实现积分倍率或封顶逻辑。
 
-本地数据由 `src/services/user-data/` 统一汇总并同步。清除产品数据、兼容旧存储键和训练 ID 别名的逻辑集中在 `src/utils/trainingStorage.ts`。
+本地数据由 `miniprogram/src/services/user-data/` 统一汇总并同步。清除产品数据、兼容旧存储键和训练 ID 别名的逻辑集中在 `miniprogram/src/utils/trainingStorage.ts`。
 
 ## 远程图片
 
-会显著增加小程序包体的宠物、食物和复用图片源文件存放在 `asset-backups/cloudbase-images/`，运行时通过 `src/config/remoteAssets.ts` 请求后端的版本化 `/assets/` 路径。`assets:check` 检查仓库副本；本地检查不会上传或发布素材。
+会显著增加小程序包体的宠物、食物和复用图片源文件存放在 `asset-backups/cloudbase-images/`，运行时通过 `miniprogram/src/config/remoteAssets.ts` 请求后端的版本化 `/assets/` 路径。`assets:check` 检查仓库副本；本地检查不会上传或发布素材。
 
 新增或替换图片时：
 

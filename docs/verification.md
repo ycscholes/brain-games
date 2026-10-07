@@ -1,5 +1,7 @@
 # 验证与题库认证
 
+> 目录约定：小程序工程位于 `miniprogram/`；本文的 `src/`、`tests/`、`config/`、`package.json` 和题库生成脚本路径以该目录为基准，所有 npm 命令先在仓库根目录执行 `cd miniprogram`。`docs/`、`asset-backups/`、`cloudfunctions/` 及共享 `scripts/` 位于仓库根目录；历史记录中的路径按记录时的布局理解。
+
 本文记录仓库当前可审查的验证命令、认证触发条件和证据边界。命令的实际定义以 `package.json` 为准。
 
 ## 默认验证
@@ -15,10 +17,11 @@
 1. `npm test`
 2. `npm run typecheck`
 3. `npm run lint`
-4. `npm run assets:check`
-5. `npm run audio:check`
-6. `npm run secrets:check`
-7. `git diff --check`
+4. `npm run format:check`
+5. `npm run assets:check`
+6. `npm run audio:check`
+7. `npm run secrets:check`
+8. `git diff --check`
 
 该聚合命令**不会**运行 `npm run test:puzzle-certification`，也不会执行 `npm run build:weapp`、素材上传、音频上传、云函数部署或其他部署动作。它是提交前的本地代码与资源检查，不等同于线上或设备验收。
 

@@ -9,17 +9,21 @@ on:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: miniprogram
     steps:
       - uses: actions/checkout@v4
       
       - name: Use Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '18'
+          node-version: '22'
+          cache-dependency-path: miniprogram/package-lock.json
           cache: 'npm'
           
       - name: Install dependencies
-        run: npm install --legacy-peer-deps
+        run: npm ci --legacy-peer-deps
         
       - name: Lint
         run: npm run lint

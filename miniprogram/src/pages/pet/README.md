@@ -32,7 +32,7 @@
 | 中份公共食物 | 10 | 16 |
 | 宠物专属食物 | 20 | 32 |
 
-公共食物可以跨宠物复用，最高档是各皮肤的专属奖励。详细经济规则以 [积分系统文档](../../../docs/points-economy.md) 为准。
+公共食物可以跨宠物复用，最高档是各皮肤的专属奖励。详细经济规则以 [积分系统文档](../../../../docs/points-economy.md) 为准。
 
 ## 舞台与反馈
 
@@ -52,7 +52,7 @@
 
 永久缓存还要求本地环境设置 `TARO_REMOTE_ASSETS_PUBLIC=true`。若云端套餐不支持修改存储规则，必须保持为 `false`。私有素材会请求最长 30 天的临时链接，并按服务端返回值或 URL 签名中的实际截止时间提前一分钟刷新；图片加载失败时也会立即重新解析链接。
 
-生成或替换素材时遵循 [图片生成与验收流程](../../../docs/superpowers/generation/image-gen-asset-workflow.md)，并运行：
+生成或替换素材时遵循 [图片生成与验收流程](../../../../docs/superpowers/generation/image-gen-asset-workflow.md)，并运行：
 
 ```bash
 npm run assets:check
@@ -85,7 +85,7 @@ npm run assets:upload
 
 ### 历史 CloudBase 生图云函数验收
 
-> **历史 CloudBase 流程示例：**下面的 `wx.cloud.callFunction` 只用于理解旧云函数 `customPetImageGenerator`，不是当前 FastAPI 后端的调用方式。迁移后的 API、独立 worker 和备份切换流程见[后端迁移说明](../../../docs/backend-migration.md)；外部生图接口必须遵守[AI provider contract](../../../backend/AI_PROVIDER_CONTRACT.md)。
+> **历史 CloudBase 流程示例：**下面的 `wx.cloud.callFunction` 只用于理解旧云函数 `customPetImageGenerator`，不是当前 FastAPI 后端的调用方式。迁移后的 API、独立 worker 和备份切换流程见[后端迁移说明](../../../../docs/backend-migration.md)；外部生图接口必须遵守[AI provider contract](../../../../backend/AI_PROVIDER_CONTRACT.md)。
 
 仅在维护旧 CloudBase 部署时，可单独验证 `customPetImageGenerator`：
 

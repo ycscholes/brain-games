@@ -1,5 +1,7 @@
 # Repository architecture
 
+> 目录约定：小程序工程位于 `miniprogram/`；本文的 `src/`、`tests/`、`config/`、`package.json` 和题库生成脚本路径以该目录为基准，所有 npm 命令先在仓库根目录执行 `cd miniprogram`。`docs/`、`asset-backups/`、`cloudfunctions/` 及共享 `scripts/` 位于仓库根目录；历史记录中的路径按记录时的布局理解。
+
 This is the durable architecture entry point for a new GPT session working on
 `brain-games`. It describes the boundaries that exist today and the direction
 for incremental cleanup. It does not replace the game-specific README files,

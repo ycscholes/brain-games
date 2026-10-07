@@ -125,7 +125,7 @@ The protected backup uses `0700` directories and `0600` files, so the one-off co
 1. 记录停写时间，暂停 CloudBase 侧用户快照、宠物任务和资源写入；此时保留旧函数源码，不部署、删除或清空源环境。
 2. 在写入暂停后重新导出全部集合、Storage 对象和可读取配置。运行 `verify-cloudbase-backup.mjs` 与 `app.restore verify`，检查错误清单、集合数量、对象清单和每个文件哈希。配置导出缺项必须单独列明。
 3. 在空 PostgreSQL 数据库和空数据目录运行 dry-run，再恢复最终导出。逐集合核对用户身份、训练记录、宠物余额、任务状态和资源映射；抽查图片、音频与 atlas 的 HTTPS URL，以及私有用户图的授权读取。
-4. 在小程序构建配置中填写新 API 与素材域名，清空 `TARO_DEV_IDENTITY`，运行 `npm run build:weapp` 并检查构建产物不包含开发身份。完成微信合法域名配置后再通过官方发布流程切换客户端。
+4. 在小程序构建配置中填写新 API 与素材域名，清空 `TARO_DEV_IDENTITY`，进入 `miniprogram/` 后运行 `npm run build:weapp` 并检查构建产物不包含开发身份。完成微信合法域名配置后再通过官方发布流程切换客户端。
 5. 监控 API 健康检查、worker 错误和业务同步结果。只有确认客户端请求落到新服务且无数据/文件差异后，才将切换记为完成。
 
 当前仓库和 Compose 文件只准备本地及服务器运行能力；没有在云服务器、DNS、TLS 或微信公众平台执行部署，也没有发布小程序。若切换后需要退回旧客户端，先决定唯一权威数据源。CloudBase 与 PostgreSQL 不能无协调地同时接受写入；新后端已经接受的写入必须先保存并迁移或对账，不能单纯恢复旧客户端就假设数据一致。旧 cloudfunctions 目录可供回滚实现参考，但本文不提供把切换后 PostgreSQL 增量反向写回 CloudBase 的工具。

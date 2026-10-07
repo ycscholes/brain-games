@@ -1,5 +1,7 @@
 # 游戏备选池
 
+> 目录约定：小程序工程位于 `miniprogram/`；本文的 `src/`、`tests/`、`config/`、`package.json` 和题库生成脚本路径以该目录为基准，所有 npm 命令先在仓库根目录执行 `cd miniprogram`。`docs/`、`asset-backups/`、`cloudfunctions/` 及共享 `scripts/` 位于仓库根目录；历史记录中的路径按记录时的布局理解。
+
 ## 2026-07-27 轻量小游戏筛选
 
 本轮筛选排除了项目中已落地或已明确不适配的单步视觉搜索、箭阵 / Flanker 干扰与纯反应点击玩法；候选均可采用本地题库和 CSS 棋盘，不增加图片包、在线服务或重型关卡编辑器。

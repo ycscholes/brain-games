@@ -7,7 +7,7 @@ const { pathToFileURL } = require("node:url");
 describe("CloudBase backup export", () => {
   let tempRoot;
   const moduleUrl = pathToFileURL(
-    path.resolve(__dirname, "../../scripts/export-cloudbase.mjs"),
+    path.resolve(__dirname, "../../../scripts/export-cloudbase.mjs"),
   ).href;
 
   beforeEach(async () => {

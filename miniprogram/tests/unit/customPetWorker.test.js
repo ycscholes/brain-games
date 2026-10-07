@@ -45,11 +45,11 @@ const mockGenerator = {
 
 jest.mock("wx-server-sdk", () => mockCloud, { virtual: true });
 jest.mock(
-  "../../cloudfunctions/customPetWorker/shared/customPetDomain",
-  () => require("../../cloudfunctions/shared/customPetDomain"),
+  "../../../cloudfunctions/customPetWorker/shared/customPetDomain",
+  () => require("../../../cloudfunctions/shared/customPetDomain"),
   { virtual: true },
 );
-jest.mock("../../cloudfunctions/customPetWorker/shared/customPetGenerator", () => mockGenerator, {
+jest.mock("../../../cloudfunctions/customPetWorker/shared/customPetGenerator", () => mockGenerator, {
   virtual: true,
 });
 
@@ -125,7 +125,7 @@ describe("custom pet worker", () => {
       speciesLabel: "小狗",
     });
 
-    const { runJob } = require("../../cloudfunctions/customPetWorker/index");
+    const { runJob } = require("../../../cloudfunctions/customPetWorker/index");
     const task = await runJob("job-1");
 
     expect(mockGenerator.generateMoodSheet).toHaveBeenCalledTimes(1);
@@ -174,7 +174,7 @@ describe("custom pet worker", () => {
         speciesLabel: "小狗",
       });
 
-      const { runJob } = require("../../cloudfunctions/customPetWorker/index");
+      const { runJob } = require("../../../cloudfunctions/customPetWorker/index");
       const task = await runJob("job-1");
 
       expect(mockGenerator.generateMoodSheet).toHaveBeenCalledTimes(1);

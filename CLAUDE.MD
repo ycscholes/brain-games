@@ -77,3 +77,11 @@ codex MCP 提供了一个工具 `codex`，用于执行 AI 辅助的编码任务�
 - 会话管理：始终追踪 SESSION_ID，避免会话混乱
 - 工作目录：确保 cd 参数指向正确且存在的目录
 - 错误处理：检查返回值的 success 字段，处理可能的错误
+
+## Repository Layout
+
+- `backend/` and `miniprogram/` are sibling projects in this repository.
+- Run all small-program npm commands from `miniprogram/`; its source, tests, config, environment files and WeChat project config live there.
+- Shared docs, asset backups, legacy cloudfunctions and repository scripts remain at the repository root. Traffic Escape generator scripts live in `miniprogram/scripts/`.
+- Import `miniprogram/` in WeChat Developer Tools; build output is `miniprogram/dist/`.
+- Use ordinary branches in this checkout, not Git worktrees.

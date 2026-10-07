@@ -11,8 +11,8 @@ const mockCloud = {
 
 jest.mock("wx-server-sdk", () => mockCloud, { virtual: true });
 jest.mock(
-  "../../cloudfunctions/syncUserData/shared/customPetDomain",
-  () => require("../../cloudfunctions/shared/customPetDomain"),
+  "../../../cloudfunctions/syncUserData/shared/customPetDomain",
+  () => require("../../../cloudfunctions/shared/customPetDomain"),
   { virtual: true },
 );
 
@@ -117,7 +117,7 @@ describe("syncUserData cloud function", () => {
 
   test("creates a new user snapshot with createdAt", async () => {
     const incoming = createSnapshot({ createdAt: undefined });
-    const { main } = require("../../cloudfunctions/syncUserData/index");
+    const { main } = require("../../../cloudfunctions/syncUserData/index");
 
     const result = await main({ snapshot: incoming });
     const saved = snapshotStore.get("user-1");
@@ -137,7 +137,7 @@ describe("syncUserData cloud function", () => {
       updatedAt: "2026-06-20T00:00:00.000Z",
       trainingRecords: [createRecord(1), createRecord(2)],
     });
-    const { main } = require("../../cloudfunctions/syncUserData/index");
+    const { main } = require("../../../cloudfunctions/syncUserData/index");
 
     await main({ snapshot: incoming });
     const saved = snapshotStore.get("user-1");
@@ -162,7 +162,7 @@ describe("syncUserData cloud function", () => {
         balance: 35,
       },
     });
-    const { main } = require("../../cloudfunctions/syncUserData/index");
+    const { main } = require("../../../cloudfunctions/syncUserData/index");
 
     await main({ snapshot: incoming });
     const saved = snapshotStore.get("user-1");
@@ -192,7 +192,7 @@ describe("syncUserData cloud function", () => {
         lastCheckTime: "2026-06-20T00:00:00.000Z",
       },
     });
-    const { main } = require("../../cloudfunctions/syncUserData/index");
+    const { main } = require("../../../cloudfunctions/syncUserData/index");
 
     await expect(main({ snapshot: incoming })).rejects.toThrow("destructive user snapshot sync rejected");
     expect(snapshotStore.get("user-1").snapshot.trainingRecords).toHaveLength(12);
@@ -223,7 +223,7 @@ describe("syncUserData cloud function", () => {
         privacyAccepted: false,
       },
     });
-    const { main } = require("../../cloudfunctions/syncUserData/index");
+    const { main } = require("../../../cloudfunctions/syncUserData/index");
 
     await main({
       action: "clearProductData",

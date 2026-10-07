@@ -23,8 +23,8 @@ const mockCloud = {
 
 jest.mock("wx-server-sdk", () => mockCloud, { virtual: true });
 jest.mock(
-  "../../cloudfunctions/customPetApi/shared/customPetDomain",
-  () => require("../../cloudfunctions/shared/customPetDomain"),
+  "../../../cloudfunctions/customPetApi/shared/customPetDomain",
+  () => require("../../../cloudfunctions/shared/customPetDomain"),
   { virtual: true },
 );
 
@@ -109,7 +109,7 @@ describe("custom pet api generation eligibility", () => {
       usedAt: "2026-06-21T00:00:00.000Z",
     });
 
-    const { main } = require("../../cloudfunctions/customPetApi/index");
+    const { main } = require("../../../cloudfunctions/customPetApi/index");
     const response = await main({ action: "createUploadIntent" });
 
     expect(response.ok).toBe(true);
@@ -131,7 +131,7 @@ describe("custom pet api generation eligibility", () => {
     const jobId = "custom_pet_job_test";
     const sourceFileId = `cloud://test-env/users/user-1/custom-pets/${jobId}/source/source.jpg`;
 
-    const { main } = require("../../cloudfunctions/customPetApi/index");
+    const { main } = require("../../../cloudfunctions/customPetApi/index");
     const response = await main({ action: "submit", jobId, sourceFileId });
 
     expect(response.ok).toBe(true);
@@ -162,7 +162,7 @@ describe("custom pet api generation eligibility", () => {
       usedAt: "2026-06-21T00:00:00.000Z",
     });
 
-    const { main } = require("../../cloudfunctions/customPetApi/index");
+    const { main } = require("../../../cloudfunctions/customPetApi/index");
     const response = await main({ action: "createUploadIntent" });
 
     expect(response).toEqual({
@@ -175,7 +175,7 @@ describe("custom pet api generation eligibility", () => {
     const jobId = "custom_pet_job_test";
     const sourceFileId = `cloud://test-env.test-bucket/users/user-1/custom-pets/${jobId}/source/source.jpg`;
 
-    const { main } = require("../../cloudfunctions/customPetApi/index");
+    const { main } = require("../../../cloudfunctions/customPetApi/index");
     const response = await main({ action: "submit", jobId, sourceFileId });
 
     expect(response.ok).toBe(true);
@@ -204,7 +204,7 @@ describe("custom pet api generation eligibility", () => {
       updatedAt: "2026-06-22T00:00:00.000Z",
     });
 
-    const { main } = require("../../cloudfunctions/customPetApi/index");
+    const { main } = require("../../../cloudfunctions/customPetApi/index");
     const response = await main({ action: "reroll", jobId });
 
     expect(response.ok).toBe(true);
@@ -239,7 +239,7 @@ describe("custom pet api generation eligibility", () => {
       usedAt: "2026-06-22T00:00:00.000Z",
     });
 
-    const { main } = require("../../cloudfunctions/customPetApi/index");
+    const { main } = require("../../../cloudfunctions/customPetApi/index");
     const response = await main({ action: "cancel", jobId });
 
     expect(response.ok).toBe(true);
@@ -277,7 +277,7 @@ describe("custom pet api generation eligibility", () => {
       updatedAt: "2026-06-22T00:00:00.000Z",
     });
 
-    const { main } = require("../../cloudfunctions/customPetApi/index");
+    const { main } = require("../../../cloudfunctions/customPetApi/index");
     const response = await main({ action: "cancel", jobId });
 
     expect(response).toEqual({
@@ -310,7 +310,7 @@ describe("custom pet api generation eligibility", () => {
       updatedAt: "2026-06-22T00:00:00.000Z",
     });
 
-    const { main } = require("../../cloudfunctions/customPetApi/index");
+    const { main } = require("../../../cloudfunctions/customPetApi/index");
     const response = await main({ action: "cancel", jobId });
 
     expect(response).toEqual({
@@ -327,7 +327,7 @@ describe("custom pet api generation eligibility", () => {
   test("does not report insufficient points when upload intent cannot read the snapshot", async () => {
     stores.xiaoyuyuan_user_snapshots.set("user-1", READ_ERROR);
 
-    const { main } = require("../../cloudfunctions/customPetApi/index");
+    const { main } = require("../../../cloudfunctions/customPetApi/index");
     const response = await main({ action: "createUploadIntent" });
 
     expect(response).toEqual({

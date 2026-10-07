@@ -17,7 +17,9 @@ node_modules/
 .env
 .env.*
 !.env.example
+!miniprogram/.env.example
 !.env.*.example
+!miniprogram/.env.*.example
 project.private.config.json
 *.pem
 *.key
@@ -39,3 +41,4 @@ backend/**/*.py[cod]
 .claude/settings.local.json
 .agents/
 .trae/skills/
+miniprogram/.trae/skills/

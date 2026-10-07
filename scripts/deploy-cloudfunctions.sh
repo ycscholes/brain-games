@@ -2,7 +2,8 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-ENV_FILE="${ENV_FILE:-$ROOT_DIR/.env.production}"
+MINIPROGRAM_DIR="$ROOT_DIR/miniprogram"
+ENV_FILE="${ENV_FILE:-$MINIPROGRAM_DIR/.env.production}"
 CLOUDBASE_CLI="${CLOUDBASE_CLI:-cloudbase}"
 RUNTIME="${CLOUD_FUNCTION_RUNTIME:-Nodejs18.15}"
 WORKER_RUNTIME="${CUSTOM_PET_WORKER_RUNTIME:-Nodejs20.19}"

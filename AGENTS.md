@@ -39,3 +39,11 @@ Do not use for: refactoring, writing scripts from scratch, debugging business lo
 - App image assets that can materially increase the WeChat Mini Program package size should be stored under `asset-backups/cloudbase-images/`, uploaded to CloudBase Storage, and loaded from remote paths such as `assets/pets/`.
 - Do not add new pet sprites, pet food icons, or other reusable generated bitmap asset packs under `src/assets/` unless the user explicitly asks for local bundling.
 - After adding or replacing CloudBase-backed images, run `npm run assets:check`; run `npm run assets:upload` when the task requires refreshing the remote Tencent Cloud / CloudBase copies and credentials are available.
+
+## Repository Layout
+
+- `backend/` and `miniprogram/` are sibling projects in this repository.
+- Run all small-program npm commands from `miniprogram/`; its source, tests, config, environment files and WeChat project config live there.
+- Shared docs, asset backups, legacy cloudfunctions and repository scripts remain at the repository root. Traffic Escape generator scripts live in `miniprogram/scripts/`.
+- Import `miniprogram/` in WeChat Developer Tools; build output is `miniprogram/dist/`.
+- Use ordinary branches in this checkout, not Git worktrees.

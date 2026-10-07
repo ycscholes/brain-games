@@ -13,7 +13,8 @@
     "typescriptreact"
   ],
   "todohighlight.keywords": ["NOTICE:", "IMPORTANT:", "JIRA:"],
-  "typescript.tsdk": "node_modules/typescript/lib",
+  "typescript.tsdk": "miniprogram/node_modules/typescript/lib",
+  "eslint.workingDirectories": ["./miniprogram"],
   "files.associations": {
     "*.json": "jsonc"
   },

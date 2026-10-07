@@ -9,7 +9,7 @@ const {
   generateImage,
   getReferenceImageUrls,
   getImageUrl,
-} = require("../../cloudfunctions/customPetImageGenerator/index");
+} = require("../../../cloudfunctions/customPetImageGenerator/index");
 
 describe("custom pet image generator function", () => {
   test("extracts CloudBase image URLs from supported response shapes", () => {

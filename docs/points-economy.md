@@ -1,5 +1,7 @@
 # 积分系统设计文档
 
+> 目录约定：小程序工程位于 `miniprogram/`；本文的 `src/`、`tests/`、`config/`、`package.json` 和题库生成脚本路径以该目录为基准，所有 npm 命令先在仓库根目录执行 `cd miniprogram`。`docs/`、`asset-backups/`、`cloudfunctions/` 及共享 `scripts/` 位于仓库根目录；历史记录中的路径按记录时的布局理解。
+
 ## 概述
 
 本文档描述了脑力小游戏项目中的宠物积分经济系统，包括积分获取机制、积分消费机制，以及经济平衡设计。
