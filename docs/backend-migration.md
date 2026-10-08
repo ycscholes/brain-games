@@ -6,7 +6,7 @@
 
 ```bash
 node scripts/export-cloudbase.mjs --env-id brain-game-6gtx0hei4de22731
-node scripts/verify-cloudbase-backup.mjs tmp/cloudbase-export/<timestamp>
+node scripts/verify-cloudbase-backup.mjs "tmp/cloudbase-export/<timestamp>"
 ```
 
 导出工具只调用 CloudBase 查询、清单、详情与下载命令，不会写入源环境。每次输出到独立时间戳目录；目标已存在时拒绝覆盖。目录和子目录权限为 `0700`，文件权限为 `0600`。备份目录已加入 Git 忽略规则，包含云函数环境变量的配置文件只能留在受保护的本机备份中。
@@ -82,9 +82,9 @@ Task 5 的停服、最终备份、迁移、校验及服务切换命令：先完�
 备份恢复 CLI 位于 `app.restore`。对独立空目标先验证备份，再 dry-run，最后恢复：
 
 ```sh
-PYTHONPATH=backend backend/.venv/bin/python -m app.restore verify tmp/cloudbase-export/<timestamp>
-PYTHONPATH=backend backend/.venv/bin/python -m app.restore dry-run tmp/cloudbase-export/<timestamp> --database-url "$DATABASE_URL" --data-dir "$DATA_DIR"
-PYTHONPATH=backend backend/.venv/bin/python -m app.restore restore tmp/cloudbase-export/<timestamp> --database-url "$DATABASE_URL" --data-dir "$DATA_DIR"
+PYTHONPATH=backend backend/.venv/bin/python -m app.restore verify "tmp/cloudbase-export/<timestamp>"
+PYTHONPATH=backend backend/.venv/bin/python -m app.restore dry-run "tmp/cloudbase-export/<timestamp>" --database-url "$DATABASE_URL" --data-dir "$DATA_DIR"
+PYTHONPATH=backend backend/.venv/bin/python -m app.restore restore "tmp/cloudbase-export/<timestamp>" --database-url "$DATABASE_URL" --data-dir "$DATA_DIR"
 ```
 
 恢复会拒绝包含后端记录或非空目标存储目录的目标。成功恢复后，逐集合核对文档数、身份与快照字段，并核对对象路径、文件数、字节数和 SHA-256；只看到恢复 CLI 成功不足以确认客户端引用均有效。
@@ -198,7 +198,29 @@ DATABASE_URL="$REHEARSAL_DATABASE_URL" DATA_DIR="$REHEARSAL_DATA_DIR" \
   .venv/bin/python -m app.relational_migration precheck
 ```
 
-保存源备份及演练结果，Task 5 在运行真实迁移前必须确认这份迁移前备份可独立恢复且预检通过。不要在真实源库上执行这段恢复流程。
+Task 5 还必须在这份独立演练库上核验回滚服务版本。兼容旧服务已核对为提交 `e086a699b316e6418606fc656691871dbe9954a3`：该版本的快照、worker 和文件代码读取 `cloud_documents` / `cloud_storage_objects`，而 `5026edf` 已切换到新关系模型，不能用于恢复旧版文档表。把旧服务导出到新的独立目录，在第二个终端以演练库和演练文件目录启动 API，并检查健康端点；不要把这些环境变量指向源库或迁移后的库：
+
+```sh
+set -eu
+: "${REPOSITORY_ROOT:?set the brain-games repository path}"
+: "${REHEARSAL_OLD_RELEASE_DIR:?set a new directory for the compatible old service export}"
+: "${ROLLBACK_VENV:?set the compatible old service virtual environment}"
+: "${REHEARSAL_DATABASE_URL:?inject the rehearsal database URL privately in this terminal}"
+: "${REHEARSAL_DATA_DIR:?set the rehearsal data directory in this terminal}"
+OLD_BACKEND_COMMIT=e086a699b316e6418606fc656691871dbe9954a3
+mkdir -m 700 "$REHEARSAL_OLD_RELEASE_DIR"
+git -C "$REPOSITORY_ROOT" archive --format=tar "$OLD_BACKEND_COMMIT" backend \
+  | tar -xf - -C "$REHEARSAL_OLD_RELEASE_DIR"
+cd "$REHEARSAL_OLD_RELEASE_DIR/backend"
+APP_ENV=development DATABASE_URL="$REHEARSAL_DATABASE_URL" DATA_DIR="$REHEARSAL_DATA_DIR" \
+  "$ROLLBACK_VENV/bin/uvicorn" app.main:app --host 127.0.0.1 --port 8011 --no-access-log
+```
+
+```sh
+curl --fail --silent --show-error http://127.0.0.1:8011/healthz > /dev/null
+```
+
+停止演练 API 后保存源备份及演练结果。Task 5 在运行真实迁移前必须确认迁移前备份可独立恢复、文件哈希与只读预检通过，且导出的旧版本能在演练副本上启动。旧 worker 会领取可处理任务；不要在演练中启动它，除非先确认没有可处理任务。不要在真实源库上执行这段恢复流程。
 
 若迁移事务失败，DDL、数据和归档移动会在 PostgreSQL 内回滚；保持服务停止，检查旧表仍在且迁移版本未写入，再启动与旧表兼容的服务版本。事务失败时不需要将备份覆盖回源库。
 
@@ -217,7 +239,7 @@ chmod 600 "$POST_SWITCH_DIR/SHA256SUMS"
 (cd "$POST_SWITCH_DIR" && shasum -a 256 -c SHA256SUMS)
 ```
 
-完成对账后，在同一台本地 PostgreSQL 主机创建新的空回滚库，把迁移前旧库和文件恢复到该隔离目标。以下使用本任务记录的旧服务提交 `5026edf`；若部署记录指定另一兼容提交，应以部署记录为准。用 `git archive` 导出旧代码，不要重置或切换当前工作区。`ROLLBACK_RELEASE_DIR`、`ROLLBACK_DATABASE_NAME`、`ROLLBACK_DATA_DIR` 都必须是专用的新目标；保留当前关系库和切换后备份，直到回滚与对账完成。
+完成对账后，在同一台本地 PostgreSQL 主机创建新的空回滚库，把迁移前旧库和文件恢复到该隔离目标。以下使用已在独立恢复演练中核验的旧服务提交 `e086a699b316e6418606fc656691871dbe9954a3`；若实际部署记录指定另一兼容提交，应先对该提交执行同样的演练。用 `git archive` 导出旧代码，不要重置或切换当前工作区。`ROLLBACK_RELEASE_DIR`、`ROLLBACK_DATABASE_NAME`、`ROLLBACK_DATA_DIR` 都必须是专用的新目标；保留当前关系库和切换后备份，直到回滚与对账完成。
 
 ```sh
 set -eu
@@ -229,7 +251,7 @@ umask 077
 : "${ROLLBACK_DATA_DIR:?set a new rollback data directory}"
 : "${ROLLBACK_VENV:?set the compatible old service virtual environment}"
 : "${PGUSER:?set the local PostgreSQL role}"
-OLD_BACKEND_COMMIT=5026edf
+OLD_BACKEND_COMMIT=e086a699b316e6418606fc656691871dbe9954a3
 mkdir -m 700 "$ROLLBACK_RELEASE_DIR"
 git -C "$REPOSITORY_ROOT" archive --format=tar "$OLD_BACKEND_COMMIT" backend \
   | tar -xf - -C "$ROLLBACK_RELEASE_DIR"
