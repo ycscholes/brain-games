@@ -295,8 +295,6 @@ async def upload_file(
                 sha256=digest,
             ))
             job.source_file_id = cloud_path
-            job.status = "uploaded"
-            job.step = "uploaded"
             job.updated_at = datetime.now(UTC)
             session.flush()
     except Exception:

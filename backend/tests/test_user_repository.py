@@ -1,14 +1,28 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
+from time import monotonic, sleep
+
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from app.models import CustomPetJob, Pet, StickerRewardClaim, TrainingRecord, User
+from app.models import CustomPetJob, Pet, PetAccount, StickerRewardClaim, TrainingRecord, User
 from app.user_repository import ensure_user, load_user_snapshot, lock_user, write_user_snapshot
 
 
 TIMESTAMP = "2026-10-07T00:00:00.000Z"
+
+
+class PausingSession(Session):
+    def get(self, entity, ident, **kwargs):
+        value = super().get(entity, ident, **kwargs)
+        if entity is PetAccount and self.info.get("pause_after_account"):
+            self.info["account_loaded"].set()
+            if not self.info["resume_read"].wait(timeout=5):
+                raise TimeoutError("timed out waiting to resume snapshot read")
+        return value
 
 
 def snapshot(*, record_ids: tuple[str, ...] = ("first", "second")) -> dict:
@@ -90,6 +104,117 @@ def test_login_user_without_snapshot_loads_as_none(engine) -> None:
     with Session(engine) as session, session.begin():
         ensure_user(session, "new-login")
         assert load_user_snapshot(session, "new-login") is None
+
+
+def test_load_refreshes_cached_owner_after_snapshot_write(engine) -> None:
+    with Session(engine) as session, session.begin():
+        owner = ensure_user(session, "cached-owner")
+        user_id = owner.id
+
+    reader = Session(engine, expire_on_commit=False)
+    try:
+        with reader.begin():
+            cached_owner = reader.get(User, user_id)
+            assert cached_owner is not None and cached_owner.has_snapshot is False
+
+        with Session(engine) as writer, writer.begin():
+            write_user_snapshot(writer, "cached-owner", snapshot(record_ids=("new-record",)))
+
+        with reader.begin():
+            loaded = load_user_snapshot(reader, "cached-owner")
+    finally:
+        reader.close()
+
+    assert loaded is not None
+    assert [record["id"] for record in loaded["trainingRecords"]] == ["new-record"]
+
+
+def test_load_snapshot_shared_lock_prevents_mixed_generations(engine) -> None:
+    before = snapshot(record_ids=("before-record",))
+    before["petData"]["pets"][0]["id"] = "before-pet"
+    before["petData"]["activePetId"] = "before-pet"
+    before["petData"]["balance"] = 20
+    before["petData"]["reservedBalance"] = 3
+    before["stickerRewardLedger"]["claims"] = [
+        {"postUrl": "before-post", "dayKey": "2026-10-06", "rewardedAt": TIMESTAMP}
+    ]
+    after = snapshot(record_ids=("after-record",))
+    after["petData"]["pets"][0]["id"] = "after-pet"
+    after["petData"]["activePetId"] = "after-pet"
+    after["petData"]["balance"] = 90
+    after["petData"]["reservedBalance"] = 4
+    after["appSettings"]["soundEnabled"] = True
+    after["stickerRewardLedger"]["claims"] = [
+        {"postUrl": "after-post", "dayKey": "2026-10-07", "rewardedAt": TIMESTAMP}
+    ]
+    with Session(engine) as session, session.begin():
+        write_user_snapshot(session, "consistent-reader", before)
+
+    account_loaded = Event()
+    resume_read = Event()
+    writer_pid_ready = Event()
+    writer_done = Event()
+    writer_pid: list[int] = []
+
+    def read_snapshot() -> dict:
+        with PausingSession(engine) as session:
+            session.info.update({
+                "pause_after_account": True,
+                "account_loaded": account_loaded,
+                "resume_read": resume_read,
+            })
+            with session.begin():
+                return load_user_snapshot(session, "consistent-reader")
+
+    def write_snapshot() -> None:
+        try:
+            with Session(engine) as session, session.begin():
+                writer_pid.append(session.scalar(text("SELECT pg_backend_pid()")))
+                writer_pid_ready.set()
+                write_user_snapshot(session, "consistent-reader", after)
+        finally:
+            writer_done.set()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        reader_future = executor.submit(read_snapshot)
+        assert account_loaded.wait(timeout=5), "reader did not reach the controlled pause"
+        writer_future = executor.submit(write_snapshot)
+        assert writer_pid_ready.wait(timeout=5), "writer did not reach its owner-lock attempt"
+
+        writer_blocked = False
+        deadline = monotonic() + 5
+        try:
+            while monotonic() < deadline and not writer_done.is_set():
+                with engine.connect() as connection:
+                    blockers = connection.scalar(
+                        text("SELECT pg_blocking_pids(:pid)"), {"pid": writer_pid[0]}
+                    )
+                if blockers:
+                    writer_blocked = True
+                    break
+                sleep(0.01)
+        finally:
+            resume_read.set()
+
+        read_value = reader_future.result(timeout=5)
+        writer_future.result(timeout=5)
+        assert writer_blocked, "snapshot writer was not blocked by the owner's read lock"
+
+    assert read_value is not None
+    assert read_value["petData"]["balance"] == 20
+    assert read_value["appSettings"]["soundEnabled"] is False
+    assert [record["id"] for record in read_value["trainingRecords"]] == ["before-record"]
+    assert [pet["id"] for pet in read_value["petData"]["pets"]] == ["before-pet"]
+    assert [claim["postUrl"] for claim in read_value["stickerRewardLedger"]["claims"]] == ["before-post"]
+
+    with Session(engine) as session:
+        next_value = load_user_snapshot(session, "consistent-reader")
+    assert next_value is not None
+    assert next_value["petData"]["balance"] == 90
+    assert next_value["appSettings"]["soundEnabled"] is True
+    assert [record["id"] for record in next_value["trainingRecords"]] == ["after-record"]
+    assert [pet["id"] for pet in next_value["petData"]["pets"]] == ["after-pet"]
+    assert [claim["postUrl"] for claim in next_value["stickerRewardLedger"]["claims"]] == ["after-post"]
 
 
 def test_snapshot_round_trip_preserves_semantics_order_and_optional_fields(engine) -> None:

@@ -121,7 +121,12 @@ def _serialize_pet(pet: Pet) -> dict[str, Any]:
 
 
 def load_user_snapshot(session: Session, openid: str) -> dict[str, Any] | None:
-    user = session.scalar(select(User).where(User.openid == openid))
+    user = session.scalar(
+        select(User)
+        .where(User.openid == openid)
+        .with_for_update(read=True)
+        .execution_options(populate_existing=True)
+    )
     if user is None or not user.has_snapshot:
         return None
 

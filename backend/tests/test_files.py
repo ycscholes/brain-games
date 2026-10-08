@@ -113,6 +113,7 @@ def test_upload_uses_owned_relational_job_and_storage_object(client, engine, log
             job_id="job-1",
             user_id=owner.id,
             status="upload_intent",
+            step="upload_intent",
             backend_managed=True,
             object_path=object_path,
             upload_intent_expires_at=datetime.now(UTC) + timedelta(minutes=10),
@@ -141,6 +142,8 @@ def test_upload_uses_owned_relational_job_and_storage_object(client, engine, log
     assert item.legacy_file_id == object_path
     assert item.sha256 == hashlib.sha256(png_bytes()).hexdigest()
     assert job is not None and job.source_file_id == object_path
+    assert job.status == "upload_intent"
+    assert job.step == "upload_intent"
 
 
 def test_public_and_signed_files_resolve_relational_storage_objects(client, engine, tmp_path) -> None:
