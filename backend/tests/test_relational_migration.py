@@ -219,7 +219,7 @@ def _seed_legacy(engine, data_dir: Path, *, mutate=None) -> dict[str, object]:
                 "step": "deleted",
                 "candidateVersion": 1,
                 "candidateSpriteFileIds": {},
-                "traits": {"species": "test"},
+                "traits": {"species": "test", "detail": {"weight": {"$numberDecimal": "1.25"}}},
                 "reservedPoints": 0,
                 "settlementStatus": "unreserved",
                 "rerollUsed": False,
@@ -360,6 +360,7 @@ def test_migrate_all_collections_without_dto_loss(legacy_engine, tmp_path: Path)
         assert job.traits is None
         assert job.reserved_points == Decimal("3.75")
         assert dangling.pet_id == "missing-pet" and dangling.resolved_pet_id is None
+        assert dangling.traits["detail"]["weight"] == 1.25
         assert len(assets) == 2
         assert len(versions) == 4
         assert len({version.job_id for version in versions}) == 2
@@ -379,6 +380,294 @@ def test_migrate_all_collections_without_dto_loss(legacy_engine, tmp_path: Path)
             )
         )
     assert archived_payload["_id"] == "legacy-snapshot-metadata-id"
+
+
+def test_migration_accepts_omitted_and_null_training_duration(legacy_engine, tmp_path: Path) -> None:
+    def optional_durations(docs):
+        snapshot_doc = next(doc for doc in docs if doc["_collection"] == "xiaoyuyuan_user_snapshots")
+        record = snapshot_doc["payload"]["snapshot"]["trainingRecords"][0]
+        without_duration = {**record, "id": "duration-omitted"}
+        without_duration.pop("durationSeconds")
+        null_duration = {**record, "id": "duration-null", "durationSeconds": None}
+        snapshot_doc["payload"]["snapshot"]["trainingRecords"] = [without_duration, null_duration]
+        return docs
+
+    data_dir = tmp_path / "data"
+    _seed_legacy(legacy_engine, data_dir, mutate=optional_durations)
+    assert inspect_legacy_data(legacy_engine)["ok"] is True
+
+    migrate_legacy_data(legacy_engine, data_dir)
+
+    with Session(legacy_engine) as session:
+        snapshot = load_user_snapshot(session, "owner-alice")
+    records = {item["id"]: item for item in snapshot["trainingRecords"]}
+    assert "durationSeconds" not in records["duration-omitted"]
+    assert "durationSeconds" not in records["duration-null"]
+
+
+def test_migration_precheck_rejects_noncanonical_storage_mapping(legacy_engine, tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    _seed_legacy(legacy_engine, data_dir)
+    with legacy_engine.begin() as connection:
+        connection.execute(
+            text("UPDATE cloud_storage_objects SET relative_path = :relative WHERE cloud_path = :path"),
+            {"relative": "storage/objects/other-file.png", "path": "assets/history/idle.png"},
+        )
+
+    report = inspect_legacy_data(legacy_engine)
+
+    assert report["ok"] is False
+    assert any(
+        item["type"] == "invalid_storage_mapping"
+        and item["collection"] == "cloud_storage_objects"
+        and item["field"] == "relativePath"
+        and item["blocking"] is True
+        for item in report["diagnostics"]
+    )
+    with pytest.raises(ValueError, match="precheck"):
+        migrate_legacy_data(legacy_engine, data_dir)
+    assert not inspect(legacy_engine).has_table("users")
+
+
+def test_migration_accepts_canonical_encoded_storage_mapping(legacy_engine, tmp_path: Path) -> None:
+    from app.storage_paths import encoded_object_relative_path
+
+    data_dir = tmp_path / "data"
+    _seed_legacy(legacy_engine, data_dir)
+    old_relative = "storage/objects/assets/history/idle.png"
+    new_object_path = "assets/space folder/idle #1.png"
+    new_relative = encoded_object_relative_path(new_object_path)
+    destination = data_dir / new_relative
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    (data_dir / old_relative).replace(destination)
+    with legacy_engine.begin() as connection:
+        connection.execute(
+            text("UPDATE cloud_storage_objects SET cloud_path = :new_path, relative_path = :relative WHERE cloud_path = :old_path"),
+            {"new_path": new_object_path, "relative": new_relative, "old_path": "assets/history/idle.png"},
+        )
+
+    assert inspect_legacy_data(legacy_engine)["ok"] is True
+    migrate_legacy_data(legacy_engine, data_dir)
+
+    with Session(legacy_engine) as session:
+        item = session.scalar(select(StorageObject).where(StorageObject.object_path == new_object_path))
+        assert item.relative_path == new_relative
+        assert (data_dir / item.relative_path).is_file()
+
+
+@pytest.mark.parametrize("reference_kind", ["object_path", "file_id", "cloud_uri"])
+@pytest.mark.parametrize("wrong_component", ["owner", "job", "version"])
+def test_preview_candidate_path_check_resolves_every_reference_alias(
+    legacy_engine, tmp_path: Path, reference_kind: str, wrong_component: str,
+) -> None:
+    from app.storage_paths import encoded_object_relative_path
+
+    data_dir = tmp_path / "data"
+    if wrong_component == "owner":
+        object_path = "users/owner-bob/custom-pets/job-1/candidates/2/idle.png"
+    elif wrong_component == "job":
+        object_path = "users/owner-alice/custom-pets/other-job/candidates/2/idle.png"
+    else:
+        object_path = "users/owner-alice/custom-pets/job-1/candidates/9/idle.png"
+    if reference_kind == "object_path":
+        reference = object_path
+    elif reference_kind == "file_id":
+        reference = "legacy-file-idle"
+    else:
+        reference = f"cloud://example-env/{object_path}"
+
+    def make_preview(docs):
+        job = next(doc for doc in docs if doc["_collection"] == "custom_pet_jobs" and doc["_id"] == "job-1")
+        job["payload"]["status"] = "preview_ready"
+        job["payload"]["candidateVersion"] = 2
+        job["payload"]["candidateSpriteFileIds"] = {"idle": reference}
+        job["payload"]["previousCandidateVersion"] = None
+        job["payload"]["previousCandidateSpriteFileIds"] = {}
+        return docs
+
+    _seed_legacy(legacy_engine, data_dir, mutate=make_preview)
+    with legacy_engine.begin() as connection:
+        connection.execute(
+            text("UPDATE cloud_storage_objects SET cloud_path = :new_path, relative_path = :relative WHERE cloud_path = :old_path"),
+            {
+                "new_path": object_path,
+                "relative": encoded_object_relative_path(object_path),
+                "old_path": "assets/history/idle.png",
+            },
+        )
+
+    report = inspect_legacy_data(legacy_engine)
+
+    assert report["ok"] is False
+    assert report["counts"]["resolvedFileReferences"] > 0
+    assert any(
+        item["type"] == "candidate_path_mismatch"
+        and item["collection"] == "custom_pet_jobs"
+        and item["field"] == "candidateSpriteFileIds.idle"
+        and item["blocking"] is True
+        for item in report["diagnostics"]
+    )
+
+
+@pytest.mark.parametrize("reference_kind", ["object_path", "file_id", "cloud_uri"])
+def test_preview_candidate_path_check_accepts_matching_reference_aliases(
+    legacy_engine, tmp_path: Path, reference_kind: str,
+) -> None:
+    from app.storage_paths import encoded_object_relative_path
+
+    data_dir = tmp_path / "data"
+    object_path = "users/owner-alice/custom-pets/job-1/candidates/2/idle.png"
+    if reference_kind == "object_path":
+        reference = object_path
+    elif reference_kind == "file_id":
+        reference = "legacy-file-idle"
+    else:
+        reference = f"cloud://example-env/{object_path}"
+
+    def make_preview(docs):
+        job = next(doc for doc in docs if doc["_collection"] == "custom_pet_jobs" and doc["_id"] == "job-1")
+        job["payload"]["status"] = "preview_ready"
+        job["payload"]["candidateVersion"] = 2
+        job["payload"]["candidateSpriteFileIds"] = {"idle": reference}
+        job["payload"]["previousCandidateVersion"] = None
+        job["payload"]["previousCandidateSpriteFileIds"] = {}
+        return docs
+
+    _seed_legacy(legacy_engine, data_dir, mutate=make_preview)
+    with legacy_engine.begin() as connection:
+        connection.execute(
+            text("UPDATE cloud_storage_objects SET cloud_path = :new_path, relative_path = :relative WHERE cloud_path = :old_path"),
+            {
+                "new_path": object_path,
+                "relative": encoded_object_relative_path(object_path),
+                "old_path": "assets/history/idle.png",
+            },
+        )
+
+    report = inspect_legacy_data(legacy_engine)
+
+    assert report["ok"] is True
+    assert not any(item["type"] == "candidate_path_mismatch" for item in report["diagnostics"])
+
+
+def test_backup_restore_accepts_omitted_and_null_training_duration(engine, tmp_path: Path) -> None:
+    from app.restore import restore_backup
+
+    backup = _make_backup(tmp_path / "backup")
+
+    def optional_durations(docs):
+        record = docs[0]["snapshot"]["trainingRecords"][0]
+        without_duration = {**record, "id": "duration-omitted"}
+        without_duration.pop("durationSeconds")
+        null_duration = {**record, "id": "duration-null", "durationSeconds": None}
+        docs[0]["snapshot"]["trainingRecords"] = [without_duration, null_duration]
+        return docs
+
+    _rewrite_backup_collection(backup, "xiaoyuyuan_user_snapshots", optional_durations)
+    data_dir = tmp_path / "restored-data"
+
+    restore_backup(backup, database_url="unused", data_dir=data_dir, engine=engine)
+
+    with Session(engine) as session:
+        snapshot = load_user_snapshot(session, "owner-alice")
+    records = {item["id"]: item for item in snapshot["trainingRecords"]}
+    assert "durationSeconds" not in records["duration-omitted"]
+    assert "durationSeconds" not in records["duration-null"]
+
+
+def test_backup_dry_run_rejects_noncanonical_storage_mapping(tmp_path: Path, database_url: str) -> None:
+    from app.restore import dry_run_backup
+
+    backup = _make_backup(tmp_path / "backup")
+    manifest_path = backup / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["objects"][0]["relativePath"] = "storage/objects/other-file.png"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="unsupported or invalid business data"):
+        dry_run_backup(backup, database_url=database_url, data_dir=tmp_path / "data")
+
+
+def test_backup_restore_rejects_noncanonical_storage_mapping(engine, tmp_path: Path) -> None:
+    from app.restore import restore_backup
+
+    backup = _make_backup(tmp_path / "backup")
+    manifest_path = backup / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["objects"][0]["relativePath"] = "storage/objects/other-file.png"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    data_dir = tmp_path / "data"
+
+    with pytest.raises(ValueError, match="unsupported or invalid business data"):
+        restore_backup(backup, database_url="unused", data_dir=data_dir, engine=engine)
+    with Session(engine) as session:
+        assert session.scalar(select(User.id)) is None
+    assert not (data_dir / "storage").exists()
+
+
+def test_backup_restore_uses_encoded_runtime_storage_path(engine, tmp_path: Path) -> None:
+    from app.restore import restore_backup
+    from app.storage_paths import encoded_object_relative_path
+
+    backup = _make_backup(tmp_path / "backup")
+    cloud_path = "assets/space folder/pet #1.png"
+    manifest_path = backup / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["objects"][0]["cloudPath"] = cloud_path
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    data_dir = tmp_path / "restored-data"
+
+    restore_backup(backup, database_url="unused", data_dir=data_dir, engine=engine)
+
+    relative_path = encoded_object_relative_path(cloud_path)
+    assert (data_dir / relative_path).is_file()
+    with Session(engine) as session:
+        obj = session.scalar(select(StorageObject).where(StorageObject.object_path == cloud_path))
+        assert obj.relative_path == relative_path
+
+
+def test_high_precision_nested_decimal_traits_block_migration_without_rounding(legacy_engine, tmp_path: Path) -> None:
+    def add_high_precision_trait(docs):
+        job = next(doc for doc in docs if doc["_collection"] == "custom_pet_jobs" and doc["_id"] == "job-1")
+        job["payload"]["traits"] = {"nested": [{"weight": {"$numberDecimal": "0.1000000000000000001"}}]}
+        return docs
+
+    data_dir = tmp_path / "data"
+    _seed_legacy(legacy_engine, data_dir, mutate=add_high_precision_trait)
+    report = inspect_legacy_data(legacy_engine)
+
+    assert report["ok"] is False
+    assert any(
+        item["type"] == "decimal_precision_loss"
+        and item["collection"] == "custom_pet_jobs"
+        and item["field"] == "traits.nested[0].weight"
+        and item["blocking"] is True
+        for item in report["diagnostics"]
+    )
+    assert "0.1000000000000000001" not in json.dumps(report)
+    with pytest.raises(ValueError, match="precheck"):
+        migrate_legacy_data(legacy_engine, data_dir)
+    assert not inspect(legacy_engine).has_table("users")
+
+
+def test_backup_restore_rejects_high_precision_nested_decimal_traits(engine, tmp_path: Path) -> None:
+    from app.restore import restore_backup
+
+    backup = _make_backup(tmp_path / "backup")
+
+    def add_high_precision_trait(docs):
+        job = next(item for item in docs if item["_id"] == "job-1")
+        job["traits"] = {"nested": [{"weight": {"$numberDecimal": "0.1000000000000000001"}}]}
+        return docs
+
+    _rewrite_backup_collection(backup, "custom_pet_jobs", add_high_precision_trait)
+    data_dir = tmp_path / "restored-data"
+
+    with pytest.raises(ValueError, match="unsupported or invalid business data"):
+        restore_backup(backup, database_url="unused", data_dir=data_dir, engine=engine)
+    with Session(engine) as session:
+        assert session.scalar(select(User.id)) is None
+    assert not (data_dir / "storage").exists()
 
 
 def test_same_user_duplicate_snapshot_ids_block_migration(legacy_engine, tmp_path: Path) -> None:
@@ -646,6 +935,24 @@ def test_file_references_resolve_by_id_object_path_and_cloud_uri(legacy_engine, 
             object_id = getattr(version, f"{mood}_storage_object_id")
             storage_object = session.get(StorageObject, object_id)
             assert storage_object.object_path == expected_paths[mood]
+
+
+def _rewrite_backup_collection(root: Path, name: str, mutate):
+    manifest_path = root / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    entry = next(item for item in manifest["collections"] if item["name"] == name)
+    collection_path = root / entry["file"]
+    documents = [json.loads(line) for line in collection_path.read_text(encoding="utf-8").splitlines()]
+    documents = mutate(documents)
+    collection_path.write_text("".join(json.dumps(item) + "\n" for item in documents), encoding="utf-8")
+    checksum_path = root / "sha256.json"
+    checksums = json.loads(checksum_path.read_text(encoding="utf-8"))
+    checksum = next(item for item in checksums["files"] if item["file"] == entry["file"])
+    checksum["size"] = collection_path.stat().st_size
+    checksum["sha256"] = hashlib.sha256(collection_path.read_bytes()).hexdigest()
+    checksums["totalBytes"] = sum(item["size"] for item in checksums["files"])
+    checksum_path.write_text(json.dumps(checksums), encoding="utf-8")
+    return documents
 
 
 def _make_backup(root: Path) -> Path:

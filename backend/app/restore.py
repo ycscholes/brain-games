@@ -9,7 +9,6 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
-from urllib.parse import quote
 
 from sqlalchemy import MetaData, Table, inspect, select
 from sqlalchemy.engine import Engine
@@ -18,6 +17,7 @@ from sqlalchemy.orm import Session
 from app.db import Database
 from app.legacy_import import build_legacy_plan, import_legacy_backup
 from app.relational_migration import ensure_relational_schema, verify_import_plan
+from app.storage_paths import encoded_object_relative_path
 
 
 @dataclass(frozen=True)
@@ -328,7 +328,7 @@ def dry_run_backup(
 
 
 def _encoded_object_path(cloud_path: str) -> Path:
-    return Path("storage") / "objects" / Path(*(quote(part, safe="-._~") for part in _safe_cloud_path(cloud_path)))
+    return Path(encoded_object_relative_path(cloud_path))
 
 
 def restore_backup(
@@ -339,6 +339,12 @@ def restore_backup(
     engine: Engine | None = None,
 ) -> BackupSummary:
     summary, collections, objects = _load_backup(Path(backup_dir))
+    plan = build_legacy_plan(
+        {name: documents for name, documents in collections}, objects, data_dir,
+        check_files=False, backup_objects=True,
+    )
+    if plan.blocking:
+        raise ValueError("backup contains unsupported or invalid business data")
     target_data = Path(data_dir).resolve()
     target_storage = target_data / "storage"
     if target_storage.exists() and any(target_storage.iterdir()):

@@ -149,3 +149,112 @@ The protected backup uses `0700` directories and `0600` files, so the one-off co
 5. 监控 API 健康检查、worker 错误和业务同步结果。只有确认客户端请求落到新服务且无数据/文件差异后，才将切换记为完成。
 
 当前仓库和 Compose 文件只准备本地及服务器运行能力；没有在云服务器、DNS、TLS 或微信公众平台执行部署，也没有发布小程序。若切换后需要退回旧客户端，先决定唯一权威数据源。CloudBase 与 PostgreSQL 不能无协调地同时接受写入；新后端已经接受的写入必须先保存并迁移或对账，不能单纯恢复旧客户端就假设数据一致。旧 cloudfunctions 目录可供回滚实现参考，但本文不提供把切换后 PostgreSQL 增量反向写回 CloudBase 的工具。
+
+### 本地关系库预切换备份和回滚
+
+以下流程用于本地专用 PostgreSQL 和本地进程；Task 4 未执行这些命令。**主备份必须在关系迁移前制作**，内容是旧版关系型文档表和 `DATA_DIR/storage/`。迁移后的 `verify` 不能代替这份源数据备份。先在受保护的 shell 环境配置 `BACKUP_DIR`（仓库外新目录）、`DATA_DIR`（API/worker 使用的绝对目录）、`LEGACY_DATABASE_URL`、`PGHOST`、`PGPORT`、`PGUSER`、`PGDATABASE`（旧源库）和权限为 `0600` 的 `PGPASSFILE`。另为 Python CLI 设置 `DATABASE_URL` 时，通过受保护的环境注入，不要把凭证写进命令参数、终端输出或 shell 历史。不要用 `source` 加载私有环境文件。
+
+先停止本地 API 和 worker 写入（各自前台终端按 Ctrl-C；Compose 实例使用 `docker compose --env-file backend/.env stop api worker`）。在仓库根目录先运行只读源数据预检，再导出 PostgreSQL 与文件：
+
+```sh
+set -eu
+umask 077
+: "${REPOSITORY_ROOT:?set the brain-games repository path}"
+: "${BACKUP_DIR:?set a protected, repository-external backup directory}"
+: "${DATA_DIR:?set the service DATA_DIR}"
+: "${LEGACY_DATABASE_URL:?inject the legacy PostgreSQL URL through a protected environment}"
+: "${PGHOST:?set the local PostgreSQL host}"
+: "${PGPORT:?set the local PostgreSQL port}"
+: "${PGUSER:?set the local PostgreSQL role}"
+: "${PGDATABASE:?set the legacy source database name}"
+: "${PGPASSFILE:?set a protected libpq password file}"
+mkdir -m 700 "$BACKUP_DIR"
+chmod 700 "$BACKUP_DIR"
+cd "$REPOSITORY_ROOT/backend"
+DATABASE_URL="$LEGACY_DATABASE_URL" DATA_DIR="$DATA_DIR" .venv/bin/python -m app.relational_migration precheck
+pg_dump --format=custom --no-owner --no-acl --file="$BACKUP_DIR/pre-migration-legacy.dump"
+tar -cf "$BACKUP_DIR/pre-migration-storage.tar" -C "$DATA_DIR" storage
+chmod 600 "$BACKUP_DIR/pre-migration-legacy.dump" "$BACKUP_DIR/pre-migration-storage.tar"
+shasum -a 256 "$BACKUP_DIR/pre-migration-legacy.dump" "$BACKUP_DIR/pre-migration-storage.tar" > "$BACKUP_DIR/SHA256SUMS"
+chmod 600 "$BACKUP_DIR/SHA256SUMS"
+(cd "$BACKUP_DIR" && shasum -a 256 -c SHA256SUMS)
+pg_restore --list "$BACKUP_DIR/pre-migration-legacy.dump" > /dev/null
+```
+
+将这份备份恢复到**独立的空演练库和新文件目录**，再运行同一个只读 `precheck`，确认备份可读取、文件清单和哈希一致。`REHEARSAL_DATABASE_URL` 必须指向刚创建的 `REHEARSAL_DATABASE_NAME`；`REHEARSAL_DATA_DIR` 必须是新的空绝对目录。此处 `PG*` 变量仍连接同一台本地 PostgreSQL 主机，密码继续通过 `PGPASSFILE` 提供：
+
+```sh
+set -eu
+: "${REHEARSAL_DATABASE_NAME:?set a new, isolated rehearsal database name}"
+: "${REHEARSAL_DATABASE_URL:?inject the rehearsal database URL privately}"
+: "${REHEARSAL_DATA_DIR:?set a new, empty rehearsal data directory}"
+PGDATABASE=postgres createdb --maintenance-db=postgres --owner="$PGUSER" "$REHEARSAL_DATABASE_NAME"
+PGDATABASE="$REHEARSAL_DATABASE_NAME" pg_restore --exit-on-error --no-owner --no-acl \
+  --dbname="$REHEARSAL_DATABASE_NAME" "$BACKUP_DIR/pre-migration-legacy.dump"
+mkdir -m 700 "$REHEARSAL_DATA_DIR"
+tar -xf "$BACKUP_DIR/pre-migration-storage.tar" -C "$REHEARSAL_DATA_DIR"
+cd "$REPOSITORY_ROOT/backend"
+DATABASE_URL="$REHEARSAL_DATABASE_URL" DATA_DIR="$REHEARSAL_DATA_DIR" \
+  .venv/bin/python -m app.relational_migration precheck
+```
+
+保存源备份及演练结果，Task 5 在运行真实迁移前必须确认这份迁移前备份可独立恢复且预检通过。不要在真实源库上执行这段恢复流程。
+
+若迁移事务失败，DDL、数据和归档移动会在 PostgreSQL 内回滚；保持服务停止，检查旧表仍在且迁移版本未写入，再启动与旧表兼容的服务版本。事务失败时不需要将备份覆盖回源库。
+
+若迁移已提交并发生客户端切换，先停止 API/worker 写入。将当前关系库和文件另存为单独的切换后证据，并先导出、核对和对账切换后的新增写入；不能直接恢复旧备份并丢弃这些数据。此时先把受保护环境中的 `PGDATABASE` 和 Python `DATABASE_URL` 指向当前关系库，确认 `DATA_DIR` 是当前服务目录，再执行：
+
+```sh
+set -eu
+umask 077
+: "${POST_SWITCH_DIR:?set a separate protected directory outside the repository}"
+mkdir -m 700 -p "$POST_SWITCH_DIR"
+pg_dump --format=custom --no-owner --no-acl --file="$POST_SWITCH_DIR/post-switch-relational.dump"
+tar -cf "$POST_SWITCH_DIR/post-switch-storage.tar" -C "$DATA_DIR" storage
+chmod 600 "$POST_SWITCH_DIR/post-switch-relational.dump" "$POST_SWITCH_DIR/post-switch-storage.tar"
+shasum -a 256 "$POST_SWITCH_DIR/post-switch-relational.dump" "$POST_SWITCH_DIR/post-switch-storage.tar" > "$POST_SWITCH_DIR/SHA256SUMS"
+chmod 600 "$POST_SWITCH_DIR/SHA256SUMS"
+(cd "$POST_SWITCH_DIR" && shasum -a 256 -c SHA256SUMS)
+```
+
+完成对账后，在同一台本地 PostgreSQL 主机创建新的空回滚库，把迁移前旧库和文件恢复到该隔离目标。以下使用本任务记录的旧服务提交 `5026edf`；若部署记录指定另一兼容提交，应以部署记录为准。用 `git archive` 导出旧代码，不要重置或切换当前工作区。`ROLLBACK_RELEASE_DIR`、`ROLLBACK_DATABASE_NAME`、`ROLLBACK_DATA_DIR` 都必须是专用的新目标；保留当前关系库和切换后备份，直到回滚与对账完成。
+
+```sh
+set -eu
+umask 077
+: "${REPOSITORY_ROOT:?set the brain-games repository path}"
+: "${ROLLBACK_RELEASE_DIR:?set a new directory for the old service export}"
+: "${ROLLBACK_DATABASE_NAME:?set a new, empty rollback database name}"
+: "${ROLLBACK_DATABASE_URL:?inject the rollback database URL privately}"
+: "${ROLLBACK_DATA_DIR:?set a new rollback data directory}"
+: "${ROLLBACK_VENV:?set the compatible old service virtual environment}"
+: "${PGUSER:?set the local PostgreSQL role}"
+OLD_BACKEND_COMMIT=5026edf
+mkdir -m 700 "$ROLLBACK_RELEASE_DIR"
+git -C "$REPOSITORY_ROOT" archive --format=tar "$OLD_BACKEND_COMMIT" backend \
+  | tar -xf - -C "$ROLLBACK_RELEASE_DIR"
+PGDATABASE=postgres createdb --maintenance-db=postgres --owner="$PGUSER" "$ROLLBACK_DATABASE_NAME"
+PGDATABASE="$ROLLBACK_DATABASE_NAME" pg_restore --exit-on-error --no-owner --no-acl \
+  --dbname="$ROLLBACK_DATABASE_NAME" "$BACKUP_DIR/pre-migration-legacy.dump"
+mkdir -m 700 "$ROLLBACK_DATA_DIR"
+tar -xf "$BACKUP_DIR/pre-migration-storage.tar" -C "$ROLLBACK_DATA_DIR"
+cd "$REPOSITORY_ROOT/backend"
+DATABASE_URL="$ROLLBACK_DATABASE_URL" DATA_DIR="$ROLLBACK_DATA_DIR" \
+  .venv/bin/python -m app.relational_migration precheck
+```
+
+旧服务需使用独立、兼容该旧提交的 Python 环境。将其 `DATABASE_URL` 安全配置为新的回滚库，将 `DATA_DIR` 配置为新的回滚文件目录，然后在两个终端分别从导出的旧版本启动 API 和 worker：
+
+```sh
+cd "$ROLLBACK_RELEASE_DIR/backend"
+DATABASE_URL="$ROLLBACK_DATABASE_URL" DATA_DIR="$ROLLBACK_DATA_DIR" \
+  "$ROLLBACK_VENV/bin/uvicorn" app.main:app --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+```sh
+cd "$ROLLBACK_RELEASE_DIR/backend"
+DATABASE_URL="$ROLLBACK_DATABASE_URL" DATA_DIR="$ROLLBACK_DATA_DIR" \
+  "$ROLLBACK_VENV/bin/python" -m app.worker
+```
+
+不要在恢复出的旧版文档表上启动新关系库运行时。旧客户端或旧服务回滚后仍须按对账结果处理切换后新增数据；此流程不会把新关系库数据自动反向写入旧数据源。

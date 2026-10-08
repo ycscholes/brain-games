@@ -247,7 +247,7 @@ def write_user_snapshot(session: Session, openid: str, snapshot: dict[str, Any])
             outcome=record["outcome"],
             score=_decimal(record["score"]),
             awarded_points=_decimal(record["awardedPoints"]),
-            duration_seconds=_decimal(record["durationSeconds"]) if "durationSeconds" in record else None,
+            duration_seconds=_decimal(record["durationSeconds"]) if record.get("durationSeconds") is not None else None,
             played_at=_parse_datetime(record["playedAt"]),
             position=index,
         )

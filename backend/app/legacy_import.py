@@ -10,7 +10,7 @@ from typing import Any, Mapping, Sequence
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.storage_paths import storage_reference_aliases
+from app.storage_paths import encoded_object_relative_path, storage_reference_aliases
 from app.models import (
     CustomPetAsset,
     CustomPetEntitlement,
@@ -178,20 +178,22 @@ def _object(value: Any, field_name: str, allowed: set[str]) -> dict[str, Any]:
     return value
 
 
-def _json_safe(value: Any) -> Any:
+def _json_safe(value: Any, field_name: str = "traits") -> Any:
     if isinstance(value, Decimal):
         if not value.is_finite():
-            raise LegacyFieldError("invalid_number", "traits")
+            raise LegacyFieldError("invalid_number", field_name)
         if value == value.to_integral_value():
             return int(value)
         result = float(value)
         if not math.isfinite(result):
-            raise LegacyFieldError("invalid_number", "traits")
+            raise LegacyFieldError("invalid_number", field_name)
+        if Decimal(str(result)) != value:
+            raise LegacyFieldError("decimal_precision_loss", field_name)
         return result
     if isinstance(value, list):
-        return [_json_safe(item) for item in value]
+        return [_json_safe(item, f"{field_name}[{index}]") for index, item in enumerate(value)]
     if isinstance(value, dict):
-        return {key: _json_safe(item) for key, item in value.items()}
+        return {key: _json_safe(item, f"{field_name}.{key}") for key, item in value.items()}
     return value
 
 
@@ -512,8 +514,6 @@ def _parse_storage_object(raw: dict[str, Any], row_index: int, *, backup: bool =
         path = _string(raw.get("cloudPath"), "cloudPath")
         file_id = _string(raw.get("fileID", raw.get("fileId")), "fileID", nullable=True)
         relative = raw.get("relativePath")
-        if relative is None:
-            relative = "storage/objects/" + "/".join(path.split("/"))
         size = raw.get("size")
         digest = raw.get("sha256")
     else:
@@ -524,13 +524,16 @@ def _parse_storage_object(raw: dict[str, Any], row_index: int, *, backup: bool =
         relative = raw.get("relative_path")
         size = raw.get("byte_size")
         digest = raw.get("sha256")
-    if "\\" in path or path.startswith("/") or any(part in ("", ".", "..") for part in path.split("/")):
-        raise LegacyFieldError("invalid_path", "cloudPath")
-    if not isinstance(relative, str) or not relative.startswith("storage/objects/") or "\\" in relative:
-        raise LegacyFieldError("invalid_path", "relativePath")
-    pure = PurePosixPath(relative)
-    if pure.is_absolute() or any(part in ("", ".", "..") for part in pure.parts):
-        raise LegacyFieldError("invalid_path", "relativePath")
+    try:
+        canonical_relative = encoded_object_relative_path(path)
+    except ValueError as error:
+        raise LegacyFieldError("invalid_path", "cloudPath") from error
+    if backup and relative is None:
+        relative = canonical_relative
+    if not isinstance(relative, str):
+        raise LegacyFieldError("invalid_type", "relativePath")
+    if relative != canonical_relative:
+        raise LegacyFieldError("invalid_storage_mapping", "relativePath")
     size = _integer(size, "byteSize")
     if not isinstance(digest, str) or len(digest) != 64 or any(char not in "0123456789abcdef" for char in digest):
         raise LegacyFieldError("invalid_type", "sha256")
@@ -715,6 +718,15 @@ def build_legacy_plan(
                     _add_issue(plan, "ambiguous_file_reference", "cloud_storage_objects", item["row_index"], "fileId")
                 else:
                     object_paths_by_ref[alias] = item["object_path"]
+
+    def resolve_object_path(reference: str | None) -> str | None:
+        if not reference:
+            return None
+        return next(
+            (object_paths_by_ref[alias] for alias in storage_reference_aliases(reference) if alias in object_paths_by_ref),
+            None,
+        )
+
     for collection, entries in (("custom_pet_jobs", plan.jobs), ("custom_pet_assets", plan.assets)):
         for entry in entries:
             refs = list(entry.get("current_files", entry.get("files", {})).values())
@@ -724,8 +736,7 @@ def build_legacy_plan(
                 if not ref:
                     continue
                 plan.counts["fileReferences"] += 1
-                resolved = any(alias in object_paths_by_ref for alias in storage_reference_aliases(ref))
-                if resolved:
+                if resolve_object_path(ref) is not None:
                     plan.counts["resolvedFileReferences"] += 1
                 else:
                     plan.counts["unresolvedFileReferences"] += 1
@@ -734,7 +745,7 @@ def build_legacy_plan(
         if job["status"] != "preview_ready":
             continue
         for mood, ref in job["current_files"].items():
-            path = object_paths_by_ref.get(ref) if ref else None
+            path = resolve_object_path(ref)
             if path is None:
                 continue
             expected = f"users/{job['owner']}/custom-pets/{job['job_id']}/candidates/{job['candidate_version']}/{mood}.png"
