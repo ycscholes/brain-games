@@ -141,7 +141,7 @@ def test_eleven_relational_business_tables(relational_engine) -> None:
         "fk_pets_custom_asset",
         "fk_custom_pet_jobs_current_version",
         "fk_custom_pet_jobs_previous_version",
-        "fk_custom_pet_jobs_pet",
+        "fk_custom_pet_jobs_resolved_pet",
         "fk_custom_pet_entitlements_active_job",
         "fk_custom_pet_entitlements_last_job",
         "fk_custom_pet_image_versions_job",
@@ -158,6 +158,236 @@ def test_pet_asset_skin_is_stored_separately() -> None:
     from app.models import Pet
 
     assert "asset_skin" in Pet.__table__.columns
+
+
+def test_dangling_job_pet_reference_is_preserved_without_resolving(relational_engine) -> None:
+    from app.models import CustomPetJob, User
+
+    with Session(relational_engine.engine) as session, session.begin():
+        user = User(openid="dangling-pet-owner")
+        session.add(user)
+        session.flush()
+        job = CustomPetJob(
+            job_id="job-with-deleted-pet",
+            user_id=user.id,
+            status="failed",
+            pet_id="historical-pet-no-longer-in-snapshot",
+            resolved_pet_id=None,
+        )
+        session.add(job)
+        session.flush()
+        user_id = user.id
+
+    with Session(relational_engine.engine) as session:
+        job = session.get(CustomPetJob, "job-with-deleted-pet")
+        assert job is not None
+        assert job.user_id == user_id
+        assert job.pet_id == "historical-pet-no-longer-in-snapshot"
+        assert job.resolved_pet_id is None
+
+
+def test_resolved_job_pet_must_match_original_and_belong_to_owner(relational_engine) -> None:
+    from app.models import CustomPetJob, Pet, User
+
+    now = datetime.now(UTC)
+    with Session(relational_engine.engine) as session, session.begin():
+        owner = User(openid="resolved-pet-owner")
+        other_owner = User(openid="resolved-pet-other-owner")
+        session.add_all([owner, other_owner])
+        session.flush()
+        session.add_all([
+            Pet(
+                user_id=owner.id,
+                pet_id="owned-pet",
+                name="Owned",
+                skin="rabbit",
+                status="alive",
+                hunger=Decimal("80"),
+                level=Decimal("1"),
+                experience=Decimal("0"),
+                created_at=now,
+                last_updated=now,
+            ),
+            Pet(
+                user_id=other_owner.id,
+                pet_id="foreign-pet",
+                name="Foreign",
+                skin="rabbit",
+                status="alive",
+                hunger=Decimal("80"),
+                level=Decimal("1"),
+                experience=Decimal("0"),
+                created_at=now,
+                last_updated=now,
+            ),
+        ])
+        owner_id = owner.id
+
+    with pytest.raises(IntegrityError):
+        with Session(relational_engine.engine) as session, session.begin():
+            session.add(
+                CustomPetJob(
+                    job_id="job-with-foreign-resolved-pet",
+                    user_id=owner_id,
+                    status="failed",
+                    pet_id="foreign-pet",
+                    resolved_pet_id="foreign-pet",
+                )
+            )
+
+    with pytest.raises(IntegrityError):
+        with Session(relational_engine.engine) as session, session.begin():
+            session.add(
+                CustomPetJob(
+                    job_id="job-with-mismatched-resolved-pet",
+                    user_id=owner_id,
+                    status="failed",
+                    pet_id="historical-original-id",
+                    resolved_pet_id="owned-pet",
+                )
+            )
+
+
+def test_job_traits_distinguish_sql_null_from_nonobject_json(relational_engine) -> None:
+    from app.models import CustomPetJob, User
+
+    with Session(relational_engine.engine) as session, session.begin():
+        user = User(openid="traits-owner")
+        session.add(user)
+        session.flush()
+        user_id = user.id
+        session.add_all([
+            CustomPetJob(job_id="traits-sql-null", user_id=user_id, status="failed", traits=None),
+            CustomPetJob(job_id="traits-object", user_id=user_id, status="failed", traits={"mood": "calm"}),
+        ])
+
+    with Session(relational_engine.engine) as session:
+        assert session.scalar(
+            text("SELECT traits IS NULL FROM custom_pet_jobs WHERE job_id = :job_id"),
+            {"job_id": "traits-sql-null"},
+        ) is True
+        assert session.scalar(
+            select(CustomPetJob.traits).where(CustomPetJob.job_id == "traits-sql-null")
+        ) is None
+        assert session.scalar(
+            select(CustomPetJob.traits).where(CustomPetJob.job_id == "traits-object")
+        ) == {"mood": "calm"}
+
+    with pytest.raises(IntegrityError):
+        with Session(relational_engine.engine) as session, session.begin():
+            session.add(
+                CustomPetJob(
+                    job_id="traits-array-rejected",
+                    user_id=user_id,
+                    status="failed",
+                    traits=["not", "an", "object"],
+                )
+            )
+            session.flush()
+
+
+def test_snapshot_strings_beyond_prior_varchar_limits_persist(relational_engine) -> None:
+    from app.files import FileDeleteBody
+    from app.models import CustomPetImageVersion, CustomPetJob, Pet, PetAccount, TrainingRecord, User
+    from app.snapshots import validate_snapshot
+
+    record_id = "r" * 513
+    game_id = "g" * 256
+    pet_id = "p" * 513
+    pet_name = "n" * 256
+    pet_skin = "s" * 256
+    pet_status = "t" * 33
+    job_id = "j" * 513
+    file_id = "f" * 1600
+    now = datetime.now(UTC)
+    snapshot = {
+        "schemaVersion": 1,
+        "createdAt": now.isoformat(),
+        "updatedAt": now.isoformat(),
+        "trainingRecords": [{
+            "id": record_id,
+            "gameId": game_id,
+            "playedAt": now.isoformat(),
+            "outcome": "completed",
+            "score": 1,
+            "awardedPoints": 0,
+        }],
+        "petData": {
+            "pets": [{
+                "id": pet_id,
+                "name": pet_name,
+                "skin": pet_skin,
+                "status": pet_status,
+                "hunger": 80,
+                "level": 1,
+                "experience": 0,
+                "createdAt": now.isoformat(),
+                "lastUpdated": now.isoformat(),
+            }],
+            "activePetId": pet_id,
+            "balance": 0,
+            "reservedBalance": 0,
+        },
+        "appSettings": {},
+    }
+    assert validate_snapshot(snapshot)["trainingRecords"][0]["id"] == record_id
+    assert FileDeleteBody(fileId=file_id).file_id == file_id
+
+    with Session(relational_engine.engine) as session, session.begin():
+        user = User(openid="long-string-owner")
+        session.add(user)
+        session.flush()
+        session.add_all([
+            TrainingRecord(
+                user_id=user.id,
+                record_id=record_id,
+                game_id=game_id,
+                outcome="completed",
+                score=Decimal("1"),
+                awarded_points=Decimal("0"),
+                played_at=now,
+            ),
+            Pet(
+                user_id=user.id,
+                pet_id=pet_id,
+                name=pet_name,
+                skin=pet_skin,
+                status=pet_status,
+                hunger=Decimal("80"),
+                level=Decimal("1"),
+                experience=Decimal("0"),
+                created_at=now,
+                last_updated=now,
+            ),
+            PetAccount(user_id=user.id, active_pet_id=pet_id),
+            CustomPetJob(
+                job_id=job_id,
+                user_id=user.id,
+                status="failed",
+                source_file_id=file_id,
+                object_path="o" * 1100,
+                pet_id=pet_id,
+                resolved_pet_id=pet_id,
+            ),
+        ])
+        session.flush()
+        session.add(
+            CustomPetImageVersion(
+                user_id=user.id,
+                job_id=job_id,
+                version=1,
+                idle_file_ref=file_id,
+            )
+        )
+        user_id = user.id
+
+    with Session(relational_engine.engine) as session:
+        record = session.get(TrainingRecord, (user_id, record_id))
+        pet = session.get(Pet, (user_id, pet_id))
+        job = session.get(CustomPetJob, job_id)
+        assert record is not None and record.game_id == game_id
+        assert pet is not None and (pet.name, pet.skin, pet.status) == (pet_name, pet_skin, pet_status)
+        assert job is not None and job.source_file_id == file_id and job.resolved_pet_id == pet_id
 
 
 def test_owner_constraints_and_numeric_roundtrip(relational_engine) -> None:

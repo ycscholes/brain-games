@@ -39,7 +39,7 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     snapshot_schema_version: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("1"))
-    snapshot_source: Mapped[str | None] = mapped_column(String(64))
+    snapshot_source: Mapped[str | None] = mapped_column(Text)
     has_snapshot: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
 
 
@@ -87,7 +87,7 @@ class PetAccount(Base):
     reserved_balance: Mapped[Decimal] = mapped_column(Numeric(), nullable=False, server_default=text("0"))
     adopted_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     last_check_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    active_pet_id: Mapped[str | None] = mapped_column(String(512))
+    active_pet_id: Mapped[str | None] = mapped_column(Text)
 
 
 class TrainingRecord(Base):
@@ -116,9 +116,9 @@ class TrainingRecord(Base):
     )
 
     user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    record_id: Mapped[str] = mapped_column(String(512), nullable=False)
-    game_id: Mapped[str] = mapped_column(String(255), nullable=False)
-    mode: Mapped[str | None] = mapped_column(String(255))
+    record_id: Mapped[str] = mapped_column(Text, nullable=False)
+    game_id: Mapped[str] = mapped_column(Text, nullable=False)
+    mode: Mapped[str | None] = mapped_column(Text)
     difficulty: Mapped[str | None] = mapped_column(String(32))
     outcome: Mapped[str] = mapped_column(String(32), nullable=False)
     score: Mapped[Decimal] = mapped_column(Numeric(), nullable=False)
@@ -152,20 +152,20 @@ class Pet(Base):
     )
 
     user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    pet_id: Mapped[str] = mapped_column(String(512), nullable=False)
-    name: Mapped[str] = mapped_column(String(255), nullable=False)
-    skin: Mapped[str] = mapped_column(String(255), nullable=False)
-    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    pet_id: Mapped[str] = mapped_column(Text, nullable=False)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    skin: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False)
     hunger: Mapped[Decimal] = mapped_column(Numeric(), nullable=False)
     level: Mapped[Decimal] = mapped_column(Numeric(), nullable=False)
     experience: Mapped[Decimal] = mapped_column(Numeric(), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     last_updated: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     death_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    asset_kind: Mapped[str | None] = mapped_column(String(32))
-    asset_skin: Mapped[str | None] = mapped_column(String(255))
-    template_skin: Mapped[str | None] = mapped_column(String(255))
-    custom_asset_id: Mapped[str | None] = mapped_column(String(512))
+    asset_kind: Mapped[str | None] = mapped_column(Text)
+    asset_skin: Mapped[str | None] = mapped_column(Text)
+    template_skin: Mapped[str | None] = mapped_column(Text)
+    custom_asset_id: Mapped[str | None] = mapped_column(Text)
     position: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
 
 
@@ -179,8 +179,8 @@ class StickerRewardClaim(Base):
     )
 
     user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    post_url: Mapped[str] = mapped_column(String(2048), nullable=False)
-    day_key: Mapped[str] = mapped_column(String(32), nullable=False)
+    post_url: Mapped[str] = mapped_column(Text, nullable=False)
+    day_key: Mapped[str] = mapped_column(Text, nullable=False)
     rewarded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     position: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
 
@@ -196,9 +196,9 @@ class StorageObject(Base):
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), nullable=False)
-    object_path: Mapped[str] = mapped_column(String(1024), nullable=False)
-    legacy_file_id: Mapped[str | None] = mapped_column(String(1200))
-    relative_path: Mapped[str] = mapped_column(String(1200), nullable=False)
+    object_path: Mapped[str] = mapped_column(Text, nullable=False)
+    legacy_file_id: Mapped[str | None] = mapped_column(Text)
+    relative_path: Mapped[str] = mapped_column(Text, nullable=False)
     byte_size: Mapped[int] = mapped_column(BigInteger, nullable=False)
     sha256: Mapped[str] = mapped_column(String(64), nullable=False)
 
@@ -226,9 +226,9 @@ class CustomPetJob(Base):
             use_alter=True,
         ),
         ForeignKeyConstraint(
-            ["user_id", "pet_id"],
+            ["user_id", "resolved_pet_id"],
             ["pets.user_id", "pets.pet_id"],
-            name="fk_custom_pet_jobs_pet",
+            name="fk_custom_pet_jobs_resolved_pet",
             deferrable=True,
             initially="DEFERRED",
             use_alter=True,
@@ -243,6 +243,10 @@ class CustomPetJob(Base):
         CheckConstraint(
             "previous_candidate_version IS NULL OR previous_candidate_version >= 1",
             name="ck_custom_pet_jobs_previous_candidate_version",
+        ),
+        CheckConstraint(
+            "resolved_pet_id IS NULL OR resolved_pet_id = pet_id",
+            name="ck_custom_pet_jobs_resolved_pet_matches_original",
         ),
         CheckConstraint("reserved_points >= 0", name="ck_custom_pet_jobs_reserved_points"),
         CheckConstraint(
@@ -275,34 +279,35 @@ class CustomPetJob(Base):
         ),
     )
 
-    job_id: Mapped[str] = mapped_column(String(512), nullable=False)
+    job_id: Mapped[str] = mapped_column(Text, nullable=False)
     user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     status: Mapped[str] = mapped_column(String(40), nullable=False)
-    step: Mapped[str | None] = mapped_column(String(40))
+    step: Mapped[str | None] = mapped_column(Text)
     backend_managed: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
-    source_file_id: Mapped[str | None] = mapped_column(String(1200))
-    object_path: Mapped[str | None] = mapped_column(String(1024))
+    source_file_id: Mapped[str | None] = mapped_column(Text)
+    object_path: Mapped[str | None] = mapped_column(Text)
     candidate_version: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("1"))
     previous_candidate_version: Mapped[int | None] = mapped_column(Integer)
     current_image_version_id: Mapped[int | None] = mapped_column(BigInteger)
     previous_image_version_id: Mapped[int | None] = mapped_column(BigInteger)
-    mapped_skin: Mapped[str | None] = mapped_column(String(255))
-    species_label: Mapped[str | None] = mapped_column(String(255))
+    mapped_skin: Mapped[str | None] = mapped_column(Text)
+    species_label: Mapped[str | None] = mapped_column(Text)
     reserved_points: Mapped[Decimal] = mapped_column(Numeric(), nullable=False, server_default=text("0"))
     settlement_status: Mapped[str] = mapped_column(String(32), nullable=False, server_default=text("'unreserved'"))
     reroll_used: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
-    pet_id: Mapped[str | None] = mapped_column(String(512))
+    pet_id: Mapped[str | None] = mapped_column(Text)
+    resolved_pet_id: Mapped[str | None] = mapped_column(Text)
     upload_intent_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    worker_lock_token: Mapped[str | None] = mapped_column(String(255))
+    worker_lock_token: Mapped[str | None] = mapped_column(Text)
     worker_lock_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     retry_after: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    error_category: Mapped[str | None] = mapped_column(String(255))
-    error_code: Mapped[str | None] = mapped_column(String(255))
+    error_category: Mapped[str | None] = mapped_column(Text)
+    error_code: Mapped[str | None] = mapped_column(Text)
     error_message: Mapped[str | None] = mapped_column(Text)
-    deleted_root: Mapped[str | None] = mapped_column(String(1200))
+    deleted_root: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    traits: Mapped[dict | None] = mapped_column(JSONB)
+    traits: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
     attempts_by_step: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
 
 
@@ -333,8 +338,8 @@ class CustomPetEntitlement(Base):
     user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     generation_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     generation_used: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
-    active_job_id: Mapped[str | None] = mapped_column(String(512))
-    last_job_id: Mapped[str | None] = mapped_column(String(512))
+    active_job_id: Mapped[str | None] = mapped_column(Text)
+    last_job_id: Mapped[str | None] = mapped_column(Text)
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
@@ -355,12 +360,12 @@ class CustomPetAsset(Base):
         ),
     )
 
-    asset_id: Mapped[str] = mapped_column(String(512), nullable=False)
+    asset_id: Mapped[str] = mapped_column(Text, nullable=False)
     user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     image_version_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    template_skin: Mapped[str | None] = mapped_column(String(255))
-    species_label: Mapped[str | None] = mapped_column(String(255))
-    source_file_id: Mapped[str | None] = mapped_column(String(1200))
+    template_skin: Mapped[str | None] = mapped_column(Text)
+    species_label: Mapped[str | None] = mapped_column(Text)
+    source_file_id: Mapped[str | None] = mapped_column(Text)
     ai_generated: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
@@ -390,13 +395,13 @@ class CustomPetImageVersion(Base):
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), nullable=False)
     user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    job_id: Mapped[str | None] = mapped_column(String(512))
+    job_id: Mapped[str | None] = mapped_column(Text)
     version: Mapped[int] = mapped_column(Integer, nullable=False)
-    idle_file_ref: Mapped[str | None] = mapped_column(String(1200))
+    idle_file_ref: Mapped[str | None] = mapped_column(Text)
     idle_storage_object_id: Mapped[int | None] = mapped_column(BigInteger)
-    feed_file_ref: Mapped[str | None] = mapped_column(String(1200))
+    feed_file_ref: Mapped[str | None] = mapped_column(Text)
     feed_storage_object_id: Mapped[int | None] = mapped_column(BigInteger)
-    cuddle_file_ref: Mapped[str | None] = mapped_column(String(1200))
+    cuddle_file_ref: Mapped[str | None] = mapped_column(Text)
     cuddle_storage_object_id: Mapped[int | None] = mapped_column(BigInteger)
-    hungry_file_ref: Mapped[str | None] = mapped_column(String(1200))
+    hungry_file_ref: Mapped[str | None] = mapped_column(Text)
     hungry_storage_object_id: Mapped[int | None] = mapped_column(BigInteger)
