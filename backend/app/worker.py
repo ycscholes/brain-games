@@ -544,14 +544,18 @@ def _delete_job_files(session_factory: Any, settings: Any, job_id: str, token: s
                 getattr(CustomPetImageVersion, storage_column)
                 for _, storage_column in IMAGE_MOOD_COLUMNS.values()
             ]
-            remaining_mappings = session.execute(select(*version_columns)).all()
+            remaining_mappings = session.execute(
+                select(*version_columns).order_by(CustomPetImageVersion.id)
+            ).all()
             retained_file_refs = {
-                value for row in remaining_mappings[:len(IMAGE_MOOD_COLUMNS)]
-                for value in row if isinstance(value, str) and value
+                value for row in remaining_mappings
+                for value in row[:len(IMAGE_MOOD_COLUMNS)]
+                if isinstance(value, str) and value
             }
             retained_storage_ids = {
-                value for row in remaining_mappings[len(IMAGE_MOOD_COLUMNS):]
-                for value in row if value is not None
+                value for row in remaining_mappings
+                for value in row[len(IMAGE_MOOD_COLUMNS):]
+                if value is not None
             }
             retained_file_refs.update(
                 value for value in session.scalars(

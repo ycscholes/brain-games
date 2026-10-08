@@ -68,3 +68,30 @@ The four new regressions failed before the fixes: the real upload-intent route r
 As in the earlier run, this command was invoked through a Python wrapper from `backend/` that privately reads and validates the loopback `cici_migration_test*` URL, sets `TEST_DATABASE_URL`, and never prints the URL. The test engine uses `hide_parameters=True`.
 
 The separate Minor note about advancing the snapshot timestamp on refunds remains for final triage; it was outside this three-finding fix round.
+
+## Review round 2
+
+Fixed the remaining Important deletion bug in `backend/app/worker.py`: retained raw file refs and storage-object IDs are now collected by slicing each surviving image-version row, not by slicing the result list. The query orders versions by ID so the scan order is deterministic. The new real-database regression creates five surviving historical versions and a later live asset whose raw-only idle reference points at the deleting job's object path; it confirms the live version and asset, raw reference, storage row, and physical file all remain. Its fixture also verifies the selected IDs are in the expected explicit order.
+
+The regression was RED before the implementation change:
+
+```text
+.venv/bin/python -m pytest tests/test_worker.py::test_delete_preserves_later_raw_only_reference_across_all_historical_versions -q --tb=short
+FAILED: assert paths[1].is_file() (1 failed in 0.25s)
+```
+
+After the fix, that focused test passed:
+
+```text
+.venv/bin/python -m pytest tests/test_worker.py::test_delete_preserves_later_raw_only_reference_across_all_historical_versions -q --tb=short
+1 passed in 0.25s
+```
+
+The required Task 3 regression suite passed:
+
+```text
+.venv/bin/python -m pytest tests/test_custom_pet_image_versions.py tests/test_custom_pets.py tests/test_worker.py tests/test_transactions.py tests/test_relational_schema.py -q --tb=short
+49 passed in 4.48s
+```
+
+Each pytest command was launched from `backend/` through a Python wrapper that read `.superpowers/sdd/2026-10-08-relational-storage/test-database-url` with `Path`, verified loopback host and the `cici_migration_test*` database name, then set `TEST_DATABASE_URL` in the subprocess environment without printing the URL. Also passed `python -m compileall` for the backend custom-pet modules and tests, and `git diff --check`. No live provider, cloud storage, production database, or deployment was used. The deferred snapshot timestamp refund note remains for final triage.

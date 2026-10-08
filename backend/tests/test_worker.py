@@ -657,6 +657,56 @@ def test_delete_preserves_shared_historical_version_and_live_asset_files(setting
         )) is None
 
 
+def test_delete_preserves_later_raw_only_reference_across_all_historical_versions(settings, engine, tmp_path) -> None:
+    settings.data_dir = tmp_path
+    paths = seed_deleting_job(engine, settings, "job-many-history-versions")
+    raw_only_reference_path = "users/user-1/custom-pets/job-many-history-versions/candidates/1/idle.png"
+    with Session(engine) as session, session.begin():
+        job = session.get(CustomPetJob, "job-many-history-versions")
+        assert job is not None
+        surviving_version_ids = []
+        for version_number in range(1, 6):
+            version = CustomPetImageVersion(
+                user_id=job.user_id,
+                job_id=None,
+                version=version_number,
+            )
+            session.add(version)
+            session.flush()
+            surviving_version_ids.append(version.id)
+            if version_number == 5:
+                version.idle_file_ref = raw_only_reference_path
+            session.add(CustomPetAsset(
+                asset_id=f"live-history-{version_number}",
+                user_id=job.user_id,
+                image_version_id=version.id,
+                ai_generated=True,
+            ))
+        ordered_version_ids = session.scalars(
+            select(CustomPetImageVersion.id)
+            .where(CustomPetImageVersion.id.in_(surviving_version_ids))
+            .order_by(CustomPetImageVersion.id)
+        ).all()
+        assert ordered_version_ids == surviving_version_ids
+        raw_only_version_id = surviving_version_ids[-1]
+
+    result = process_pending_jobs(engine, settings, provider=None, max_jobs=1)
+
+    assert result["deleted"] == 1, result
+    assert not paths[0].exists()
+    assert paths[1].is_file()
+    with Session(engine) as session:
+        version = session.get(CustomPetImageVersion, raw_only_version_id)
+        live_asset = session.get(CustomPetAsset, "live-history-5")
+        assert version is not None
+        assert version.idle_file_ref == raw_only_reference_path
+        assert version.idle_storage_object_id is None
+        assert live_asset.image_version_id == raw_only_version_id
+        assert session.scalar(select(StorageObject).where(
+            StorageObject.object_path == raw_only_reference_path,
+        )) is not None
+
+
 def test_delete_keeps_deleting_state_and_mapping_until_unlink_can_retry(settings, engine, tmp_path, monkeypatch) -> None:
     settings.data_dir = tmp_path
     paths = seed_deleting_job(engine, settings, "job-unlink")
