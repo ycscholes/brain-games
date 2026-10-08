@@ -5,20 +5,22 @@ import json
 import os
 from pathlib import Path
 import re
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, FastAPI, HTTPException, Request, status
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Engine, text
+from sqlalchemy.orm import Session
 from starlette.middleware.cors import CORSMiddleware
 from starlette.responses import JSONResponse
 
 from app.auth import WeChatAuthError, create_access_token, exchange_wechat_code
 from app.custom_pets import router as custom_pet_router
-from app.db import Database
+from app.db import Database, get_db_session
 from app.files import router as files_router
 from app.settings import Settings, get_settings
 from app.snapshots import router as user_data_router
+from app.user_repository import ensure_user
 
 
 class LoginRequest(BaseModel):
@@ -118,7 +120,11 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
     auth_router = APIRouter(prefix="/api/auth", tags=["auth"])
 
     @auth_router.post("/login")
-    async def login(payload: LoginRequest, request: Request) -> dict[str, Any]:
+    async def login(
+        payload: LoginRequest,
+        request: Request,
+        session: Annotated[Session, Depends(get_db_session)],
+    ) -> dict[str, Any]:
         if bool(payload.code) == bool(payload.dev_identity):
             raise HTTPException(status_code=400, detail="provide exactly one of code or devIdentity")
         app_settings: Settings = request.app.state.settings
@@ -133,6 +139,8 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
                 openid = await exchange_wechat_code(payload.code or "", app_settings)
             except WeChatAuthError as error:
                 raise HTTPException(status_code=502, detail="WeChat login is temporarily unavailable") from error
+        with session.begin():
+            ensure_user(session, openid)
         return {
             "openid": openid,
             "accessToken": create_access_token(openid, app_settings),

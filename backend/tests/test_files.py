@@ -7,15 +7,29 @@ import hashlib
 import json
 import struct
 import zlib
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 import pytest
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app import ai_provider
-from app.files import MAX_UPLOAD_BYTES, _decode_cloudbase_file_id, _safe_storage_path, validate_image
+from app.files import (
+    MAX_UPLOAD_BYTES,
+    _decode_cloudbase_file_id,
+    _encoded_object_relative_path,
+    _find_storage_object,
+    _safe_storage_path,
+    create_signed_asset_url,
+    validate_image,
+)
+from app.models import CustomPetJob, StorageObject
 from app.main import SnapshotBodyLimitMiddleware
+from app.user_repository import ensure_user
 
 
 def png_bytes(width: int = 2, height: int = 3) -> bytes:
@@ -64,6 +78,111 @@ def test_cloudbase_file_id_resolves_only_its_exact_object_path() -> None:
     cloud_file_id = f"cloud://brain-game-env/{expected_path}"
 
     assert _decode_cloudbase_file_id(cloud_file_id) == expected_path
+
+
+def test_storage_lookup_resolves_explicit_legacy_file_id(engine) -> None:
+    object_path = "users/dev_alice/custom-pets/job-1/source/source.jpg"
+    file_id = f"cloud://brain-game-env/{object_path}"
+    item = StorageObject(
+        object_path=object_path,
+        legacy_file_id=file_id,
+        relative_path=_encoded_object_relative_path(object_path),
+        byte_size=8,
+        sha256="a" * 64,
+    )
+    with Session(engine) as session, session.begin():
+        session.add(item)
+
+    with Session(engine) as session:
+        found = _find_storage_object(session, file_id)
+
+    assert found is not None
+    assert found.object_path == object_path
+    assert found.legacy_file_id == file_id
+
+
+def test_upload_uses_owned_relational_job_and_storage_object(client, engine, login, tmp_path) -> None:
+    alice_token, _ = login("alice")
+    bob_token, _ = login("bob")
+    client.app.state.settings.data_dir = str(tmp_path)
+    object_path = "users/dev_alice/custom-pets/job-1/source/source.jpg"
+
+    with Session(engine) as session, session.begin():
+        owner = ensure_user(session, "dev_alice")
+        session.add(CustomPetJob(
+            job_id="job-1",
+            user_id=owner.id,
+            status="upload_intent",
+            backend_managed=True,
+            object_path=object_path,
+            upload_intent_expires_at=datetime.now(UTC) + timedelta(minutes=10),
+        ))
+
+    denied = client.post(
+        "/api/files/upload",
+        data={"jobId": "job-1"},
+        files={"file": ("source.png", png_bytes(), "image/png")},
+        headers={"Authorization": f"Bearer {bob_token}"},
+    )
+    uploaded = client.post(
+        "/api/files/upload",
+        data={"jobId": "job-1"},
+        files={"file": ("source.png", png_bytes(), "image/png")},
+        headers={"Authorization": f"Bearer {alice_token}"},
+    )
+
+    assert denied.status_code == 404
+    assert uploaded.status_code == 200
+    assert uploaded.json() == {"fileID": object_path}
+    with Session(engine) as session:
+        item = session.scalar(select(StorageObject).where(StorageObject.object_path == object_path))
+        job = session.get(CustomPetJob, "job-1")
+    assert item is not None
+    assert item.legacy_file_id == object_path
+    assert item.sha256 == hashlib.sha256(png_bytes()).hexdigest()
+    assert job is not None and job.source_file_id == object_path
+
+
+def test_public_and_signed_files_resolve_relational_storage_objects(client, engine, tmp_path) -> None:
+    client.app.state.settings.data_dir = str(tmp_path)
+    public_path = "assets/example.png"
+    private_path = "users/dev_alice/custom-pets/asset-1/candidates/1/idle.png"
+    public_bytes = png_bytes(3, 2)
+    private_bytes = png_bytes(4, 3)
+
+    with Session(engine) as session, session.begin():
+        for object_path, payload, legacy_file_id in (
+            (public_path, public_bytes, None),
+            (private_path, private_bytes, f"cloud://brain-game-env/{private_path}"),
+        ):
+            relative_path = _encoded_object_relative_path(object_path)
+            target = tmp_path / relative_path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(payload)
+            session.add(StorageObject(
+                object_path=object_path,
+                legacy_file_id=legacy_file_id,
+                relative_path=relative_path,
+                byte_size=len(payload),
+                sha256=hashlib.sha256(payload).hexdigest(),
+            ))
+
+    public = client.get("/assets/example.png")
+    signed = create_signed_asset_url(
+        client.app.state.settings,
+        owner_id="dev_alice",
+        asset_id="asset-1",
+        mood="idle",
+        cloud_path=private_path,
+    )
+    private = client.get(urlsplit(signed["url"]).path)
+
+    assert public.status_code == private.status_code == 200
+    assert public.content == public_bytes
+    assert public.headers["cache-control"] == "public, max-age=31536000, immutable"
+    assert private.content == private_bytes
+    assert private.headers["cache-control"].startswith("private, max-age=")
+    assert signed["maxAge"] == 300
 
 
 @pytest.mark.parametrize(

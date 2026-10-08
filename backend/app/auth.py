@@ -14,6 +14,7 @@ from app.settings import Settings
 
 TOKEN_ISSUER = "brain-games-api"
 WECHAT_SESSION_URL = "https://api.weixin.qq.com/sns/jscode2session"
+MAX_OPENID_LENGTH = 128
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
@@ -51,7 +52,7 @@ def decode_access_token(token: str, settings: Settings) -> str:
             headers={"WWW-Authenticate": "Bearer"},
         ) from error
     openid = payload.get("sub")
-    if not isinstance(openid, str) or not openid or len(openid) > 128:
+    if not isinstance(openid, str) or not openid or len(openid) > MAX_OPENID_LENGTH:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid bearer token")
     return openid
 
@@ -73,7 +74,7 @@ async def exchange_wechat_code(code: str, settings: Settings) -> str:
     except (httpx.HTTPError, ImportError, ValueError) as error:
         raise WeChatAuthError("WeChat login service is unavailable") from error
     openid = result.get("openid") if isinstance(result, dict) else None
-    if not isinstance(openid, str) or not openid:
+    if not isinstance(openid, str) or not openid or len(openid) > MAX_OPENID_LENGTH:
         raise WeChatAuthError("WeChat rejected the login code")
     return openid
 

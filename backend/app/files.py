@@ -22,7 +22,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_openid
-from app.db import CloudDocument, CloudStorageObject, decode_cloudbase_json, get_db_session
+from app.db import get_db_session
+from app.models import CustomPetJob, StorageObject
+from app.user_repository import lock_user
 
 
 MAX_UPLOAD_BYTES = 4 * 1024 * 1024
@@ -70,8 +72,8 @@ def _encoded_object_relative_path(cloud_path: str) -> str:
     return f"storage/objects/{encoded}"
 
 
-def _resolve_storage_file(settings: Any, item: CloudStorageObject) -> Path:
-    expected = _encoded_object_relative_path(item.cloud_path)
+def _resolve_storage_file(settings: Any, item: StorageObject) -> Path:
+    expected = _encoded_object_relative_path(item.object_path)
     if item.relative_path != expected:
         raise ValueError("invalid storage mapping")
     root = Path(settings.data_dir).resolve()
@@ -163,15 +165,15 @@ def _private_write(settings: Any, cloud_path: str, payload: bytes) -> tuple[Path
     return target, relative
 
 
-def _find_storage_object(session: Session, file_id: str) -> CloudStorageObject | None:
-    exact = session.scalar(select(CloudStorageObject).where(CloudStorageObject.file_id == file_id))
+def _find_storage_object(session: Session, file_id: str) -> StorageObject | None:
+    exact = session.scalar(select(StorageObject).where(StorageObject.legacy_file_id == file_id))
     if exact:
         return exact
     try:
         cloud_path = _decode_cloudbase_file_id(file_id)
     except ValueError:
         return None
-    return session.get(CloudStorageObject, cloud_path)
+    return session.scalar(select(StorageObject).where(StorageObject.object_path == cloud_path))
 
 
 def _signed_token(settings: Any, claims: dict[str, Any]) -> str:
@@ -232,30 +234,21 @@ def create_signed_asset_url(settings: Any, *, owner_id: str, asset_id: str, mood
     return {"url": f"{settings.public_base_url}/api/files/signed/{token}", "maxAge": SIGNED_ASSET_MAX_AGE}
 
 
-def _current_task(session: Session, owner_id: str, job_id: str) -> tuple[CloudDocument, dict[str, Any]] | None:
-    document = session.scalar(
-        select(CloudDocument)
-        .where(CloudDocument.collection_name == "custom_pet_jobs", CloudDocument.document_id == job_id)
+def _current_task(session: Session, owner_id: str, job_id: str) -> CustomPetJob | None:
+    user = lock_user(session, owner_id)
+    return session.scalar(
+        select(CustomPetJob)
+        .where(CustomPetJob.job_id == job_id, CustomPetJob.user_id == user.id)
         .with_for_update()
     )
-    if not document:
-        return None
-    task = decode_cloudbase_json(document.payload)
-    if not isinstance(task, dict) or task.get("ownerId") != owner_id:
-        return None
-    return document, task
 
 
 def _expired_upload_intent(expires_at: Any) -> bool:
-    if not isinstance(expires_at, str):
+    if not isinstance(expires_at, datetime):
         return True
-    try:
-        expiry = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
-    except ValueError:
-        return True
-    if expiry.tzinfo is None:
-        expiry = expiry.replace(tzinfo=UTC)
-    return expiry.astimezone(UTC) <= datetime.now(UTC)
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=UTC)
+    return expires_at.astimezone(UTC) <= datetime.now(UTC)
 
 
 @router.post("/api/files/upload")
@@ -280,32 +273,31 @@ async def upload_file(
     cloud_path = ""
     try:
         with session.begin():
-            found = _current_task(session, openid, job_id)
-            if not found:
+            job = _current_task(session, openid, job_id)
+            if not job:
                 raise HTTPException(status_code=404, detail="upload intent not found")
-            document, task = found
-            if task.get("status") != "upload_intent":
+            if job.status != "upload_intent":
                 raise HTTPException(status_code=409, detail="upload intent is no longer active")
-            if _expired_upload_intent(task.get("uploadIntentExpiresAt")):
+            if _expired_upload_intent(job.upload_intent_expires_at):
                 raise HTTPException(status_code=410, detail="upload intent expired")
-            cloud_path = _safe_storage_path(str(task.get("cloudPath") or ""))
+            cloud_path = _safe_storage_path(str(job.object_path or ""))
             if cloud_path != f"users/{openid}/custom-pets/{job_id}/source/source.jpg":
                 raise HTTPException(status_code=403, detail="upload intent path is invalid")
-            if session.get(CloudStorageObject, cloud_path):
+            if session.scalar(select(StorageObject.id).where(StorageObject.object_path == cloud_path)) is not None:
                 raise HTTPException(status_code=409, detail="file already uploaded")
             settings = request.app.state.settings
             target, relative = _private_write(settings, cloud_path, content)
-            session.add(CloudStorageObject(
-                cloud_path=cloud_path,
+            session.add(StorageObject(
+                object_path=cloud_path,
+                legacy_file_id=cloud_path,
                 relative_path=relative,
                 byte_size=len(content),
                 sha256=digest,
-                file_id=cloud_path,
             ))
-            task["uploadedFileId"] = cloud_path
-            task["sourceImageFormat"] = str(validate_image(content)["format"])
-            task["sourceImageSha256"] = digest
-            document.payload = task
+            job.source_file_id = cloud_path
+            job.status = "uploaded"
+            job.step = "uploaded"
+            job.updated_at = datetime.now(UTC)
             session.flush()
     except Exception:
         if target is not None and target.exists():
@@ -327,16 +319,15 @@ def delete_file(
             item = _find_storage_object(session, payload.file_id)
             if not item:
                 return {"deleted": True}
-            safe_path = _safe_storage_path(item.cloud_path)
+            safe_path = _safe_storage_path(item.object_path)
             pieces = safe_path.split("/")
             if len(pieces) < 6 or pieces[:2] != ["users", openid] or pieces[2] != "custom-pets":
                 raise HTTPException(status_code=404, detail="file not found")
             if pieces[4] != "source":
                 raise HTTPException(status_code=403, detail="generated pet assets are deleted with their pet")
-            found = _current_task(session, openid, pieces[3])
-            if found:
-                _, task = found
-                if task.get("status") not in ("upload_intent", "cancelled", "failed", "deleted"):
+            job = _current_task(session, openid, pieces[3])
+            if job:
+                if job.status not in ("upload_intent", "uploaded", "cancelled", "failed", "deleted"):
                     raise HTTPException(status_code=409, detail="file is in use by an active task")
             stored_path = _resolve_storage_file(request.app.state.settings, item)
             session.delete(item)
@@ -356,7 +347,7 @@ def get_signed_asset(
 ) -> FileResponse:
     settings = request.app.state.settings
     claims = _verify_signed_token(settings, token)
-    item = session.get(CloudStorageObject, claims["cloudPath"])
+    item = session.scalar(select(StorageObject).where(StorageObject.object_path == claims["cloudPath"]))
     if not item:
         raise HTTPException(status_code=404, detail="asset not found")
     try:
@@ -381,7 +372,7 @@ def get_public_asset(
         raise HTTPException(status_code=404, detail="asset not found") from error
     if cloud_path.split("/", 1)[0] != "assets":
         raise HTTPException(status_code=404, detail="asset not found")
-    item = session.get(CloudStorageObject, cloud_path)
+    item = session.scalar(select(StorageObject).where(StorageObject.object_path == cloud_path))
     if not item:
         raise HTTPException(status_code=404, detail="asset not found")
     try:

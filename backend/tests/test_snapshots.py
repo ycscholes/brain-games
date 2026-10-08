@@ -2,12 +2,20 @@ from __future__ import annotations
 
 from copy import deepcopy
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Any
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.db import CloudDocument
+from app.models import (
+    CustomPetAsset,
+    CustomPetImageVersion,
+    Pet,
+    PetAccount,
+    TrainingRecord,
+)
+from app.user_repository import ensure_user
 
 
 def snapshot(
@@ -144,29 +152,59 @@ def test_explicit_clear_replaces_snapshot_and_keeps_created_at(client: TestClien
 
 def test_sync_keeps_server_custom_pets_and_drops_forged_custom_pet(client: TestClient, login, engine) -> None:
     headers = auth(login, "alice")
-    owned_custom = {
-        "id": "custom-owned",
-        "assetRef": {"kind": "custom", "templateSkin": "rabbit", "customAssetId": "owned"},
-    }
     forged_custom = {
         "id": "custom-forged",
         "assetRef": {"kind": "custom", "templateSkin": "rabbit", "customAssetId": "forged"},
     }
-    initial = snapshot(pets=[owned_custom])
-    initial.update({"openid": "dev_alice", "source": "cloud"})
     with Session(engine) as session, session.begin():
-        session.add(CloudDocument(
-            collection_name="xiaoyuyuan_user_snapshots",
-            document_id="dev_alice",
-            payload={"_id": "dev_alice", "openid": "dev_alice", "snapshot": initial},
+        user = ensure_user(session, "dev_alice")
+        user.has_snapshot = True
+        user.snapshot_schema_version = 1
+        user.snapshot_source = "cloud"
+        user.created_at = datetime(2026, 10, 7, tzinfo=UTC)
+        user.updated_at = datetime(2026, 10, 7, tzinfo=UTC)
+        image_version = CustomPetImageVersion(user_id=user.id, version=1)
+        session.add(image_version)
+        session.flush()
+        session.add(CustomPetAsset(
+            asset_id="owned",
+            user_id=user.id,
+            image_version_id=image_version.id,
+            template_skin="rabbit",
+            ai_generated=True,
+        ))
+        session.add(Pet(
+            user_id=user.id,
+            pet_id="custom-owned",
+            name="小雨",
+            skin="rabbit",
+            status="alive",
+            hunger=Decimal("90"),
+            level=Decimal("1"),
+            experience=Decimal("0"),
+            created_at=datetime(2026, 10, 7, tzinfo=UTC),
+            last_updated=datetime(2026, 10, 7, tzinfo=UTC),
+            asset_kind="custom",
+            template_skin="rabbit",
+            custom_asset_id="owned",
+            position=0,
+        ))
+        session.add(PetAccount(
+            user_id=user.id,
+            balance=0,
+            reserved_balance=0,
+            adopted_count=1,
         ))
 
     incoming = snapshot(pets=[forged_custom, {"id": "builtin-1", "assetRef": {"kind": "builtin"}}])
+    incoming["petData"]["activePetId"] = "custom-forged"
     response = client.post("/api/user-data", json={"snapshot": incoming}, headers=headers)
-    pets = client.get("/api/user-data", headers=headers).json()["snapshot"]["petData"]["pets"]
+    stored_pet_data = client.get("/api/user-data", headers=headers).json()["snapshot"]["petData"]
+    pets = stored_pet_data["pets"]
 
     assert response.status_code == 200
     assert [pet["id"] for pet in pets] == ["builtin-1", "custom-owned"]
+    assert stored_pet_data["activePetId"] is None
 
 
 def test_sync_preserves_existing_reserved_balance_and_available_balance(client: TestClient, login) -> None:
@@ -229,42 +267,38 @@ def test_sync_rejects_non_object_pets_and_incomplete_records(client: TestClient,
     assert record_response.status_code == 422
 
 
-def test_cloudbase_extended_json_snapshot_is_decoded_for_api_and_protection(client, login, engine) -> None:
+def test_relational_snapshot_preserves_decimal_values_and_destructive_guard(client, login, engine) -> None:
     headers = auth(login, "alice")
-    raw_snapshot = {
-        "schemaVersion": {"$numberInt": "2"},
-        "openid": "dev_alice",
-        "createdAt": "2026-10-01T00:00:00.000Z",
-        "updatedAt": "2026-10-06T00:00:00.000Z",
-        "source": "cloud",
-        "trainingRecords": [
-            {
-                "id": f"record-{index}",
-                "gameId": "memory-challenge",
-                "score": {"$numberDouble": "8.5"},
-                "awardedPoints": {"$numberInt": "2"},
-                "playedAt": "2026-10-06T00:00:00.000Z",
-                "outcome": "completed",
-            }
-            for index in range(6)
-        ],
-        "petData": {
-            "pets": [],
-            "activePetId": None,
-            "balance": {"$numberInt": "400"},
-            "reservedBalance": {"$numberLong": "25"},
-            "adoptedCount": {"$numberInt": "0"},
-            "lastCheckTime": {"$date": {"$numberLong": "1791331200000"}},
-        },
-        "appSettings": {},
-        "stickerRewardLedger": {"claims": []},
-    }
+    created_at = datetime(2026, 10, 1, tzinfo=UTC)
+    updated_at = datetime(2026, 10, 6, tzinfo=UTC)
+    last_check_time = datetime.fromtimestamp(1791331200, tz=UTC)
     with Session(engine) as session, session.begin():
-        session.add(CloudDocument(
-            collection_name="xiaoyuyuan_user_snapshots",
-            document_id="dev_alice",
-            payload={"_id": "dev_alice", "openid": "dev_alice", "snapshot": raw_snapshot},
+        user = ensure_user(session, "dev_alice")
+        user.has_snapshot = True
+        user.snapshot_schema_version = 2
+        user.snapshot_source = "cloud"
+        user.created_at = created_at
+        user.updated_at = updated_at
+        session.add(PetAccount(
+            user_id=user.id,
+            balance=Decimal("400"),
+            reserved_balance=Decimal("25"),
+            adopted_count=0,
+            last_check_time=last_check_time,
         ))
+        session.add_all([
+            TrainingRecord(
+                user_id=user.id,
+                record_id=f"record-{index}",
+                game_id="memory-challenge",
+                score=Decimal("8.5"),
+                awarded_points=Decimal("2"),
+                played_at=updated_at,
+                outcome="completed",
+                position=index,
+            )
+            for index in range(6)
+        ])
 
     pulled = client.get("/api/user-data", headers=headers)
     decoded = pulled.json()["snapshot"]
@@ -275,9 +309,7 @@ def test_cloudbase_extended_json_snapshot_is_decoded_for_api_and_protection(clie
     assert decoded["petData"]["balance"] == 400
     assert decoded["petData"]["reservedBalance"] == 25
     assert decoded["trainingRecords"][0]["score"] == 8.5
-    assert decoded["petData"]["lastCheckTime"] == datetime.fromtimestamp(
-        1791331200, tz=UTC
-    ).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    assert decoded["petData"]["lastCheckTime"] == last_check_time.isoformat(timespec="milliseconds").replace("+00:00", "Z")
     assert rejected.status_code == 409
 
 

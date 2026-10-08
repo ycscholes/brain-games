@@ -7,11 +7,11 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_openid
-from app.db import CloudDocument, decode_cloudbase_json, get_db_session
+from app.db import get_db_session
+from app.user_repository import load_user_snapshot, lock_user, write_user_snapshot
 
 
 SNAPSHOT_COLLECTION = "xiaoyuyuan_user_snapshots"
@@ -78,6 +78,7 @@ def validate_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
     if "stickerRewardLedger" in snapshot and not isinstance(snapshot["stickerRewardLedger"], dict):
         raise ValueError("snapshot.stickerRewardLedger must be an object")
 
+    record_ids: set[str] = set()
     for index, record in enumerate(snapshot["trainingRecords"]):
         path = f"snapshot.trainingRecords[{index}]"
         if not isinstance(record, dict):
@@ -85,7 +86,12 @@ def validate_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
         for key in ("id", "gameId"):
             if not isinstance(record.get(key), str) or not record[key].strip():
                 raise ValueError(f"{path}.{key} must be a non-empty string")
+        if record["id"] in record_ids:
+            raise ValueError(f"{path}.id must be unique within the snapshot")
+        record_ids.add(record["id"])
         _validate_date(record.get("playedAt"), f"{path}.playedAt")
+        if "mode" in record and not isinstance(record["mode"], str):
+            raise ValueError(f"{path}.mode must be a string")
         for key in ("score", "awardedPoints"):
             value = record.get(key)
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
@@ -103,6 +109,7 @@ def validate_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
     pets = pet_data.get("pets", [])
     if not isinstance(pets, list):
         raise ValueError("snapshot.petData.pets must be an array")
+    pet_ids: set[str] = set()
     for index, pet in enumerate(pets):
         path = f"snapshot.petData.pets[{index}]"
         if not isinstance(pet, dict):
@@ -110,6 +117,9 @@ def validate_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
         for key in ("id", "name", "skin", "status"):
             if not isinstance(pet.get(key), str) or not pet[key].strip():
                 raise ValueError(f"{path}.{key} must be a non-empty string")
+        if pet["id"] in pet_ids:
+            raise ValueError(f"{path}.id must be unique within the snapshot")
+        pet_ids.add(pet["id"])
         for key in ("createdAt", "lastUpdated"):
             _validate_date(pet.get(key), f"{path}.{key}")
         for key in ("hunger", "level", "experience"):
@@ -120,10 +130,25 @@ def validate_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(f"{path}.deathTime must be a string or null")
         if isinstance(pet.get("deathTime"), str):
             _validate_date(pet["deathTime"], f"{path}.deathTime")
-        if "assetRef" in pet and not isinstance(pet["assetRef"], dict):
-            raise ValueError(f"{path}.assetRef must be an object")
+        if "assetRef" in pet:
+            if not isinstance(pet["assetRef"], dict):
+                raise ValueError(f"{path}.assetRef must be an object")
+            for key in ("kind", "skin", "templateSkin", "customAssetId"):
+                if key in pet["assetRef"] and not isinstance(pet["assetRef"][key], str):
+                    raise ValueError(f"{path}.assetRef.{key} must be a string")
+            asset_ref = pet["assetRef"]
+            if asset_ref.get("kind") == "standard" and not asset_ref.get("skin"):
+                raise ValueError(f"{path}.assetRef.skin must be a non-empty string")
+            if asset_ref.get("kind") == "custom" and not (
+                asset_ref.get("templateSkin") and asset_ref.get("customAssetId")
+            ):
+                raise ValueError(f"{path}.assetRef custom fields are incomplete")
+            if asset_ref.get("customAssetId") and asset_ref.get("kind") != "custom":
+                raise ValueError(f"{path}.assetRef.customAssetId requires a custom asset")
     if pet_data.get("activePetId") is not None and not isinstance(pet_data.get("activePetId"), str):
         raise ValueError("snapshot.petData.activePetId must be a string or null")
+    if pet_data.get("activePetId") is not None and pet_data["activePetId"] not in pet_ids:
+        raise ValueError("snapshot.petData.activePetId must refer to a pet in the snapshot")
     for key in ("adoptedCount",):
         if key in pet_data:
             value = pet_data[key]
@@ -139,6 +164,37 @@ def validate_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(f"snapshot.petData.{balance_key} must be a number")
         if not math.isfinite(balance) or balance < 0 or balance > MAX_BALANCE:
             raise ValueError(f"snapshot.petData.{balance_key} is outside the allowed range")
+    if pet_data.get("reservedBalance", 0) > pet_data.get("balance", 0):
+        raise ValueError("snapshot.petData.reservedBalance cannot exceed balance")
+
+    app_settings = snapshot["appSettings"]
+    for key in ("soundEnabled", "musicEnabled", "vibrationEnabled", "reducedMotion", "onboardingCompleted", "privacyAccepted"):
+        if key in app_settings and not isinstance(app_settings[key], bool):
+            raise ValueError(f"snapshot.appSettings.{key} must be a boolean")
+    for key, minimum in (("version", 1), ("recommendationSessionCount", 0)):
+        if key in app_settings:
+            value = app_settings[key]
+            if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+                raise ValueError(f"snapshot.appSettings.{key} must be an integer of at least {minimum}")
+    if "updatedAt" in app_settings:
+        _validate_date(app_settings["updatedAt"], "snapshot.appSettings.updatedAt")
+
+    ledger = snapshot.get("stickerRewardLedger", {})
+    claims = ledger.get("claims", []) if isinstance(ledger, dict) else []
+    if not isinstance(claims, list):
+        raise ValueError("snapshot.stickerRewardLedger.claims must be an array")
+    claim_urls: set[str] = set()
+    for index, claim in enumerate(claims):
+        path = f"snapshot.stickerRewardLedger.claims[{index}]"
+        if not isinstance(claim, dict):
+            raise ValueError(f"{path} must be an object")
+        for key in ("postUrl", "dayKey", "rewardedAt"):
+            if not isinstance(claim.get(key), str) or not claim[key].strip():
+                raise ValueError(f"{path}.{key} must be a non-empty string")
+        if claim["postUrl"] in claim_urls:
+            raise ValueError(f"{path}.postUrl must be unique within the snapshot")
+        claim_urls.add(claim["postUrl"])
+        _validate_date(claim["rewardedAt"], f"{path}.rewardedAt")
 
     normalized = dict(snapshot)
     normalized_pet_data = dict(pet_data)
@@ -219,20 +275,12 @@ def _timestamp() -> str:
 
 
 def _document_lock(session: Session, openid: str) -> None:
-    if session.bind is None or session.bind.dialect.name != "postgresql":
-        raise RuntimeError("snapshot writes require PostgreSQL")
-    session.execute(
-        select(func.pg_advisory_xact_lock(func.hashtext(SNAPSHOT_COLLECTION), func.hashtext(openid)))
-    )
+    """Compatibility name for the shared relational owner lock used by custom-pet routes."""
+    lock_user(session, openid)
 
 
 def load_snapshot(session: Session, openid: str) -> dict[str, Any] | None:
-    document = session.get(CloudDocument, (SNAPSHOT_COLLECTION, openid))
-    if not document or not isinstance(document.payload, dict):
-        return None
-    decoded = decode_cloudbase_json(document.payload)
-    snapshot = decoded.get("snapshot") if isinstance(decoded, dict) else None
-    return snapshot if isinstance(snapshot, dict) else None
+    return load_user_snapshot(session, openid)
 
 
 def sync_snapshot(
@@ -248,19 +296,8 @@ def sync_snapshot(
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
 
-    _document_lock(session, openid)
-    document = session.scalar(
-        select(CloudDocument)
-        .where(
-            CloudDocument.collection_name == SNAPSHOT_COLLECTION,
-            CloudDocument.document_id == openid,
-        )
-        .with_for_update()
-    )
-    existing_document = decode_cloudbase_json(document.payload) if document and isinstance(document.payload, dict) else {}
-    existing_snapshot = existing_document.get("snapshot")
-    if not isinstance(existing_snapshot, dict):
-        existing_snapshot = None
+    lock_user(session, openid)
+    existing_snapshot = load_user_snapshot(session, openid)
 
     allow_clear = action == "clearProductData" and confirm_destructive_sync is True
     if not allow_clear and is_suspicious_destructive_sync(existing_snapshot, incoming):
@@ -268,8 +305,7 @@ def sync_snapshot(
 
     timestamp = _timestamp()
     created_at = (
-        existing_document.get("createdAt")
-        or (existing_snapshot or {}).get("createdAt")
+        (existing_snapshot or {}).get("createdAt")
         or incoming.get("createdAt")
         or timestamp
     )
@@ -281,13 +317,21 @@ def sync_snapshot(
         existing_pet_data = existing_pet_data if isinstance(existing_pet_data, dict) else {}
         incoming_pet_data = dict(incoming["petData"])
         existing_custom = _custom_pets(existing_snapshot)
-        owned_custom_ids = {pet.get("id") for pet in existing_custom}
-        accepted_pets = [
-            pet for pet in incoming_pet_data["pets"]
-            if not isinstance(pet, dict)
-            or not (isinstance(pet.get("assetRef"), dict) and pet["assetRef"].get("kind") == "custom")
-            or pet.get("id") in owned_custom_ids
-        ]
+        owned_custom = {pet.get("id"): pet for pet in existing_custom}
+        accepted_pets: list[dict[str, Any]] = []
+        for pet in incoming_pet_data["pets"]:
+            if not isinstance(pet, dict):
+                continue
+            asset_ref = pet.get("assetRef")
+            if isinstance(asset_ref, dict) and asset_ref.get("kind") == "custom":
+                original = owned_custom.get(pet.get("id"))
+                if original is None:
+                    continue
+                pet = dict(pet)
+                pet["assetRef"] = original.get("assetRef")
+                accepted_pets.append(pet)
+            elif pet.get("id") not in owned_custom:
+                accepted_pets.append(pet)
         accepted_custom_ids = {
             pet.get("id") for pet in accepted_pets
             if isinstance(pet, dict)
@@ -299,6 +343,10 @@ def sync_snapshot(
             *[pet for pet in existing_custom if pet.get("id") not in accepted_custom_ids],
         ]
         incoming_pet_data["pets"] = merged_pets
+        merged_pet_ids = {pet["id"] for pet in merged_pets}
+        if incoming_pet_data.get("activePetId") not in merged_pet_ids:
+            existing_active_id = existing_pet_data.get("activePetId")
+            incoming_pet_data["activePetId"] = existing_active_id if existing_active_id in merged_pet_ids else None
         has_reservation = float(existing_pet_data.get("reservedBalance", 0) or 0) > 0
         if has_reservation:
             incoming_pet_data["balance"] = existing_pet_data.get("balance", 0)
@@ -306,14 +354,8 @@ def sync_snapshot(
         next_snapshot["petData"] = incoming_pet_data
 
     next_snapshot.update({"openid": openid, "source": "cloud", "createdAt": created_at, "updatedAt": updated_at})
-    next_document = dict(existing_document)
-    next_document.update({"openid": openid, "createdAt": created_at, "snapshot": next_snapshot, "updatedAt": updated_at})
-    if document:
-        document.payload = next_document
-    else:
-        session.add(CloudDocument(collection_name=SNAPSHOT_COLLECTION, document_id=openid, payload=next_document))
-    session.flush()
-    return {"updatedAt": updated_at}
+    saved = write_user_snapshot(session, openid, next_snapshot)
+    return {"updatedAt": saved["updatedAt"]}
 
 
 @router.get("")

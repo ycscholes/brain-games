@@ -7,8 +7,11 @@ import jwt
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
-from app.auth import exchange_wechat_code
+from app.auth import WeChatAuthError, exchange_wechat_code
+from app.models import User
 from app.settings import Settings
 
 
@@ -22,6 +25,18 @@ def test_development_login_is_explicit_and_ignores_client_openid(client: TestCli
     assert response.json()["openid"] == "dev_alice"
     assert response.json()["accessToken"]
     assert response.json()["expiresIn"] == 120
+
+
+def test_login_upserts_relational_user_without_marking_snapshot_restored(client: TestClient, engine) -> None:
+    first = client.post("/api/auth/login", json={"devIdentity": "alice"})
+    second = client.post("/api/auth/login", json={"devIdentity": "alice"})
+
+    with Session(engine) as session:
+        users = session.scalars(select(User).where(User.openid == "dev_alice")).all()
+
+    assert first.status_code == second.status_code == 200
+    assert len(users) == 1
+    assert users[0].has_snapshot is False
 
 
 def test_development_login_is_disabled_unless_explicitly_enabled(client: TestClient, settings: Settings) -> None:
@@ -152,6 +167,39 @@ def test_wechat_code_exchange_sends_only_server_configured_credentials(monkeypat
 
     assert asyncio.run(exchange_wechat_code("one-time-code", settings)) == "openid-from-wechat"
     assert client_options[0]["trust_env"] is False
+
+
+def test_wechat_code_exchange_rejects_openid_too_long_for_access_tokens(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = Settings(
+        app_env="test",
+        database_url="postgresql+psycopg://postgres@127.0.0.1/cici_migration_test",
+        jwt_secret="test-only-signing-secret-at-least-thirty-two-bytes",
+        wechat_app_id="configured-app-id",
+        wechat_app_secret="test-server-only-secret",
+        _env_file=None,
+    )
+
+    class Response:
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict[str, str]:
+            return {"openid": "x" * 129}
+
+    class Client:
+        async def __aenter__(self) -> Client:
+            return self
+
+        async def __aexit__(self, *args: object) -> None:
+            return None
+
+        async def get(self, url: str, *, params: dict[str, str]) -> Response:
+            return Response()
+
+    monkeypatch.setattr("app.auth.httpx.AsyncClient", lambda **kwargs: Client())
+
+    with pytest.raises(WeChatAuthError, match="rejected the login code"):
+        asyncio.run(exchange_wechat_code("one-time-code", settings))
 
 
 def test_wechat_client_initialization_failure_is_mapped_to_502(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
