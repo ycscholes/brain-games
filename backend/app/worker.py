@@ -9,12 +9,19 @@ import time
 import uuid
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import ai_provider
-from app.db import CloudDocument, CloudStorageObject, Database, decode_cloudbase_json
+from app.custom_pet_repository import (
+    IMAGE_MOOD_COLUMNS,
+    get_or_create_image_version,
+    get_owned_job,
+    image_version_files,
+    job_to_dto,
+)
+from app.db import Database
 from app.files import (
     _decode_cloudbase_file_id,
     _encoded_object_relative_path,
@@ -23,17 +30,23 @@ from app.files import (
     validate_generated_png,
     validate_image,
 )
-from app.snapshots import SNAPSHOT_COLLECTION, _document_lock
+from app.models import (
+    CustomPetAsset,
+    CustomPetEntitlement,
+    CustomPetImageVersion,
+    CustomPetJob,
+    PetAccount,
+    StorageObject,
+    User,
+)
+from app.user_repository import lock_user
 
 
-JOB_COLLECTION = "custom_pet_jobs"
-ENTITLEMENT_COLLECTION = "custom_pet_entitlements"
-ASSET_COLLECTION = "custom_pet_assets"
 CUSTOM_PET_PRICE = 300
-MOODS = ("idle", "feed", "cuddle", "hungry")
-ACTIVE_WORK_STATUSES = {
+MOODS = tuple(IMAGE_MOOD_COLUMNS)
+ACTIVE_WORK_STATUSES = (
     "uploaded", "analyzing", "generating_idle", "generating_variants", "validating", "rerolling", "deleting",
-}
+)
 MAX_ATTEMPTS = 3
 
 
@@ -78,25 +91,20 @@ def _as_utc(value: Any) -> datetime | None:
     return parsed.replace(tzinfo=UTC) if parsed.tzinfo is None else parsed.astimezone(UTC)
 
 
-def _task_document(session: Session, job_id: str, *, lock: bool = False) -> tuple[CloudDocument | None, dict[str, Any] | None]:
-    query = select(CloudDocument).where(
-        CloudDocument.collection_name == JOB_COLLECTION,
-        CloudDocument.document_id == job_id,
-    )
-    if lock:
-        query = query.with_for_update()
-    record = session.scalar(query)
-    if not record:
-        return None, None
-    payload = decode_cloudbase_json(record.payload)
-    return record, payload if isinstance(payload, dict) else None
-
-
 def _task_owner(session_factory: Any, job_id: str) -> str | None:
     with session_factory() as session:
-        _, task = _task_document(session, job_id)
-        owner_id = task.get("ownerId") if task else None
-        return owner_id if isinstance(owner_id, str) and owner_id else None
+        return session.scalar(
+            select(User.openid)
+            .join(CustomPetJob, CustomPetJob.user_id == User.id)
+            .where(CustomPetJob.job_id == job_id)
+        )
+
+
+def _load_job(session: Session, job_id: str, *, lock: bool = False) -> CustomPetJob | None:
+    query = select(CustomPetJob).where(CustomPetJob.job_id == job_id)
+    if lock:
+        query = query.with_for_update(of=CustomPetJob)
+    return session.scalar(query)
 
 
 def _claim_next_job(
@@ -106,36 +114,33 @@ def _claim_next_job(
     now: datetime,
     allow_generation: bool,
 ) -> tuple[str, str] | None:
-    allowed = ACTIVE_WORK_STATUSES if allow_generation else {"deleting"}
+    allowed = ACTIVE_WORK_STATUSES if allow_generation else ("deleting",)
     lease_seconds = int(getattr(settings, "worker_lease_seconds", 360))
     with session_factory() as session, session.begin():
-        query = (
-            select(CloudDocument)
-            .where(CloudDocument.collection_name == JOB_COLLECTION)
-            .order_by(CloudDocument.document_id)
-            .with_for_update(skip_locked=True)
-        )
-        for record in session.scalars(query):
-            task = decode_cloudbase_json(record.payload)
-            if not isinstance(task, dict) or task.get("status") not in allowed:
+        candidates = session.execute(
+            select(CustomPetJob.job_id, User.openid)
+            .join(User, User.id == CustomPetJob.user_id)
+            .where(CustomPetJob.status.in_(allowed))
+            .order_by(CustomPetJob.created_at, CustomPetJob.job_id)
+        ).all()
+        for job_id, owner_id in candidates:
+            # Every writer takes the owner lock before touching the job row.
+            lock_user(session, owner_id)
+            job = _load_job(session, job_id, lock=True)
+            if job is None or job.status not in allowed:
                 continue
-            if task.get("status") != "deleting" and task.get("backendManaged") is not True:
+            if job.status != "deleting" and not job.backend_managed:
                 continue
-            lease_expiry = _as_utc(task.get("workerLockUntil"))
-            if lease_expiry is not None and lease_expiry > now:
+            if job.worker_lock_until is not None and job.worker_lock_until > now:
                 continue
-            retry_after = _as_utc(task.get("retryAfter"))
-            if retry_after is not None and retry_after > now:
+            if job.retry_after is not None and job.retry_after > now:
                 continue
             token = uuid.uuid4().hex
-            task.update({
-                "workerLockToken": token,
-                "workerLockUntil": (now + timedelta(seconds=lease_seconds)).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
-                "updatedAt": now.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
-            })
-            record.payload = task
+            job.worker_lock_token = token
+            job.worker_lock_until = now + timedelta(seconds=lease_seconds)
+            job.updated_at = now
             session.flush()
-            return str(task.get("jobId") or record.document_id), token
+            return job.job_id, token
     return None
 
 
@@ -147,48 +152,63 @@ def _update_claimed_task(
     *,
     settings: Any | None = None,
 ) -> dict[str, Any]:
+    owner_id = _task_owner(session_factory, job_id)
+    if owner_id is None:
+        raise WorkerClaimLost("task disappeared")
     with session_factory() as session, session.begin():
-        record, task = _task_document(session, job_id, lock=True)
-        if not task:
+        lock_user(session, owner_id)
+        job = get_owned_job(session, owner_id, job_id, lock=True)
+        if job is None:
             raise WorkerClaimLost("task disappeared")
-        if task.get("status") == "cancelled":
+        if job.status == "cancelled":
             raise WorkerJobCancelled()
-        if task.get("workerLockToken") != token or task.get("status") == "deleting":
+        if job.worker_lock_token != token or job.status == "deleting":
             raise WorkerClaimLost("worker lease is no longer current")
-        task.update(updates)
+        for field, value in updates.items():
+            if not hasattr(job, field):
+                raise ValueError(f"unknown custom pet job field: {field}")
+            setattr(job, field, value)
         now = datetime.now(UTC)
-        task["workerLockUntil"] = (
-            now + timedelta(seconds=int(getattr(settings, "worker_lease_seconds", 360)))
-        ).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-        task["updatedAt"] = now.isoformat(timespec="milliseconds").replace("+00:00", "Z")
-        record.payload = task
+        job.worker_lock_until = now + timedelta(seconds=int(getattr(settings, "worker_lease_seconds", 360)))
+        job.updated_at = now
         session.flush()
-        return task
+        return job_to_dto(session, job)
 
 
 def _release_worker_lock(session_factory: Any, job_id: str, token: str) -> None:
+    owner_id = _task_owner(session_factory, job_id)
+    if owner_id is None:
+        return
     with session_factory() as session, session.begin():
-        record, task = _task_document(session, job_id, lock=True)
-        if not record or not task or task.get("workerLockToken") != token:
+        lock_user(session, owner_id)
+        job = get_owned_job(session, owner_id, job_id, lock=True)
+        if job is None or job.worker_lock_token != token:
             return
-        task["workerLockToken"] = None
-        task["workerLockUntil"] = None
-        task["updatedAt"] = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-        record.payload = task
+        job.worker_lock_token = None
+        job.worker_lock_until = None
+        job.updated_at = datetime.now(UTC)
 
 
-def _read_cloud_file(session_factory: Any, settings: Any, file_id: str, *, owner_id: str, job_id: str, source: bool) -> tuple[bytes, str]:
+def _read_cloud_file(
+    session_factory: Any,
+    settings: Any,
+    file_id: str,
+    *,
+    owner_id: str,
+    job_id: str,
+    source: bool,
+) -> tuple[bytes, str]:
     with session_factory() as session:
         item = _find_storage_object(session, file_id)
         if not item:
             raise ValueError("referenced pet file is unavailable")
-        cloud_path = item.cloud_path
+        object_path = item.object_path
         prefix = f"users/{owner_id}/custom-pets/{job_id}/"
-        if not cloud_path.startswith(prefix):
+        if not object_path.startswith(prefix):
             raise ValueError("referenced pet file does not belong to this task")
-        if source and not cloud_path.startswith(prefix + "source/"):
+        if source and not object_path.startswith(prefix + "source/"):
             raise ValueError("source file path is invalid")
-        if not source and "/candidates/" not in cloud_path:
+        if not source and "/candidates/" not in object_path:
             raise ValueError("candidate file path is invalid")
         path = _resolve_storage_file(settings, item)
         if not path.is_file():
@@ -196,7 +216,7 @@ def _read_cloud_file(session_factory: Any, settings: Any, file_id: str, *, owner
         payload = path.read_bytes()
         if item.byte_size != len(payload) or hashlib.sha256(payload).hexdigest() != item.sha256:
             raise ValueError("referenced pet file integrity check failed")
-        return payload, cloud_path
+        return payload, object_path
 
 
 def _store_candidate(
@@ -211,8 +231,10 @@ def _store_candidate(
     payload: bytes,
 ) -> str:
     validate_generated_png(payload)
-    cloud_path = f"users/{owner_id}/custom-pets/{job_id}/candidates/{version}/{mood}.png"
-    relative_path = _encoded_object_relative_path(cloud_path)
+    if mood not in IMAGE_MOOD_COLUMNS:
+        raise ValueError("unknown custom pet mood")
+    object_path = f"users/{owner_id}/custom-pets/{job_id}/candidates/{version}/{mood}.png"
+    relative_path = _encoded_object_relative_path(object_path)
     root = Path(settings.data_dir)
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(root, 0o700)
@@ -227,24 +249,26 @@ def _store_candidate(
     installed = False
     try:
         with session_factory() as session, session.begin():
-            record, task = _task_document(session, job_id, lock=True)
-            if not task or task.get("status") == "cancelled":
+            lock_user(session, owner_id)
+            job = get_owned_job(session, owner_id, job_id, lock=True)
+            if job is None or job.status == "cancelled":
                 raise WorkerJobCancelled()
-            if task.get("workerLockToken") != token or task.get("status") == "deleting":
+            if job.worker_lock_token != token or job.status == "deleting":
                 raise WorkerClaimLost()
-            if task.get("ownerId") != owner_id or int(task.get("candidateVersion") or 1) != version:
+            if job.candidate_version != version:
                 raise WorkerClaimLost("candidate version is no longer current")
-            existing = session.get(CloudStorageObject, cloud_path)
+            image_version = get_or_create_image_version(session, job, version)
+            file_column, storage_column = IMAGE_MOOD_COLUMNS[mood]
+            existing = session.scalar(select(StorageObject).where(StorageObject.object_path == object_path))
             if existing:
                 current = _resolve_storage_file(settings, existing)
-                if not current.is_file() or existing.byte_size != current.stat().st_size or existing.sha256 != hashlib.sha256(current.read_bytes()).hexdigest():
+                current_bytes = current.read_bytes() if current.is_file() else b""
+                if existing.byte_size != len(current_bytes) or existing.sha256 != hashlib.sha256(current_bytes).hexdigest():
                     raise ValueError("candidate file integrity check failed")
-                validate_generated_png(current.read_bytes())
-                candidate_ids = dict(task.get("candidateSpriteFileIds") or {})
-                candidate_ids[mood] = existing.file_id or cloud_path
-                task["candidateSpriteFileIds"] = candidate_ids
-                record.payload = task
-                return existing.file_id or cloud_path
+                validate_generated_png(current_bytes)
+                setattr(image_version, file_column, existing.legacy_file_id or object_path)
+                setattr(image_version, storage_column, existing.id)
+                return existing.legacy_file_id or object_path
             if target.exists():
                 orphaned = target.read_bytes()
                 if len(orphaned) != len(payload) or hashlib.sha256(orphaned).hexdigest() != digest:
@@ -260,23 +284,21 @@ def _store_candidate(
                 os.link(temporary, target)
                 temporary.unlink(missing_ok=True)
                 installed = True
-            session.add(CloudStorageObject(
-                cloud_path=cloud_path,
+            item = StorageObject(
+                object_path=object_path,
+                legacy_file_id=object_path,
                 relative_path=relative_path,
                 byte_size=len(payload),
                 sha256=digest,
-                file_id=cloud_path,
-            ))
-            candidate_ids = dict(task.get("candidateSpriteFileIds") or {})
-            candidate_ids[mood] = cloud_path
-            task["candidateSpriteFileIds"] = candidate_ids
-            task["workerLockUntil"] = (
-                datetime.now(UTC) + timedelta(seconds=int(getattr(settings, "worker_lease_seconds", 360)))
-            ).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-            task["updatedAt"] = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-            record.payload = task
+            )
+            session.add(item)
             session.flush()
-            return cloud_path
+            setattr(image_version, file_column, item.legacy_file_id or object_path)
+            setattr(image_version, storage_column, item.id)
+            job.worker_lock_until = datetime.now(UTC) + timedelta(seconds=int(getattr(settings, "worker_lease_seconds", 360)))
+            job.updated_at = datetime.now(UTC)
+            session.flush()
+            return item.legacy_file_id or object_path
     except Exception:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
@@ -285,25 +307,24 @@ def _store_candidate(
         raise
 
 
-def _candidate_map(
-    session_factory: Any,
-    settings: Any,
-    task: dict[str, Any],
-) -> dict[str, str]:
+def _candidate_map(session_factory: Any, settings: Any, task: dict[str, Any]) -> dict[str, str]:
     owner_id = str(task.get("ownerId") or "")
     job_id = str(task.get("jobId") or "")
     version = int(task.get("candidateVersion") or 1)
     source = task.get("candidateSpriteFileIds") if isinstance(task.get("candidateSpriteFileIds"), dict) else {}
     complete: dict[str, str] = {}
-    for mood, file_id in source.items():
-        if mood not in MOODS or not isinstance(file_id, str) or not file_id:
+    for mood, file_ref in source.items():
+        if mood not in MOODS or not isinstance(file_ref, str) or not file_ref:
             continue
         expected = f"users/{owner_id}/custom-pets/{job_id}/candidates/{version}/{mood}.png"
-        payload, cloud_path = _read_cloud_file(session_factory, settings, file_id, owner_id=owner_id, job_id=job_id, source=False)
-        if cloud_path != expected:
+        payload, object_path = _read_cloud_file(
+            session_factory, settings, file_ref,
+            owner_id=owner_id, job_id=job_id, source=False,
+        )
+        if object_path != expected:
             raise ValueError("candidate image path does not match its task version")
         validate_generated_png(payload)
-        complete[mood] = file_id
+        complete[mood] = file_ref
     return complete
 
 
@@ -312,62 +333,67 @@ def _save_preview(session_factory: Any, job_id: str, token: str, candidate_versi
     if owner_id is None:
         raise WorkerClaimLost()
     with session_factory() as session, session.begin():
-        _document_lock(session, owner_id)
-        record, task = _task_document(session, job_id, lock=True)
-        if not task or task.get("ownerId") != owner_id or task.get("status") == "cancelled":
+        lock_user(session, owner_id)
+        job = get_owned_job(session, owner_id, job_id, lock=True)
+        if job is None or job.status == "cancelled":
             raise WorkerJobCancelled()
-        if task.get("workerLockToken") != token or task.get("status") == "deleting":
+        if job.worker_lock_token != token or job.status == "deleting":
             raise WorkerClaimLost()
-        if int(task.get("candidateVersion") or 1) != candidate_version:
+        if job.candidate_version != candidate_version:
             raise WorkerClaimLost("candidate version is no longer current")
-        candidate_ids = task.get("candidateSpriteFileIds") if isinstance(task.get("candidateSpriteFileIds"), dict) else {}
-        if not all(candidate_ids.get(mood) for mood in MOODS):
+        image_version = session.get(CustomPetImageVersion, job.current_image_version_id) if job.current_image_version_id else None
+        file_refs = image_version_files(image_version) if image_version else {}
+        if image_version is None or image_version.user_id != job.user_id or image_version.version != candidate_version or set(file_refs) != set(MOODS):
             raise ValueError("custom pet images are incomplete")
-        owner_id = str(task.get("ownerId") or "")
-        entitlement_record = session.scalar(
-            select(CloudDocument)
-            .where(CloudDocument.collection_name == ENTITLEMENT_COLLECTION, CloudDocument.document_id == owner_id)
+        for mood, (_, storage_column) in IMAGE_MOOD_COLUMNS.items():
+            storage_id = getattr(image_version, storage_column)
+            if not storage_id or session.get(StorageObject, storage_id) is None:
+                raise ValueError("custom pet images are incomplete")
+        entitlement = session.scalar(
+            select(CustomPetEntitlement)
+            .where(CustomPetEntitlement.user_id == job.user_id)
             .with_for_update()
         )
-        entitlement = decode_cloudbase_json(entitlement_record.payload) if entitlement_record else {"ownerId": owner_id}
-        if not isinstance(entitlement, dict):
-            entitlement = {"ownerId": owner_id}
-        active_job_id = entitlement.get("activeJobId")
-        if active_job_id and active_job_id != job_id:
+        if entitlement is None:
             raise WorkerClaimLost()
-        previous_count = int(entitlement.get("customPetGenerationCount") or int(bool(entitlement.get("customPetGenerationUsed"))))
-        same_generated_job = bool(entitlement.get("customPetGenerationUsed")) and entitlement.get("jobId") == job_id
-        next_count = previous_count if same_generated_job else previous_count + 1
-        now = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-        entitlement.update({
-            "ownerId": owner_id,
-            "jobId": job_id,
-            "activeJobId": job_id,
-            "customPetGenerationUsed": True,
-            "customPetGenerationCount": next_count,
-            "usedAt": entitlement.get("usedAt") or now,
-            "updatedAt": now,
-        })
-        if entitlement_record:
-            entitlement_record.payload = {"_id": owner_id, **entitlement}
-        else:
-            session.add(CloudDocument(collection_name=ENTITLEMENT_COLLECTION, document_id=owner_id, payload={"_id": owner_id, **entitlement}))
-        task.update({
-            "status": "preview_ready",
-            "step": "preview_ready",
-            "errorCode": None,
-            "errorCategory": None,
-            "errorMessage": None,
-            "retryAfter": None,
-            "workerLockToken": None,
-            "workerLockUntil": None,
-            "updatedAt": now,
-        })
-        record.payload = task
+        if entitlement.active_job_id and entitlement.active_job_id != job_id:
+            raise WorkerClaimLost()
+        same_generated_job = entitlement.generation_used and entitlement.last_job_id == job_id
+        if not same_generated_job:
+            entitlement.generation_count += 1
+        now = datetime.now(UTC)
+        entitlement.last_job_id = job_id
+        entitlement.active_job_id = job_id
+        entitlement.generation_used = True
+        entitlement.used_at = entitlement.used_at or now
+        entitlement.updated_at = now
+        job.status = "preview_ready"
+        job.step = "preview_ready"
+        job.error_code = None
+        job.error_category = None
+        job.error_message = None
+        job.retry_after = None
+        job.worker_lock_token = None
+        job.worker_lock_until = None
+        job.updated_at = now
         session.flush()
 
 
-def _release_after_failure(session_factory: Any, job_id: str, token: str, error: Exception) -> bool:
+def _restore_previous_version(session_factory: Any, settings: Any, session: Session, job: CustomPetJob) -> bool:
+    if not job.reroll_used or not job.previous_image_version_id or not job.previous_candidate_version:
+        return False
+    job.current_image_version_id = job.previous_image_version_id
+    job.candidate_version = job.previous_candidate_version
+    session.flush()
+    previous_map = job_to_dto(session, job)
+    try:
+        candidates = _candidate_map(session_factory, settings, previous_map)
+    except (OSError, ValueError):
+        return False
+    return set(candidates) == set(MOODS)
+
+
+def _release_after_failure(session_factory: Any, job_id: str, token: str, error: Exception, settings: Any) -> bool:
     status_code = getattr(error, "status_code", None) or getattr(error, "status", None)
     try:
         code = int(status_code)
@@ -378,88 +404,69 @@ def _release_after_failure(session_factory: Any, job_id: str, token: str, error:
     if owner_id is None:
         return False
     with session_factory() as session, session.begin():
-        _document_lock(session, owner_id)
-        record, task = _task_document(session, job_id, lock=True)
+        user = lock_user(session, owner_id)
+        job = get_owned_job(session, owner_id, job_id, lock=True)
         if (
-            not task
-            or task.get("ownerId") != owner_id
-            or task.get("workerLockToken") != token
-            or task.get("status") in ("cancelled", "deleting")
+            job is None
+            or job.worker_lock_token != token
+            or job.status in ("cancelled", "deleting")
         ):
             return False
-        step = str(task.get("step") or task.get("status") or "generation")
-        attempts = dict(task.get("attemptsByStep") or {})
+        step = str(job.step or job.status or "generation")
+        attempts = dict(job.attempts_by_step or {})
         attempts[step] = int(attempts.get(step) or 0) + 1
+        job.attempts_by_step = attempts
         should_retry = retryable and attempts[step] < MAX_ATTEMPTS
         now = datetime.now(UTC)
-        task.update({
-            "attemptsByStep": attempts,
-            "errorCode": str(code or type(error).__name__)[:64],
-            "errorCategory": "temporary" if retryable else "system",
-            "errorMessage": "图片生成服务暂时不可用，请稍后重试" if retryable else "图片生成失败，请更换图片后重试",
-            "workerLockToken": None,
-            "workerLockUntil": None,
-            "updatedAt": now.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
-        })
-        previous_candidates = task.get("previousCandidateSpriteFileIds")
-        if not should_retry and task.get("rerollUsed") and isinstance(previous_candidates, dict) and all(previous_candidates.get(mood) for mood in MOODS):
-            task.update({
-                "status": "preview_ready",
-                "step": "preview_ready",
-                "candidateVersion": task.get("previousCandidateVersion") or 1,
-                "candidateSpriteFileIds": previous_candidates,
-                "workerLockToken": None,
-                "workerLockUntil": None,
-                "retryAfter": None,
-            })
-            record.payload = task
+        job.error_code = str(code or type(error).__name__)[:64]
+        job.error_category = "temporary" if retryable else "system"
+        job.error_message = "图片生成服务暂时不可用，请稍后重试" if retryable else "图片生成失败，请更换图片后重试"
+        job.worker_lock_token = None
+        job.worker_lock_until = None
+        job.updated_at = now
+
+        if not should_retry and _restore_previous_version(session_factory, settings, session, job):
+            job.status = "preview_ready"
+            job.step = "preview_ready"
+            job.retry_after = None
+            job.worker_lock_token = None
+            job.worker_lock_until = None
+            session.flush()
             return True
         if should_retry:
-            delay_seconds = 60 * attempts[step]
-            task["retryAfter"] = (now + timedelta(seconds=delay_seconds)).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-            record.payload = task
+            job.retry_after = now + timedelta(seconds=60 * attempts[step])
+            session.flush()
             return False
-        task.update({"status": "failed", "step": "failed", "retryAfter": None})
-        if task.get("settlementStatus") == "reserved":
-            snapshot_record = session.get(CloudDocument, (SNAPSHOT_COLLECTION, owner_id))
-            if snapshot_record:
-                envelope = decode_cloudbase_json(snapshot_record.payload)
-                snapshot = envelope.get("snapshot") if isinstance(envelope, dict) else None
-                if isinstance(snapshot, dict) and isinstance(snapshot.get("petData"), dict):
-                    pet_data = dict(snapshot["petData"])
-                    points = int(task.get("reservedPoints") or CUSTOM_PET_PRICE)
-                    pet_data["balance"] = int(pet_data.get("balance") or 0) + points
-                    pet_data["reservedBalance"] = max(0, int(pet_data.get("reservedBalance") or 0) - points)
-                    timestamp = now.isoformat(timespec="milliseconds").replace("+00:00", "Z")
-                    snapshot = {**snapshot, "source": "cloud", "updatedAt": timestamp, "petData": pet_data}
-                    envelope = {**envelope, "updatedAt": timestamp, "snapshot": snapshot}
-                    snapshot_record.payload = envelope
-            entitlement_record = session.get(CloudDocument, (ENTITLEMENT_COLLECTION, owner_id))
-            if entitlement_record:
-                entitlement = decode_cloudbase_json(entitlement_record.payload)
-                if isinstance(entitlement, dict) and entitlement.get("activeJobId") == job_id:
-                    entitlement.update({"activeJobId": None, "customPetGenerationUsed": False, "updatedAt": now.isoformat(timespec="milliseconds").replace("+00:00", "Z")})
-                    entitlement_record.payload = entitlement
-            task["settlementStatus"] = "released"
-        record.payload = task
+
+        job.status = "failed"
+        job.step = "failed"
+        job.retry_after = None
+        if job.settlement_status == "reserved":
+            account = session.get(PetAccount, user.id)
+            if account is not None:
+                account.balance += job.reserved_points or CUSTOM_PET_PRICE
+                account.reserved_balance = max(0, account.reserved_balance - (job.reserved_points or CUSTOM_PET_PRICE))
+            entitlement = session.get(CustomPetEntitlement, user.id)
+            if entitlement and entitlement.active_job_id == job_id:
+                entitlement.active_job_id = None
+                entitlement.generation_used = False
+                entitlement.updated_at = now
+            job.settlement_status = "released"
         session.flush()
         return True
 
 
 def _release_deletion_claim(session_factory: Any, job_id: str, owner_id: str, token: str) -> None:
     with session_factory() as session, session.begin():
-        _document_lock(session, owner_id)
-        record, task = _task_document(session, job_id, lock=True)
-        if not task or task.get("ownerId") != owner_id or task.get("workerLockToken") != token or task.get("status") != "deleting":
+        lock_user(session, owner_id)
+        job = get_owned_job(session, owner_id, job_id, lock=True)
+        if job is None or job.worker_lock_token != token or job.status != "deleting":
             return
         now = datetime.now(UTC)
-        task.update({
-            "workerLockToken": None,
-            "workerLockUntil": None,
-            "retryAfter": (now + timedelta(seconds=60)).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
-            "updatedAt": now.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
-        })
-        record.payload = task
+        job.worker_lock_token = None
+        job.worker_lock_until = None
+        job.retry_after = now + timedelta(seconds=60)
+        job.updated_at = now
 
 
 def _delete_job_files(session_factory: Any, settings: Any, job_id: str, token: str) -> bool:
@@ -467,24 +474,20 @@ def _delete_job_files(session_factory: Any, settings: Any, job_id: str, token: s
     if owner_id is None:
         raise WorkerClaimLost()
     prefix = f"users/{owner_id}/custom-pets/{job_id}/"
-    query = select(CloudStorageObject).where(CloudStorageObject.cloud_path.startswith(prefix, autoescape=True))
+    query = select(StorageObject).where(StorageObject.object_path.startswith(prefix, autoescape=True))
     try:
         with session_factory() as session, session.begin():
-            _document_lock(session, owner_id)
-            record, task = _task_document(session, job_id, lock=True)
-            if not task or task.get("ownerId") != owner_id:
+            lock_user(session, owner_id)
+            job = get_owned_job(session, owner_id, job_id, lock=True)
+            if job is None:
                 raise WorkerClaimLost()
-            if task.get("status") == "cancelled":
+            if job.status == "cancelled":
                 raise WorkerJobCancelled()
-            if task.get("workerLockToken") != token or task.get("status") != "deleting":
+            if job.worker_lock_token != token or job.status != "deleting":
                 raise WorkerClaimLost()
             objects = session.scalars(query).all()
             paths = [_resolve_storage_file(settings, item) for item in objects]
-            now = datetime.now(UTC)
-            task["workerLockUntil"] = (
-                now + timedelta(seconds=int(getattr(settings, "worker_lease_seconds", 360)))
-            ).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-            record.payload = task
+            job.worker_lock_until = datetime.now(UTC) + timedelta(seconds=int(getattr(settings, "worker_lease_seconds", 360)))
     except (OSError, ValueError):
         _release_deletion_claim(session_factory, job_id, owner_id, token)
         return False
@@ -498,27 +501,34 @@ def _delete_job_files(session_factory: Any, settings: Any, job_id: str, token: s
 
     try:
         with session_factory() as session, session.begin():
-            _document_lock(session, owner_id)
-            record, task = _task_document(session, job_id, lock=True)
-            if not task or task.get("ownerId") != owner_id or task.get("workerLockToken") != token or task.get("status") != "deleting":
+            lock_user(session, owner_id)
+            job = get_owned_job(session, owner_id, job_id, lock=True)
+            if job is None or job.worker_lock_token != token or job.status != "deleting":
                 raise WorkerClaimLost()
             objects = session.scalars(query).all()
-            for item in objects:
-                path = _resolve_storage_file(settings, item)
-                if path.exists():
-                    raise OSError("custom pet file cleanup is incomplete")
-                session.delete(item)
-            asset = session.get(CloudDocument, (ASSET_COLLECTION, job_id))
+            if any(_resolve_storage_file(settings, item).exists() for item in objects):
+                raise OSError("custom pet file cleanup is incomplete")
+            asset = session.get(CustomPetAsset, job_id)
             if asset:
                 session.delete(asset)
-            now = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
-            task.update({
-                "status": "deleted", "step": "deleted", "sourceFileId": None,
-                "candidateSpriteFileIds": {}, "previousCandidateSpriteFileIds": {},
-                "workerLockToken": None, "workerLockUntil": None, "retryAfter": None, "traits": None,
-                "updatedAt": now,
-            })
-            record.payload = task
+            job.current_image_version_id = None
+            job.previous_image_version_id = None
+            session.flush()
+            versions = session.scalars(select(CustomPetImageVersion).where(CustomPetImageVersion.job_id == job_id)).all()
+            for image_version in versions:
+                session.delete(image_version)
+            session.flush()
+            for item in objects:
+                session.delete(item)
+            now = datetime.now(UTC)
+            job.status = "deleted"
+            job.step = "deleted"
+            job.source_file_id = None
+            job.worker_lock_token = None
+            job.worker_lock_until = None
+            job.retry_after = None
+            job.traits = None
+            job.updated_at = now
             session.flush()
     except (OSError, ValueError):
         _release_deletion_claim(session_factory, job_id, owner_id, token)
@@ -529,12 +539,13 @@ def _delete_job_files(session_factory: Any, settings: Any, job_id: str, token: s
 def _run_claimed_job(session_factory: Any, settings: Any, provider: Any, job_id: str, token: str) -> str:
     try:
         with session_factory() as session:
-            _, task = _task_document(session, job_id)
+            job = _load_job(session, job_id)
+            task = job_to_dto(session, job) if job else None
             if not task or task.get("workerLockToken") != token:
                 return "lost"
             if task.get("status") == "deleting":
                 return "deleted" if _delete_job_files(session_factory, settings, job_id, token) else "retry"
-            owner_id = str(task.get("ownerId") or "")
+            owner_id = str(job and session.scalar(select(User.openid).where(User.id == job.user_id)) or "")
             source_file_id = task.get("sourceFileId")
             if not isinstance(source_file_id, str) or not source_file_id:
                 raise ValueError("custom pet source file is missing")
@@ -571,7 +582,8 @@ def _run_claimed_job(session_factory: Any, settings: Any, provider: Any, job_id:
                     owner_id=owner_id, version=version, mood=mood, payload=generated[mood],
                 )
             with session_factory() as session:
-                _, latest_task = _task_document(session, job_id)
+                latest_job = _load_job(session, job_id)
+                latest_task = job_to_dto(session, latest_job) if latest_job else None
             if (
                 not latest_task
                 or latest_task.get("workerLockToken") != token
@@ -587,7 +599,6 @@ def _run_claimed_job(session_factory: Any, settings: Any, provider: Any, job_id:
             )
             _save_preview(session_factory, job_id, token, version)
             return "processed"
-        
     except WorkerJobCancelled:
         _release_worker_lock(session_factory, job_id, token)
         return "cancelled"
@@ -595,7 +606,7 @@ def _run_claimed_job(session_factory: Any, settings: Any, provider: Any, job_id:
         _release_worker_lock(session_factory, job_id, token)
         return "lost"
     except Exception as error:
-        terminal = _release_after_failure(session_factory, job_id, token, error)
+        terminal = _release_after_failure(session_factory, job_id, token, error, settings)
         return "failed" if terminal else "retry"
 
 

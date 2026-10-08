@@ -78,7 +78,7 @@ class PetAccount(Base):
             use_alter=True,
         ),
         CheckConstraint("balance >= 0 AND balance <= 1000000000", name="ck_pet_accounts_balance_range"),
-        CheckConstraint("reserved_balance >= 0 AND reserved_balance <= balance", name="ck_pet_accounts_reserved_range"),
+        CheckConstraint("reserved_balance >= 0 AND reserved_balance <= 1000000000", name="ck_pet_accounts_reserved_range"),
         CheckConstraint("adopted_count >= 0", name="ck_pet_accounts_adopted_count"),
     )
 
@@ -248,7 +248,10 @@ class CustomPetJob(Base):
             "resolved_pet_id IS NULL OR (pet_id IS NOT NULL AND resolved_pet_id = pet_id)",
             name="ck_custom_pet_jobs_resolved_pet_matches_original",
         ),
-        CheckConstraint("reserved_points >= 0", name="ck_custom_pet_jobs_reserved_points"),
+        CheckConstraint(
+            "reserved_points >= 0 AND reserved_points::text NOT IN ('NaN', 'Infinity', '-Infinity')",
+            name="ck_custom_pet_jobs_reserved_points",
+        ),
         CheckConstraint(
             "settlement_status IN ('unreserved', 'reserved', 'spent', 'released')",
             name="ck_custom_pet_jobs_settlement_status",

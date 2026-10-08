@@ -32,7 +32,7 @@ def database_url() -> str:
 
 @pytest.fixture
 def engine(database_url: str) -> Iterator[Engine]:
-    engine = create_engine(database_url)
+    engine = create_engine(database_url, hide_parameters=True)
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     yield engine

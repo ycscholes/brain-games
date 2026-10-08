@@ -419,7 +419,8 @@ def test_owner_constraints_and_numeric_roundtrip(relational_engine) -> None:
     with Session(relational_engine.engine) as session, session.begin():
         first_user = User(openid="owner-a")
         second_user = User(openid="owner-b")
-        session.add_all([first_user, second_user])
+        reserved_user = User(openid="owner-c")
+        session.add_all([first_user, second_user, reserved_user])
         session.flush()
 
         for user in (first_user, second_user):
@@ -459,7 +460,13 @@ def test_owner_constraints_and_numeric_roundtrip(relational_engine) -> None:
             reserved_balance=Decimal("10.25"),
             adopted_count=0,
         )
-        session.add(first_account)
+        reservation_account = PetAccount(
+            user_id=reserved_user.id,
+            balance=Decimal("0"),
+            reserved_balance=Decimal("300"),
+            adopted_count=0,
+        )
+        session.add_all([first_account, reservation_account])
         partial_version = CustomPetImageVersion(
             user_id=second_user.id,
             job_id=None,
@@ -471,6 +478,8 @@ def test_owner_constraints_and_numeric_roundtrip(relational_engine) -> None:
 
         assert first_account.balance == Decimal("301.125")
         assert first_account.reserved_balance == Decimal("10.25")
+        assert reservation_account.balance == Decimal("0")
+        assert reservation_account.reserved_balance == Decimal("300")
         assert session.scalar(
             select(TrainingRecord.score).where(
                 TrainingRecord.user_id == first_user.id,
@@ -513,7 +522,6 @@ def test_owner_constraints_and_numeric_roundtrip(relational_engine) -> None:
                 )
             )
             session.flush()
-
     with pytest.raises(IntegrityError):
         with Session(relational_engine.engine) as session, session.begin():
             session.add(
@@ -597,4 +605,30 @@ def test_owner_constraints_and_numeric_roundtrip(relational_engine) -> None:
                     attempts_by_step={"generating_idle": -1},
                 )
             )
+            session.flush()
+
+
+@pytest.mark.parametrize("reserved_points", [Decimal("NaN"), Decimal("Infinity")])
+def test_custom_pet_reserved_points_reject_non_finite_values_in_postgresql(relational_engine, reserved_points: Decimal) -> None:
+    now = datetime.now(UTC)
+    with pytest.raises(IntegrityError):
+        with Session(relational_engine.engine) as session, session.begin():
+            job_id = f"non-finite-points-{str(reserved_points).lower()}"
+            user = models.User(openid=job_id)
+            session.add(user)
+            session.flush()
+            session.add(models.CustomPetJob(
+                job_id=job_id,
+                user_id=user.id,
+                status="failed",
+                step="failed",
+                backend_managed=False,
+                candidate_version=1,
+                reserved_points=reserved_points,
+                settlement_status="unreserved",
+                reroll_used=False,
+                attempts_by_step={},
+                created_at=now,
+                updated_at=now,
+            ))
             session.flush()

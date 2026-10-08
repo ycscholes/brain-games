@@ -2,26 +2,37 @@ from __future__ import annotations
 
 import binascii
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
 import hashlib
 import struct
 from threading import Event
-import zlib
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from urllib.parse import quote
+import zlib
 
-from sqlalchemy.orm import Session
 from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.auth import create_access_token
+from app.custom_pet_repository import IMAGE_MOOD_COLUMNS, get_or_create_image_version, image_version_files
 from app.custom_pets import router as custom_pet_router
-from app.db import CloudDocument, CloudStorageObject
+from app.files import _encoded_object_relative_path, router as files_router
 from app.main import create_app
+from app.models import (
+    CustomPetAsset,
+    CustomPetEntitlement,
+    CustomPetImageVersion,
+    CustomPetJob,
+    PetAccount,
+    StorageObject,
+    User,
+)
+from app.user_repository import ensure_user, write_user_snapshot
 from app import worker
 from app.worker import process_pending_jobs
 
 
-MOODS = ("idle", "feed", "cuddle", "hungry")
+MOODS = tuple(IMAGE_MOOD_COLUMNS)
 
 
 def png_bytes(width: int = 768, height: int = 768) -> bytes:
@@ -38,60 +49,106 @@ def png_bytes(width: int = 768, height: int = 768) -> bytes:
     )
 
 
-def add_doc(session: Session, collection: str, document_id: str, payload: dict) -> None:
-    session.add(CloudDocument(collection_name=collection, document_id=document_id, payload={"_id": document_id, **payload}))
+def source_png_bytes(width: int = 24, height: int = 24) -> bytes:
+    def chunk(kind: bytes, payload: bytes) -> bytes:
+        content = kind + payload
+        return struct.pack(">I", len(payload)) + content + struct.pack(">I", binascii.crc32(content) & 0xFFFFFFFF)
+
+    row = b"\x00" + b"\x12\x34\x56\xff" * width
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(row * height))
+        + chunk(b"IEND", b"")
+    )
 
 
-def store_object(session: Session, settings, cloud_path: str, file_id: str, content: bytes) -> None:
-    encoded = "/".join(quote(part, safe="-._~") for part in cloud_path.split("/"))
-    path = Path(settings.data_dir) / "storage" / "objects" / encoded
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(content)
-    path.chmod(0o600)
-    session.add(CloudStorageObject(
-        cloud_path=cloud_path,
-        relative_path=f"storage/objects/{encoded}",
+def seed_snapshot(session: Session, *, balance: int = 700, reserved: int = 300) -> User:
+    user = ensure_user(session, "user-1")
+    timestamp = "2026-10-07T00:00:00.000Z"
+    write_user_snapshot(session, "user-1", {
+        "schemaVersion": 1,
+        "openid": "user-1",
+        "createdAt": timestamp,
+        "updatedAt": timestamp,
+        "trainingRecords": [],
+        "appSettings": {},
+        "petData": {
+            "pets": [], "activePetId": None, "balance": balance,
+            "reservedBalance": reserved, "adoptedCount": 0, "lastCheckTime": timestamp,
+        },
+    })
+    return user
+
+
+def store_object(session: Session, settings, object_path: str, content: bytes, *, file_ref: str | None = None) -> StorageObject:
+    relative_path = _encoded_object_relative_path(object_path)
+    target = Path(settings.data_dir) / relative_path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(content)
+    target.chmod(0o600)
+    item = StorageObject(
+        object_path=object_path,
+        legacy_file_id=file_ref or object_path,
+        relative_path=relative_path,
         byte_size=len(content),
         sha256=hashlib.sha256(content).hexdigest(),
-        file_id=file_id,
-    ))
+    )
+    session.add(item)
+    session.flush()
+    return item
 
 
-def seed_restartable_job(engine, settings, *, lock_until: str | None = None, backend_managed: bool = True) -> None:
-    source = png_bytes(24, 24)
-    idle = png_bytes(768, 768)
+def set_version_file(version: CustomPetImageVersion, mood: str, item: StorageObject) -> None:
+    file_column, storage_column = IMAGE_MOOD_COLUMNS[mood]
+    setattr(version, file_column, item.legacy_file_id or item.object_path)
+    setattr(version, storage_column, item.id)
+
+
+def seed_restartable_job(engine, settings, *, lock_until: datetime | None = None, backend_managed: bool = True) -> None:
+    source = source_png_bytes()
+    idle = png_bytes()
     with Session(engine) as session, session.begin():
-        add_doc(session, "xiaoyuyuan_user_snapshots", "user-1", {
-            "openid": "user-1",
-            "createdAt": "2026-10-07T00:00:00.000Z",
-            "snapshot": {
-                "schemaVersion": 1,
-                "openid": "user-1",
-                "createdAt": "2026-10-07T00:00:00.000Z",
-                "updatedAt": "2026-10-07T00:00:00.000Z",
-                "trainingRecords": [],
-                "appSettings": {},
-                "petData": {"pets": [], "activePetId": None, "balance": 700, "reservedBalance": 300, "adoptedCount": 0, "lastCheckTime": "2026-10-07T00:00:00.000Z"},
-            },
-        })
-        task = {
-            "jobId": "job-1", "ownerId": "user-1", "status": "generating_variants", "step": "generating_variants",
-            "settlementStatus": "reserved", "reservedPoints": 300, "sourceFileId": "users/user-1/custom-pets/job-1/source/source.jpg",
-            "candidateVersion": 1,
-            "candidateSpriteFileIds": {"idle": "users/user-1/custom-pets/job-1/candidates/1/idle.png"},
-            "traits": {"primaryColor": "white"}, "speciesLabel": "rabbit", "attemptsByStep": {},
-            "workerLockToken": "expired-worker", "workerLockUntil": lock_until,
-            "createdAt": "2026-10-07T00:00:00.000Z",
-        }
-        if backend_managed:
-            task["backendManaged"] = True
-        add_doc(session, "custom_pet_jobs", "job-1", task)
-        add_doc(session, "custom_pet_entitlements", "user-1", {
-            "ownerId": "user-1", "jobId": "job-1", "activeJobId": "job-1", "customPetGenerationUsed": False,
-            "customPetGenerationCount": 0,
-        })
-        store_object(session, settings, "users/user-1/custom-pets/job-1/source/source.jpg", task["sourceFileId"], source)
-        store_object(session, settings, task["candidateSpriteFileIds"]["idle"], task["candidateSpriteFileIds"]["idle"], idle)
+        user = seed_snapshot(session)
+        job = CustomPetJob(
+            job_id="job-1",
+            user_id=user.id,
+            status="generating_variants",
+            step="generating_variants",
+            backend_managed=backend_managed,
+            source_file_id="users/user-1/custom-pets/job-1/source/source.jpg",
+            object_path="users/user-1/custom-pets/job-1/source/source.jpg",
+            candidate_version=1,
+            mapped_skin="rabbit",
+            species_label="rabbit",
+            reserved_points=300,
+            settlement_status="reserved",
+            reroll_used=False,
+            worker_lock_token="expired-worker",
+            worker_lock_until=lock_until,
+            traits={"primaryColor": "white"},
+            attempts_by_step={},
+            created_at=datetime.now(UTC),
+            updated_at=datetime.now(UTC),
+        )
+        session.add(job)
+        session.flush()
+        version = get_or_create_image_version(session, job, 1)
+        job.current_image_version_id = version.id
+        source_path = job.source_file_id
+        source_object = store_object(session, settings, source_path, source)
+        idle_path = "users/user-1/custom-pets/job-1/candidates/1/idle.png"
+        idle_object = store_object(session, settings, idle_path, idle)
+        set_version_file(version, "idle", idle_object)
+        session.add(CustomPetEntitlement(
+            user_id=user.id,
+            generation_count=0,
+            generation_used=False,
+            active_job_id=job.job_id,
+            last_job_id=None,
+            updated_at=datetime.now(UTC),
+        ))
+        session.flush()
 
 
 class ImageProvider:
@@ -106,7 +163,7 @@ class ImageProvider:
     ) -> dict[str, bytes]:
         self.calls.append(moods)
         self.idempotency_keys.append(hashlib.sha256(
-            f"brain-games-custom-pet-v1\njob-1\n{candidate_version}\n{','.join(sorted(moods))}".encode()
+            f"brain-games-custom-pet-v1\n{job_id}\n{candidate_version}\n{','.join(sorted(moods))}".encode()
         ).hexdigest())
         if self.failure_status:
             error = RuntimeError("provider request failed")
@@ -114,7 +171,7 @@ class ImageProvider:
             raise error
         assert source_bytes.startswith(b"\x89PNG\r\n\x1a\n")
         assert species_label == "rabbit"
-        return {mood: png_bytes(768, 768) for mood in moods}
+        return {mood: png_bytes() for mood in moods}
 
 
 class BlockingProvider(ImageProvider):
@@ -128,7 +185,7 @@ class BlockingProvider(ImageProvider):
         self.started.set()
         if not self.release.wait(timeout=10):
             raise RuntimeError("test provider timed out")
-        return {mood: png_bytes(768, 768) for mood in kwargs["moods"]}
+        return {mood: png_bytes() for mood in kwargs["moods"]}
 
 
 def pet_client(settings, engine, tmp_path):
@@ -137,13 +194,14 @@ def pet_client(settings, engine, tmp_path):
     app = create_app(settings=settings, engine=engine)
     if not any(getattr(route, "path", None) == "/api/custom-pets" for route in app.routes):
         app.include_router(custom_pet_router)
-    client = TestClient(app)
+        app.include_router(files_router)
     token = create_access_token("user-1", settings)
-    return client, token
+    with TestClient(app) as client:
+        yield client, token
 
 
-def test_worker_restart_resumes_persisted_partial_generation_without_regenerating_idle(settings, engine, tmp_path) -> None:
-    settings = settings.model_copy(update={"data_dir": tmp_path})
+def test_worker_restart_resumes_partial_generation_without_regenerating_idle(settings, engine, tmp_path) -> None:
+    settings.data_dir = tmp_path
     seed_restartable_job(engine, settings)
     provider = ImageProvider()
 
@@ -152,15 +210,18 @@ def test_worker_restart_resumes_persisted_partial_generation_without_regeneratin
     assert result["processed"] == 1
     assert provider.calls == [("feed",), ("cuddle",), ("hungry",)]
     with Session(engine) as session:
-        task = session.get(CloudDocument, ("custom_pet_jobs", "job-1")).payload
-        entitlement = session.get(CloudDocument, ("custom_pet_entitlements", "user-1")).payload
-        pet_data = session.get(CloudDocument, ("xiaoyuyuan_user_snapshots", "user-1")).payload["snapshot"]["petData"]
-        assert task["status"] == "preview_ready"
-        assert set(task["candidateSpriteFileIds"]) == set(MOODS)
-        assert entitlement["customPetGenerationCount"] == 1
-        assert entitlement["customPetGenerationUsed"] is True
-        assert pet_data["balance"] == 700
-        assert pet_data["reservedBalance"] == 300
+        job = session.get(CustomPetJob, "job-1")
+        user = session.scalar(select(User).where(User.openid == "user-1"))
+        entitlement = session.get(CustomPetEntitlement, user.id)
+        account = session.get(PetAccount, user.id)
+        version = session.get(CustomPetImageVersion, job.current_image_version_id)
+        assert job.status == "preview_ready"
+        assert set(image_version_files(version)) == set(MOODS)
+        assert entitlement.generation_count == 1
+        assert entitlement.generation_used is True
+        assert entitlement.last_job_id == "job-1"
+        assert account.balance == 700
+        assert account.reserved_balance == 300
 
     again = process_pending_jobs(engine, settings, provider=provider, max_jobs=5)
     assert again["processed"] == 0
@@ -168,9 +229,8 @@ def test_worker_restart_resumes_persisted_partial_generation_without_regeneratin
 
 
 def test_worker_ignores_unexpired_lease_and_never_repeats_external_generation(settings, engine, tmp_path) -> None:
-    settings = settings.model_copy(update={"data_dir": tmp_path})
-    lock_until = (datetime.now(UTC) + timedelta(minutes=5)).isoformat()
-    seed_restartable_job(engine, settings, lock_until=lock_until)
+    settings.data_dir = tmp_path
+    seed_restartable_job(engine, settings, lock_until=datetime.now(UTC) + timedelta(minutes=5))
     provider = ImageProvider()
 
     result = process_pending_jobs(engine, settings, provider=provider, max_jobs=5)
@@ -179,8 +239,81 @@ def test_worker_ignores_unexpired_lease_and_never_repeats_external_generation(se
     assert provider.calls == []
 
 
+def test_expired_worker_lease_is_taken_over_with_a_new_token(settings, engine, tmp_path) -> None:
+    settings.data_dir = tmp_path
+    seed_restartable_job(engine, settings, lock_until=datetime.now(UTC) - timedelta(seconds=1))
+    with Session(engine) as session:
+        old_token = session.get(CustomPetJob, "job-1").worker_lock_token
+    provider = BlockingProvider()
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        running = pool.submit(process_pending_jobs, engine, settings, provider=provider, max_jobs=1)
+        assert provider.started.wait(timeout=10)
+        with Session(engine) as session:
+            new_token = session.get(CustomPetJob, "job-1").worker_lock_token
+        provider.release.set()
+        result = running.result(timeout=30)
+
+    assert result["claimed"] == 1
+    assert result["processed"] == 1
+    assert new_token and new_token != old_token
+    with Session(engine) as session:
+        job = session.get(CustomPetJob, "job-1")
+        assert job.status == "preview_ready"
+        assert job.worker_lock_token is None
+
+
+def test_worker_renews_lease_before_external_generation(settings, engine, tmp_path, monkeypatch) -> None:
+    settings.data_dir = tmp_path
+    settings.worker_lease_seconds = 90
+    claim_time = datetime.now(UTC) - timedelta(minutes=3)
+    seed_restartable_job(engine, settings, lock_until=claim_time - timedelta(seconds=1))
+    with Session(engine) as session, session.begin():
+        job = session.get(CustomPetJob, "job-1")
+        job.status = "uploaded"
+        job.step = "uploaded"
+    provider = BlockingProvider()
+    original_update = worker._update_claimed_task
+    lease_state = {}
+
+    def capture_renewal(session_factory, job_id, token, updates, *, settings=None):
+        if not lease_state:
+            with Session(engine) as session:
+                claimed = session.get(CustomPetJob, job_id)
+                lease_state["claimed_until"] = claimed.worker_lock_until
+                lease_state["claimed_token"] = claimed.worker_lock_token
+        result = original_update(session_factory, job_id, token, updates, settings=settings)
+        if "renewed_until" not in lease_state:
+            with Session(engine) as session:
+                renewed = session.get(CustomPetJob, job_id)
+                lease_state["renewed_until"] = renewed.worker_lock_until
+                lease_state["renewed_token"] = renewed.worker_lock_token
+        return result
+
+    monkeypatch.setattr(worker, "_update_claimed_task", capture_renewal)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        running = pool.submit(
+            process_pending_jobs, engine, settings, provider=provider, max_jobs=1, now=claim_time,
+        )
+        assert provider.started.wait(timeout=10)
+        with Session(engine) as session:
+            current = session.get(CustomPetJob, "job-1")
+            current_until = current.worker_lock_until
+            current_token = current.worker_lock_token
+        provider.release.set()
+        result = running.result(timeout=30)
+
+    assert lease_state["claimed_until"] < datetime.now(UTC)
+    assert lease_state["renewed_until"] > lease_state["claimed_until"] + timedelta(minutes=2)
+    assert lease_state["renewed_until"] > datetime.now(UTC) + timedelta(seconds=70)
+    assert lease_state["claimed_token"] == lease_state["renewed_token"] == current_token
+    assert current_until >= lease_state["renewed_until"]
+    assert result["processed"] == 1
+
+
 def test_permanent_generation_failure_refunds_reserved_points_and_releases_entitlement(settings, engine, tmp_path) -> None:
-    settings = settings.model_copy(update={"data_dir": tmp_path})
+    settings.data_dir = tmp_path
     seed_restartable_job(engine, settings)
     provider = ImageProvider(failure_status=400)
 
@@ -189,15 +322,16 @@ def test_permanent_generation_failure_refunds_reserved_points_and_releases_entit
     assert result["failed"] == 1
     assert provider.calls == [("feed",)]
     with Session(engine) as session:
-        task = session.get(CloudDocument, ("custom_pet_jobs", "job-1")).payload
-        entitlement = session.get(CloudDocument, ("custom_pet_entitlements", "user-1")).payload
-        pet_data = session.get(CloudDocument, ("xiaoyuyuan_user_snapshots", "user-1")).payload["snapshot"]["petData"]
-        assert task["status"] == "failed"
-        assert task["settlementStatus"] == "released"
-        assert entitlement["activeJobId"] is None
-        assert entitlement["customPetGenerationCount"] == 0
-        assert pet_data["balance"] == 1000
-    assert pet_data["reservedBalance"] == 0
+        job = session.get(CustomPetJob, "job-1")
+        user = session.scalar(select(User).where(User.openid == "user-1"))
+        entitlement = session.get(CustomPetEntitlement, user.id)
+        account = session.get(PetAccount, user.id)
+        assert job.status == "failed"
+        assert job.settlement_status == "released"
+        assert entitlement.active_job_id is None
+        assert entitlement.generation_count == 0
+        assert account.balance == 1000
+        assert account.reserved_balance == 0
 
 
 def test_exhausted_temporary_retries_refund_exactly_once(settings, engine, tmp_path) -> None:
@@ -210,24 +344,24 @@ def test_exhausted_temporary_retries_refund_exactly_once(settings, engine, tmp_p
         process_pending_jobs(engine, settings, provider=provider, max_jobs=1, now=start + timedelta(hours=attempt + 1))
 
     with Session(engine) as session:
-        task = session.get(CloudDocument, ("custom_pet_jobs", "job-1")).payload
-        pet_data = session.get(CloudDocument, ("xiaoyuyuan_user_snapshots", "user-1")).payload["snapshot"]["petData"]
-        assert task["status"] == "failed"
-        assert task["settlementStatus"] == "released"
-        assert task["attemptsByStep"]["generating_variants"] == 3
-        assert pet_data["balance"] == 1000
-        assert pet_data["reservedBalance"] == 0
+        job = session.get(CustomPetJob, "job-1")
+        user = session.scalar(select(User).where(User.openid == "user-1"))
+        account = session.get(PetAccount, user.id)
+        assert job.status == "failed"
+        assert job.settlement_status == "released"
+        assert job.attempts_by_step["generating_variants"] == 3
+        assert account.balance == 1000
+        assert account.reserved_balance == 0
     assert provider.calls == [("feed",)] * 3
 
 
-def test_imported_ready_or_terminal_jobs_are_never_sent_to_the_provider(settings, engine, tmp_path) -> None:
-    settings = settings.model_copy(update={"data_dir": tmp_path})
-    seed_restartable_job(engine, settings)
+def test_imported_ready_or_terminal_jobs_are_never_sent_to_provider(settings, engine, tmp_path) -> None:
+    settings.data_dir = tmp_path
+    seed_restartable_job(engine, settings, backend_managed=False)
     with Session(engine) as session, session.begin():
-        ready = session.get(CloudDocument, ("custom_pet_jobs", "job-1"))
-        ready.payload = {**ready.payload, "status": "preview_ready", "step": "preview_ready"}
-        ready.payload.pop("backendManaged", None)
-        ready.payload["candidateSpriteFileIds"] = {mood: f"users/user-1/custom-pets/job-1/candidates/1/{mood}.png" for mood in MOODS}
+        job = session.get(CustomPetJob, "job-1")
+        job.status = "preview_ready"
+        job.step = "preview_ready"
     provider = ImageProvider()
 
     result = process_pending_jobs(engine, settings, provider=provider, max_jobs=5)
@@ -246,12 +380,13 @@ def test_restored_active_job_without_backend_marker_is_never_charged_or_replayed
     assert result["claimed"] == 0
     assert provider.calls == []
     with Session(engine) as session:
-        task = session.get(CloudDocument, ("custom_pet_jobs", "job-1")).payload
-        pet_data = session.get(CloudDocument, ("xiaoyuyuan_user_snapshots", "user-1")).payload["snapshot"]["petData"]
-        assert task["status"] == "generating_variants"
-        assert "backendManaged" not in task
-        assert pet_data["balance"] == 700
-        assert pet_data["reservedBalance"] == 300
+        job = session.get(CustomPetJob, "job-1")
+        user = session.scalar(select(User).where(User.openid == "user-1"))
+        account = session.get(PetAccount, user.id)
+        assert job.status == "generating_variants"
+        assert job.backend_managed is False
+        assert account.balance == 700
+        assert account.reserved_balance == 300
 
 
 def test_two_workers_claim_the_same_persisted_job_once(settings, engine, tmp_path) -> None:
@@ -300,27 +435,47 @@ def test_worker_retries_same_mood_key_after_response_storage_failure(settings, e
 
 
 def seed_deleting_job(engine, settings, job_id: str) -> list[Path]:
+    owner_id = "user-1"
     paths = [
-        f"users/user-1/custom-pets/{job_id}/source/source.jpg",
-        f"users/user-1/custom-pets/{job_id}/candidates/1/idle.png",
+        f"users/{owner_id}/custom-pets/{job_id}/source/source.jpg",
+        f"users/{owner_id}/custom-pets/{job_id}/candidates/1/idle.png",
     ]
     with Session(engine) as session, session.begin():
-        add_doc(session, "custom_pet_jobs", job_id, {
-            "jobId": job_id, "ownerId": "user-1", "status": "deleting", "step": "deleting",
-            "sourceFileId": paths[0], "candidateSpriteFileIds": {"idle": paths[1]},
-        })
-        for index, cloud_path in enumerate(paths):
-            store_object(session, settings, cloud_path, cloud_path, png_bytes(24, 24))
-    return [Path(settings.data_dir) / "storage" / "objects" / "/".join(quote(part, safe="-._~") for part in path.split("/")) for path in paths]
+        user = ensure_user(session, owner_id)
+        job = CustomPetJob(
+            job_id=job_id,
+            user_id=user.id,
+            status="deleting",
+            step="deleting",
+            backend_managed=False,
+            source_file_id=paths[0],
+            object_path=paths[0],
+            candidate_version=1,
+            reserved_points=0,
+            settlement_status="unreserved",
+            reroll_used=False,
+            traits=None,
+            attempts_by_step={},
+            created_at=datetime.now(UTC),
+            updated_at=datetime.now(UTC),
+        )
+        session.add(job)
+        session.flush()
+        version = get_or_create_image_version(session, job, 1)
+        job.current_image_version_id = version.id
+        source = store_object(session, settings, paths[0], source_png_bytes(24, 24))
+        idle = store_object(session, settings, paths[1], png_bytes())
+        set_version_file(version, "idle", idle)
+    return [Path(settings.data_dir) / _encoded_object_relative_path(path) for path in paths]
 
 
-def test_delete_prefix_with_underscore_preserves_similar_other_cloud_path(settings, engine, tmp_path) -> None:
+def test_delete_prefix_with_underscore_preserves_similar_other_path(settings, engine, tmp_path) -> None:
     settings.data_dir = tmp_path
     paths = seed_deleting_job(engine, settings, "job_test")
     sibling = "users/user-1/custom-pets/jobXtest/candidates/1/hungry.png"
     with Session(engine) as session, session.begin():
-        store_object(session, settings, sibling, sibling, png_bytes(24, 24))
-    sibling_file = Path(settings.data_dir) / "storage" / "objects" / "/".join(quote(part, safe="-._~") for part in sibling.split("/"))
+        store_object(session, settings, sibling, png_bytes())
+    sibling_file = Path(settings.data_dir) / _encoded_object_relative_path(sibling)
 
     result = process_pending_jobs(engine, settings, provider=None, max_jobs=1)
 
@@ -328,8 +483,10 @@ def test_delete_prefix_with_underscore_preserves_similar_other_cloud_path(settin
     assert all(not path.exists() for path in paths)
     assert sibling_file.is_file()
     with Session(engine) as session:
-        assert session.get(CloudDocument, ("custom_pet_jobs", "job_test")).payload["status"] == "deleted"
-        assert session.get(CloudStorageObject, sibling) is not None
+        job = session.get(CustomPetJob, "job_test")
+        assert job.status == "deleted"
+        assert session.scalar(select(StorageObject).where(StorageObject.object_path == sibling)) is not None
+        assert session.scalar(select(CustomPetImageVersion).where(CustomPetImageVersion.job_id == "job_test")) is None
 
 
 def test_delete_keeps_deleting_state_and_mapping_until_unlink_can_retry(settings, engine, tmp_path, monkeypatch) -> None:
@@ -349,10 +506,10 @@ def test_delete_keeps_deleting_state_and_mapping_until_unlink_can_retry(settings
 
     assert first["retried"] == 1
     with Session(engine) as session:
-        task = session.get(CloudDocument, ("custom_pet_jobs", "job-unlink")).payload
-        assert task["status"] == "deleting"
-        assert task["workerLockToken"] is None
-        assert session.get(CloudStorageObject, "users/user-1/custom-pets/job-unlink/source/source.jpg") is not None
+        job = session.get(CustomPetJob, "job-unlink")
+        assert job.status == "deleting"
+        assert job.worker_lock_token is None
+        assert session.scalar(select(StorageObject).where(StorageObject.object_path == "users/user-1/custom-pets/job-unlink/source/source.jpg")) is not None
     assert paths[0].is_file()
 
     monkeypatch.setattr(Path, "unlink", original_unlink)
@@ -361,8 +518,87 @@ def test_delete_keeps_deleting_state_and_mapping_until_unlink_can_retry(settings
     assert second["deleted"] == 1
     assert all(not path.exists() for path in paths)
     with Session(engine) as session:
-        assert session.get(CloudDocument, ("custom_pet_jobs", "job-unlink")).payload["status"] == "deleted"
-        assert session.get(CloudStorageObject, "users/user-1/custom-pets/job-unlink/source/source.jpg") is None
+        assert session.get(CustomPetJob, "job-unlink").status == "deleted"
+        assert session.scalar(select(StorageObject).where(StorageObject.object_path == "users/user-1/custom-pets/job-unlink/source/source.jpg")) is None
+
+
+def seed_preview_for_reroll(engine, settings) -> None:
+    with Session(engine) as session, session.begin():
+        user = seed_snapshot(session)
+        job = CustomPetJob(
+            job_id="reroll-worker",
+            user_id=user.id,
+            status="preview_ready",
+            step="preview_ready",
+            backend_managed=True,
+            source_file_id="users/user-1/custom-pets/reroll-worker/source/source.jpg",
+            object_path="users/user-1/custom-pets/reroll-worker/source/source.jpg",
+            candidate_version=1,
+            mapped_skin="rabbit",
+            species_label="rabbit",
+            reserved_points=300,
+            settlement_status="reserved",
+            reroll_used=False,
+            traits={"primaryColor": "white"},
+            attempts_by_step={},
+            created_at=datetime.now(UTC),
+            updated_at=datetime.now(UTC),
+        )
+        session.add(job)
+        session.flush()
+        old_version = get_or_create_image_version(session, job, 1)
+        job.current_image_version_id = old_version.id
+        store_object(session, settings, job.source_file_id, source_png_bytes(24, 24))
+        for mood in MOODS:
+            object_path = f"users/user-1/custom-pets/reroll-worker/candidates/1/{mood}.png"
+            set_version_file(old_version, mood, store_object(session, settings, object_path, png_bytes()))
+        session.add(CustomPetEntitlement(
+            user_id=user.id,
+            generation_count=1,
+            generation_used=True,
+            active_job_id=job.job_id,
+            last_job_id=job.job_id,
+            used_at=datetime.now(UTC),
+            updated_at=datetime.now(UTC),
+        ))
+
+
+def test_reroll_worker_failure_restores_previous_version_and_preview(settings, engine, tmp_path) -> None:
+    settings.data_dir = tmp_path
+    settings.public_base_url = "http://testserver"
+    settings.ai_provider_url = "https://provider.invalid"
+    settings.ai_provider_token = "test-token"
+    seed_preview_for_reroll(engine, settings)
+    app = create_app(settings=settings, engine=engine)
+    token = create_access_token("user-1", settings)
+    with TestClient(app) as client:
+        response = client.post("/api/custom-pets", headers={"Authorization": f"Bearer {token}"}, json={
+            "action": "reroll", "jobId": "reroll-worker",
+        })
+    assert response.status_code == 200, response.text
+    with Session(engine) as session:
+        reroll = session.get(CustomPetJob, "reroll-worker")
+        old_version_id = reroll.previous_image_version_id
+        new_version_id = reroll.current_image_version_id
+        assert old_version_id != new_version_id
+        assert reroll.candidate_version == 2
+
+    result = process_pending_jobs(engine, settings, provider=ImageProvider(failure_status=400), max_jobs=1)
+
+    assert result["processed"] == 0
+    assert result["failed"] == 1
+    with Session(engine) as session:
+        job = session.get(CustomPetJob, "reroll-worker")
+        user = session.scalar(select(User).where(User.openid == "user-1"))
+        entitlement = session.get(CustomPetEntitlement, user.id)
+        version = session.get(CustomPetImageVersion, old_version_id)
+        assert job.status == "preview_ready"
+        assert job.candidate_version == 1
+        assert job.current_image_version_id == old_version_id
+        assert set(image_version_files(version)) == set(MOODS)
+        assert entitlement.active_job_id == job.job_id
+        assert entitlement.generation_count == 1
+        assert job.settlement_status == "reserved"
 
 
 def test_cancelling_during_provider_call_refunds_once_without_reviving_job(settings, engine, tmp_path) -> None:
@@ -370,9 +606,10 @@ def test_cancelling_during_provider_call_refunds_once_without_reviving_job(setti
     settings.public_base_url = "http://testserver"
     seed_restartable_job(engine, settings)
     provider = BlockingProvider()
-    client, token = pet_client(settings, engine, tmp_path)
+    app = create_app(settings=settings, engine=engine)
+    token = create_access_token("user-1", settings)
 
-    with ThreadPoolExecutor(max_workers=1) as pool, client:
+    with ThreadPoolExecutor(max_workers=1) as pool, TestClient(app) as client:
         running = pool.submit(process_pending_jobs, engine, settings, provider=provider, max_jobs=1)
         assert provider.started.wait(timeout=10)
         cancelled = client.post(
@@ -385,10 +622,14 @@ def test_cancelling_during_provider_call_refunds_once_without_reviving_job(setti
         running.result(timeout=30)
 
     with Session(engine) as session:
-        task = session.get(CloudDocument, ("custom_pet_jobs", "job-1")).payload
-        pet_data = session.get(CloudDocument, ("xiaoyuyuan_user_snapshots", "user-1")).payload["snapshot"]["petData"]
-        assert task["status"] == "cancelled"
-        assert task["settlementStatus"] == "released"
-        assert task["candidateSpriteFileIds"] == {"idle": "users/user-1/custom-pets/job-1/candidates/1/idle.png"}
-        assert pet_data["balance"] == 1000
-        assert pet_data["reservedBalance"] == 0
+        job = session.get(CustomPetJob, "job-1")
+        user = session.scalar(select(User).where(User.openid == "user-1"))
+        entitlement = session.get(CustomPetEntitlement, user.id)
+        account = session.get(PetAccount, user.id)
+        version = session.get(CustomPetImageVersion, job.current_image_version_id)
+        assert job.status == "cancelled"
+        assert job.settlement_status == "released"
+        assert image_version_files(version) == {"idle": "users/user-1/custom-pets/job-1/candidates/1/idle.png"}
+        assert account.balance == 1000
+        assert account.reserved_balance == 0
+        assert entitlement.active_job_id is None
