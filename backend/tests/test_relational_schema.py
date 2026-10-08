@@ -247,6 +247,18 @@ def test_resolved_job_pet_must_match_original_and_belong_to_owner(relational_eng
                 )
             )
 
+    with pytest.raises(IntegrityError):
+        with Session(relational_engine.engine) as session, session.begin():
+            session.add(
+                CustomPetJob(
+                    job_id="job-resolved-without-original-pet-id",
+                    user_id=owner_id,
+                    status="failed",
+                    pet_id=None,
+                    resolved_pet_id="owned-pet",
+                )
+            )
+
 
 def test_job_traits_distinguish_sql_null_from_nonobject_json(relational_engine) -> None:
     from app.models import CustomPetJob, User

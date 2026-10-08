@@ -184,7 +184,7 @@ def upgrade() -> None:
             name="ck_custom_pet_jobs_previous_candidate_version",
         ),
         sa.CheckConstraint(
-            "resolved_pet_id IS NULL OR resolved_pet_id = pet_id",
+            "resolved_pet_id IS NULL OR (pet_id IS NOT NULL AND resolved_pet_id = pet_id)",
             name="ck_custom_pet_jobs_resolved_pet_matches_original",
         ),
         sa.CheckConstraint("reserved_points >= 0", name="ck_custom_pet_jobs_reserved_points"),
