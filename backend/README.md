@@ -1,6 +1,6 @@
 # FastAPI backend
 
-This service keeps all imported CloudBase collections as original JSON documents in PostgreSQL. Snapshot endpoints use the authenticated OpenID as their only user key. They decode supported Mongo Extended JSON numeric and date wrappers for the business response while leaving imported documents available in their original form. Static files under the `assets/` prefix are public; files under `users/` remain private and require owner authorization or an expiring signed URL.
+This service stores users, snapshots, custom-pet tasks, entitlements, assets, and storage metadata in versioned PostgreSQL relational tables. CloudBase Extended JSON is decoded only by the offline import path; runtime API and worker code do not read the legacy document tables. Static files under the `assets/` prefix are public; files under `users/` remain private and require owner authorization or an expiring signed URL.
 
 ## Local setup
 
@@ -38,6 +38,18 @@ Authenticated snapshot routes are `GET /api/user-data` → `{ "snapshot": object
 
 Configure `CORS_ALLOWED_ORIGINS` as a JSON string array for local H5 development. Production settings require PostgreSQL, a strong `JWT_SECRET`, the matching WeChat AppID and AppSecret, an HTTPS `PUBLIC_BASE_URL` with a public host, and no wildcard CORS origin. `DATA_DIR` must be a persistent server directory. Restored objects live under `DATA_DIR/storage/objects/`; serve only the public `assets/` route and never expose the storage directory itself. User uploads use restrictive permissions and owner checks.
 
+## Relational schema migration
+
+`Database.create_schema()` validates the Alembic version and required tables; startup never creates or converts a schema. For an existing CloudBase-backed database, stop all old writers and verify a fresh backup before running the explicit migration. From `backend/`:
+
+```sh
+.venv/bin/python -m app.relational_migration precheck
+.venv/bin/python -m app.relational_migration migrate --writes-stopped --backup-verified
+.venv/bin/python -m app.relational_migration verify
+```
+
+`precheck` reads the legacy tables and indexed files, then prints aggregate counts and safe field diagnostics. Resolve every blocking diagnostic before migrating; do not drop fields or collections to make the check pass. The two `migrate` flags are operator confirmations: use them only after legacy writes are stopped and the final backup has passed verification. The migration applies Alembic DDL, imports and compares relational DTOs and files, moves both old tables to `legacy_archive`, and commits the version stamp in one database transaction. A failed step rolls back the DDL, imported rows, archive move, and Alembic version together. `verify` compares the relational rows and files with the archived source. A migrated database refuses a second migration.
+
 ## Backup verification and restore
 
 Run the CLI from the repository root:
@@ -48,7 +60,7 @@ backend/.venv/bin/python backend/scripts/restore_cloudbase_backup.py dry-run tmp
 backend/.venv/bin/python backend/scripts/restore_cloudbase_backup.py restore tmp/cloudbase-export/<backup> --database-url "$DATABASE_URL" --data-dir "$DATA_DIR"
 ```
 
-Verification checks every SHA-256-listed file, the collection and storage inventories, document counts, object status, and the hash totals. Configuration-export gaps are reported as warnings when the collection and storage backup is complete. Restore refuses a database containing rows or a non-empty storage directory. Original documents retain their `_id` and OpenID values; storage keys are mapped by their original CloudBase path.
+Verification checks every SHA-256-listed file, the collection and storage inventories, document counts, object status, and the hash totals. Configuration-export gaps are reported as warnings when the collection and storage backup is complete. Restore refuses a database containing rows, unarchived legacy tables, or a non-empty storage directory. It maps the supported CloudBase collections straight into the relational tables, preserves source IDs and unresolved historical references, and maps storage keys by their original CloudBase path. Unknown collections or fields stop restore with an error instead of falling back to a generic document table.
 
 Run the backend tests with an isolated loopback PostgreSQL database whose name starts with `cici_migration_test`:
 

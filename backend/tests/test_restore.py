@@ -8,10 +8,11 @@ import subprocess
 import sys
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import inspect, select
 from sqlalchemy.orm import Session
 
-from app.db import CloudDocument, CloudStorageObject, Database
+from app.db import Database
+from app.models import CustomPetJob, StorageObject, User
 from app.restore import restore_backup, verify_backup
 
 
@@ -27,10 +28,20 @@ def make_backup(root: Path) -> Path:
             "openid": "openid-alice",
             "createdAt": "2026-01-01T00:00:00.000Z",
             "updatedAt": "2026-01-02T00:00:00.000Z",
-            "snapshot": {"schemaVersion": 1, "openid": "openid-alice", "trainingRecords": []},
+            "snapshot": {
+                "schemaVersion": 1,
+                "openid": "openid-alice",
+                "trainingRecords": [],
+                "petData": {"pets": [], "balance": 0, "reservedBalance": 0},
+                "appSettings": {},
+                "stickerRewardLedger": {"claims": []},
+            },
         }
     ]
-    task_docs = [{"_id": "job-1", "ownerId": "openid-alice", "status": "preview_ready"}]
+    task_docs = [{
+        "_id": "job-1", "jobId": "job-1", "ownerId": "openid-alice", "status": "failed",
+        "createdAt": "2026-01-01T00:00:00.000Z", "updatedAt": "2026-01-02T00:00:00.000Z",
+    }]
     files: list[dict[str, object]] = []
     collections = []
     for name, docs in (("xiaoyuyuan_user_snapshots", snapshot_docs), ("custom_pet_jobs", task_docs)):
@@ -178,15 +189,14 @@ def test_restore_imports_every_collection_and_object_mapping(
     result = restore_backup(backup, database_url=database_url, data_dir=data_dir)
 
     with Session(engine) as session:
-        documents = session.scalars(select(CloudDocument).order_by(CloudDocument.collection_name)).all()
-        objects = session.scalars(select(CloudStorageObject)).all()
+        user = session.scalar(select(User).where(User.openid == "openid-alice"))
+        job = session.get(CustomPetJob, "job-1")
+        objects = session.scalars(select(StorageObject)).all()
     assert result.document_count == 2
-    assert {document.collection_name for document in documents} == {
-        "xiaoyuyuan_user_snapshots", "custom_pet_jobs"
-    }
-    assert {document.payload["_id"] for document in documents} == {"job-1", "openid-alice"}
+    assert user is not None and user.has_snapshot is True
+    assert job is not None and job.backend_managed is False
     assert len(objects) == 1
-    assert objects[0].cloud_path == "assets/pets/v1/idle.png"
+    assert objects[0].object_path == "assets/pets/v1/idle.png"
     restored_file = data_dir / objects[0].relative_path
     assert restored_file.read_bytes() == b"fake image bytes for import test"
     assert hashlib.sha256(restored_file.read_bytes()).hexdigest() == objects[0].sha256
@@ -200,7 +210,7 @@ def test_restore_refuses_to_overwrite_nonempty_database(tmp_path: Path, database
 
     backup = make_backup(tmp_path / "backup")
     with Session(engine) as session, session.begin():
-        session.add(CloudDocument(collection_name="unrelated", document_id="already-there", payload={}))
+        session.add(User(openid="already-there"))
 
     with pytest.raises(ValueError, match="non-empty"):
         restore_backup(backup, database_url=database_url, data_dir=tmp_path / "data")

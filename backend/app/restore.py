@@ -15,7 +15,9 @@ from sqlalchemy import MetaData, Table, inspect, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
-from app.db import CloudDocument, CloudStorageObject, Database
+from app.db import Database
+from app.legacy_import import build_legacy_plan, import_legacy_backup
+from app.relational_migration import ensure_relational_schema, verify_import_plan
 
 
 @dataclass(frozen=True)
@@ -306,7 +308,13 @@ def dry_run_backup(
     database_url: str,
     data_dir: Path | str,
 ) -> BackupSummary:
-    summary = verify_backup(backup_dir)
+    summary, collections, objects = _load_backup(Path(backup_dir))
+    plan = build_legacy_plan(
+        {name: documents for name, documents in collections}, objects, data_dir,
+        check_files=False, backup_objects=True,
+    )
+    if plan.blocking:
+        raise ValueError("backup contains unsupported or invalid business data")
     database = Database(database_url)
     try:
         if _database_has_records(database.engine):
@@ -343,13 +351,9 @@ def restore_backup(
     try:
         if _database_has_records(database.engine):
             raise ValueError("restore target database is non-empty")
-        database.create_schema()
-        docs_to_insert = [
-            {"collection_name": name, "document_id": document["_id"], "payload": document}
-            for name, documents in collections
-            for document in documents
-        ]
-        objects_to_insert: list[dict[str, Any]] = []
+        if set(inspect(database.engine).get_table_names()) & {"cloud_documents", "cloud_storage_objects"}:
+            raise ValueError("restore target contains unarchived legacy tables")
+        objects_for_import: list[dict[str, Any]] = []
         for object_entry in objects:
             cloud_path = object_entry["cloudPath"]
             relative_path = _encoded_object_path(cloud_path)
@@ -362,24 +366,21 @@ def restore_backup(
             while parent != staging:
                 parent.chmod(0o700)
                 parent = parent.parent
-            objects_to_insert.append({
-                "cloud_path": cloud_path,
-                "relative_path": relative_path.as_posix(),
-                "byte_size": object_entry["size"],
-                "sha256": object_entry["sha256"],
-                "file_id": object_entry.get("fileID"),
-            })
+            objects_for_import.append({**object_entry, "relativePath": relative_path.as_posix()})
 
         if target_storage.exists():
             target_storage.rmdir()
         staging.chmod(0o700)
-        with Session(database.engine) as session, session.begin():
-            if docs_to_insert:
-                session.execute(CloudDocument.__table__.insert(), docs_to_insert)
-            if objects_to_insert:
-                session.execute(CloudStorageObject.__table__.insert(), objects_to_insert)
-            staging.rename(target_storage)
-            target_installed = True
+        with database.engine.begin() as connection:
+            ensure_relational_schema(connection)
+            with Session(bind=connection, expire_on_commit=False) as session:
+                with session.begin():
+                    plan, _ = import_legacy_backup(session, collections, objects_for_import, target_data)
+                    staging.rename(target_storage)
+                    target_installed = True
+                    errors = verify_import_plan(session, plan, target_data)
+                    if errors:
+                        raise ValueError("relational restore verification failed")
         return summary
     except Exception:
         if target_installed and target_storage.exists():

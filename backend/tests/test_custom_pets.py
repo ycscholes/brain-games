@@ -394,6 +394,8 @@ def test_cancel_refunds_a_reserved_job_once(settings, engine, pet_client) -> Non
         add_entitlement(session, "user-1", generation_count=0, generation_used=False, active_job_id="job-1", last_job_id=None)
     client, token = pet_client
     headers = {"Authorization": f"Bearer {token}"}
+    with Session(engine) as session:
+        before_updated_at = session.scalar(select(User.updated_at).where(User.openid == "user-1"))
 
     first = client.post("/api/custom-pets", headers=headers, json={"action": "cancel", "jobId": "job-1"})
     second = client.post("/api/custom-pets", headers=headers, json={"action": "cancel", "jobId": "job-1"})
@@ -403,9 +405,14 @@ def test_cancel_refunds_a_reserved_job_once(settings, engine, pet_client) -> Non
     with Session(engine) as session:
         account = session.scalar(select(PetAccount))
         job = session.get(CustomPetJob, "job-1")
+        user = session.scalar(select(User).where(User.openid == "user-1"))
         assert account.balance == 1000
         assert account.reserved_balance == 0
         assert job.settlement_status == "released"
+        assert user.updated_at > before_updated_at
+        expected_updated_at = user.updated_at.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        assert first.json()["data"]["snapshot"]["updatedAt"] == expected_updated_at
+        assert second.json()["data"]["snapshot"]["updatedAt"] == first.json()["data"]["snapshot"]["updatedAt"]
 
 
 def test_adopt_is_idempotent_and_deletion_moves_task_to_worker_queue(settings, engine, pet_client) -> None:

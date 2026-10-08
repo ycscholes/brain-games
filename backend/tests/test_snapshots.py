@@ -314,11 +314,15 @@ def test_relational_snapshot_preserves_decimal_values_and_destructive_guard(clie
 
 
 def test_extended_json_decoder_fails_closed_on_unknown_wrappers() -> None:
-    from app.db import CloudBaseExtendedJSONError, decode_cloudbase_json
+    from decimal import Decimal
+
+    from app.legacy_import import CloudBaseExtendedJSONError, decode_cloudbase_json
     import pytest
 
-    with pytest.raises(CloudBaseExtendedJSONError, match="unsupported Extended JSON"):
-        decode_cloudbase_json({"$numberDecimal": "1.25"})
+    assert decode_cloudbase_json({"$numberDecimal": "1.25"}) == Decimal("1.25")
 
-    with pytest.raises(CloudBaseExtendedJSONError, match="only object key"):
+    with pytest.raises(CloudBaseExtendedJSONError, match="unsupported Extended JSON"):
+        decode_cloudbase_json({"$unsupported": "1.25"})
+
+    with pytest.raises(CloudBaseExtendedJSONError, match="mixed with other fields"):
         decode_cloudbase_json({"$numberInt": "1", "other": "value"})

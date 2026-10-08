@@ -330,6 +330,8 @@ def test_permanent_generation_failure_refunds_reserved_points_and_releases_entit
     settings.data_dir = tmp_path
     seed_restartable_job(engine, settings)
     provider = ImageProvider(failure_status=400)
+    with Session(engine) as session:
+        before_updated_at = session.scalar(select(User.updated_at).where(User.openid == "user-1"))
 
     result = process_pending_jobs(engine, settings, provider=provider, max_jobs=5)
 
@@ -346,6 +348,17 @@ def test_permanent_generation_failure_refunds_reserved_points_and_releases_entit
         assert entitlement.generation_count == 0
         assert account.balance == 1000
         assert account.reserved_balance == 0
+        assert user.updated_at > before_updated_at
+        refunded_updated_at = user.updated_at
+
+    again = process_pending_jobs(engine, settings, provider=provider, max_jobs=5)
+    with Session(engine) as session:
+        user = session.scalar(select(User).where(User.openid == "user-1"))
+        account = session.get(PetAccount, user.id)
+        assert again["failed"] == 0
+        assert account.balance == 1000
+        assert account.reserved_balance == 0
+        assert user.updated_at == refunded_updated_at
 
 
 def test_exhausted_temporary_retries_refund_exactly_once(settings, engine, tmp_path) -> None:

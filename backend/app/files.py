@@ -12,7 +12,6 @@ import warnings
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Any
-from urllib.parse import quote, unquote, urlsplit
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
@@ -24,6 +23,11 @@ from sqlalchemy.orm import Session
 from app.auth import get_current_openid
 from app.db import get_db_session
 from app.models import CustomPetJob, StorageObject
+from app.storage_paths import (
+    decode_cloudbase_file_id as _decode_cloudbase_file_id,
+    encoded_object_relative_path as _encoded_object_relative_path,
+    safe_storage_path as _safe_storage_path,
+)
 from app.user_repository import lock_user
 
 
@@ -38,38 +42,6 @@ class FileDeleteBody(BaseModel):
     model_config = ConfigDict(populate_by_name=True, extra="ignore")
 
     file_id: str = Field(alias="fileId", min_length=1, max_length=1600)
-
-
-def _safe_storage_path(path: str) -> str:
-    if not isinstance(path, str) or not path or "\\" in path or "\x00" in path:
-        raise ValueError("invalid storage path")
-    parts = path.split("/")
-    if any(not part for part in parts):
-        raise ValueError("invalid storage path")
-    for part in parts:
-        decoded = unquote(part)
-        if decoded in (".", "..") or "/" in decoded or "\\" in decoded or "\x00" in decoded:
-            raise ValueError("invalid storage path")
-    return "/".join(parts)
-
-
-def _decode_cloudbase_file_id(file_id: str) -> str:
-    if not isinstance(file_id, str) or not file_id:
-        raise ValueError("invalid storage path")
-    if file_id.startswith("cloud://"):
-        parsed = urlsplit(file_id)
-        if not parsed.netloc:
-            raise ValueError("invalid storage path")
-        path = unquote(parsed.path).lstrip("/")
-    else:
-        path = file_id
-    return _safe_storage_path(path)
-
-
-def _encoded_object_relative_path(cloud_path: str) -> str:
-    safe = _safe_storage_path(cloud_path)
-    encoded = "/".join(quote(part, safe="-._~") for part in safe.split("/"))
-    return f"storage/objects/{encoded}"
 
 
 def _resolve_storage_file(settings: Any, item: StorageObject) -> Path:

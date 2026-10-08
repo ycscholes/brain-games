@@ -35,7 +35,7 @@ node scripts/verify-cloudbase-backup.mjs tmp/cloudbase-export/<timestamp>
 
 ## 后端本地运行
 
-后端目录提供 FastAPI 服务、PostgreSQL JSONB 文档存储、文件访问和持久任务 worker。原始 CloudBase 文档按原字段写入 `cloud_documents`，供业务读取的数据会解码 Extended JSON；原始备份格式不因此改变。API 与 worker 共用 `DATA_DIR`，公开 `assets/` 前缀用于版本化静态资源，`users/` 源图保持私有并通过授权 URL 读取。不要把整个存储目录配置成 Web 静态目录。
+后端目录提供 FastAPI 服务、版本化 PostgreSQL 关系表、文件访问和持久任务 worker。业务快照、任务、权益、素材与存储索引都写入类型化关系表；Extended JSON 只由离线导入器解码。运行时不再读取或写入 `cloud_documents`、`cloud_storage_objects`，成功迁移会把这两张旧表移入 `legacy_archive`。API 与 worker 共用 `DATA_DIR`，公开 `assets/` 前缀用于版本化静态资源，`users/` 源图保持私有并通过授权 URL 读取。不要把整个存储目录配置成 Web 静态目录。
 
 使用 Python 3.14 和 PostgreSQL。建立后端环境并安装锁定依赖：
 
@@ -58,6 +58,26 @@ cd backend
 ```
 
 API 的 `GET /healthz` 会通过一次数据库查询检查服务可用性。H5 可配置 `TARO_API_BASE_URL=http://127.0.0.1:8000`、`TARO_ASSET_BASE_URL=http://127.0.0.1:8000` 和一个仅供开发的 `TARO_DEV_IDENTITY`。开发身份会生成 `dev_` 开头的合成用户，不是微信登录凭据；生产构建会忽略该身份，生产后端也拒绝开启开发身份。
+
+## 显式关系迁移
+
+`Database.create_schema()` 只验证 Alembic schema 版本和关系表，不在服务启动时创建或转换数据。旧库迁移必须在停写窗口中显式执行；先暂停 CloudBase 快照、宠物任务与资源写入，并完成最终备份及完整性验证。所有命令在 `backend/` 目录运行：
+
+```sh
+.venv/bin/python -m app.relational_migration precheck
+.venv/bin/python -m app.relational_migration migrate --writes-stopped --backup-verified
+.venv/bin/python -m app.relational_migration verify
+```
+
+`precheck` 是只读操作，会读取旧文档表及 `DATA_DIR` 下的 `storage/objects/` 文件索引，只输出集合/表计数与字段级错误分类，不输出凭据、用户 ID、文档内容或文件路径。阻断诊断必须先由业务规则明确解决；不要丢弃未知字段或引用来绕过检查。`migrate` 必须同时提供 `--writes-stopped` 与 `--backup-verified`。这两个标志是操作者确认，不会替代实际停写和备份校验。
+
+迁移在一个 PostgreSQL 事务中执行 Alembic DDL、关系数据导入、全部用户快照 DTO 语义比对、文件哈希检查、旧表归档和版本号更新。任何校验或归档步骤失败会回滚表结构、导入数据、归档移动及版本戳。成功后，旧表位于 `legacy_archive`；`verify` 从归档数据重新比较快照、任务、权益、素材、文件索引与磁盘对象。再次执行迁移会拒绝重跑。服务启动遇到未版本化旧库时会失败并要求显式迁移，不会静默建表或转换数据。
+
+原 CloudBase 备份导入由 `app.restore` 直接映射到关系表，不会写入通用 JSON 文档表。仅支持的四个业务集合及可识别字段会被导入；未知集合、字段或不合法值会停止 dry-run/restore。目标数据库和存储目录必须为空。快照以 `openid` 作为业务身份；缺失或不同的外层 `_id` 仅作历史技术元数据，备份源文件保持不变，若从旧表迁移则完整保存在归档行中。延续有效的原始任务引用；悬空宠物引用保留在 `pet_id`，只有同一所有者的宠物确实存在时才填写 `resolved_pet_id`。文件引用按原始 file ID、Storage 路径或解码后的 `cloud://` 路径解析到 `storage_objects`，同时保留原始引用值。没有任务的历史素材图片使用独立、不可变的图片版本；只在任务候选与素材引用完全一致时共享任务版本。
+
+Task 5 的停服、最终备份、迁移、校验及服务切换命令：先完成本节 precheck，再在停写和已验证最终备份后执行上述 `migrate`，最后执行 `verify`；通过后才启动关系库版本的 API 和 worker。当前 Task 4 只实现本地迁移能力与隔离测试，未运行真实数据库迁移、服务重启或线上切换。
+
+## 备份验证与恢复
 
 备份恢复 CLI 位于 `app.restore`。对独立空目标先验证备份，再 dry-run，最后恢复：
 

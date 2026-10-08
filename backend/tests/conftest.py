@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 import re
 from collections.abc import Iterator
 from urllib.parse import unquote, urlsplit
@@ -8,6 +9,8 @@ from urllib.parse import unquote, urlsplit
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine
+from alembic import command
+from alembic.config import Config
 
 from app.db import Base
 from app.main import create_app
@@ -34,9 +37,20 @@ def database_url() -> str:
 def engine(database_url: str) -> Iterator[Engine]:
     engine = create_engine(database_url, hide_parameters=True)
     Base.metadata.drop_all(engine)
-    Base.metadata.create_all(engine)
+    with engine.begin() as connection:
+        connection.exec_driver_sql("DROP TABLE IF EXISTS alembic_version CASCADE")
+        connection.exec_driver_sql("DROP SCHEMA IF EXISTS legacy_archive CASCADE")
+        connection.exec_driver_sql("DROP TABLE IF EXISTS cloud_documents CASCADE")
+        connection.exec_driver_sql("DROP TABLE IF EXISTS cloud_storage_objects CASCADE")
+    config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, "head")
     yield engine
     Base.metadata.drop_all(engine)
+    with engine.begin() as connection:
+        connection.exec_driver_sql("DROP TABLE IF EXISTS alembic_version CASCADE")
+        connection.exec_driver_sql("DROP SCHEMA IF EXISTS legacy_archive CASCADE")
     engine.dispose()
 
 

@@ -424,13 +424,15 @@ def _cancel(session: Session, owner_id: str, event: dict[str, Any]) -> dict[str,
     if job.status in ("adopted", "deleting", "deleted"):
         raise HTTPException(status_code=409, detail="custom pet task cannot be cancelled")
     now = datetime.now(UTC)
+    refunded = False
     if job.settlement_status == "reserved":
         account = session.get(PetAccount, user.id)
         if account is None:
             raise HTTPException(status_code=409, detail="custom pet reservation unavailable")
         account.balance += job.reserved_points
         account.reserved_balance = max(Decimal(0), account.reserved_balance - job.reserved_points)
-        snapshot = load_user_snapshot(session, owner_id)
+        user.updated_at = now
+        refunded = True
         job.settlement_status = "released"
     job.status = "cancelled"
     job.step = "cancelled"
@@ -448,6 +450,8 @@ def _cancel(session: Session, owner_id: str, event: dict[str, Any]) -> dict[str,
         if changed:
             entitlement.updated_at = now
     session.flush()
+    if refunded:
+        snapshot = load_user_snapshot(session, owner_id)
     return {"task": _sanitize_task(session, job), "snapshot": snapshot}
 
 
