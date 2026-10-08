@@ -114,7 +114,12 @@ class Database:
         self.session_factory = sessionmaker(self.engine, expire_on_commit=False)
 
     def create_schema(self) -> None:
-        Base.metadata.create_all(self.engine)
+        from app import models  # noqa: F401 - register relational models without creating them here.
+
+        Base.metadata.create_all(
+            self.engine,
+            tables=[CloudDocument.__table__, CloudStorageObject.__table__],
+        )
 
     def dispose(self) -> None:
         self.engine.dispose()
