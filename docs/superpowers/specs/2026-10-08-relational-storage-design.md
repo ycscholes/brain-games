@@ -1,6 +1,6 @@
 # PostgreSQL 关系型存储重构设计
 
-状态：待用户审阅。范围：数据库结构、存量迁移、后端 API/worker、小程序对接与本地验收。
+状态：用户已确认 custom pets 简化方案；实施计划待审阅。范围：数据库结构、存量迁移、后端 API/worker、小程序对接与本地验收。
 
 ## 目标与边界
 
@@ -33,13 +33,16 @@
 | `pets` | `(user_id, pet_id)` PK；user FK | `name, skin, status, hunger, level, experience, created_at, last_updated, death_time, asset_kind, template_skin, custom_asset_id, position` |
 | `sticker_reward_claims` | `(user_id, post_url)` PK；user FK | `day_key, rewarded_at, position`；按用户及日期索引，用于每日领取统计 |
 | `storage_objects` | `id` PK；`object_path UNIQUE`；`legacy_file_id UNIQUE` 可空 | `relative_path, byte_size, sha256`；延续现有路径校验、文件鉴权和签名规则 |
-| `custom_pet_jobs` | `job_id` PK；`user_id` FK users | `status, step, backend_managed, source_file_id, object_path, candidate_version, previous_candidate_version, mapped_skin, species_label, reserved_points, settlement_status, reroll_used, pet_id, upload_intent_expires_at, worker_lock_token, worker_lock_until, retry_after, error_category, error_code, error_message, deleted_root, created_at, updated_at` |
-| `custom_pet_job_attempts` | `(job_id, step)` PK；job FK | `attempt_count` |
-| `custom_pet_job_traits` | `(job_id, trait_name)` PK；job FK | `trait_value`；traits 的动态特征拆为行，不能整份回存 JSON |
-| `custom_pet_job_images` | `(job_id, candidate_version, mood)` PK；job FK | `storage_object_id` FK 可空；`file_ref` 保留原文件引用；保存当前及重抽前候选图片 |
+| `custom_pet_jobs` | `job_id` PK；`user_id` FK users | `status, step, backend_managed, source_file_id, object_path, candidate_version, previous_candidate_version, current_image_version_id, previous_image_version_id, mapped_skin, species_label, reserved_points, settlement_status, reroll_used, pet_id, upload_intent_expires_at, worker_lock_token, worker_lock_until, retry_after, error_category, error_code, error_message, deleted_root, created_at, updated_at`；`traits` 和 `attempts_by_step` 为小型 JSONB 元数据 |
 | `custom_pet_entitlements` | `user_id` PK/FK users | `generation_count, generation_used, active_job_id, last_job_id, used_at, updated_at`；活动任务按用户保证唯一 |
-| `custom_pet_assets` | `asset_id` PK；user FK | `template_skin, species_label, source_file_id, ai_generated, created_at, updated_at` |
-| `custom_pet_asset_images` | `(asset_id, mood)` PK；asset FK | `storage_object_id` FK 可空；`file_ref` 原值 |
+| `custom_pet_assets` | `asset_id` PK；user FK；`image_version_id` FK | `template_skin, species_label, source_file_id, ai_generated, created_at, updated_at`；引用已选定图片版本，不复制图片记录 |
+| `custom_pet_image_versions` | `id` identity PK；user FK；`job_id` 可空 FK；任务内 `(job_id, version)` 唯一 | `version, idle_file_ref, feed_file_ref, cuddle_file_ref, hungry_file_ref` 及各 mood 对应的可空 `storage_object_id` FK；四种 mood 固定，一版一行 |
+
+共 11 张业务表，其中 custom pets 为 4 张。版本化迁移工具的版本表不计入业务表。
+
+`traits`、`attempts_by_step` 只保存 AI 特征与逐步骤重试计数，不参与主要业务查询，不拥有独立生命周期。它们不替代普通列中的身份、状态、租约、结算、金额或文件关系；不得扩大为全任务 JSON 文档。约束 JSONB 顶层为对象（traits 可为 NULL），重试计数须为非负整数。
+
+图片版本的文件列在生成过程中允许为空，领养前必须完整且通过文件完整性检查。同一版本供 jobs 和 assets 共同引用；重抽时新建版本并保存上一版本引用，失败恢复上一版本，不改写已领养版本。历史素材缺少任务时可有独立的图片版本，job_id 为 NULL，不伪造生成任务。历史素材图片与任务候选不一致时分别保存不同版本，不强行合并丢失文件引用。API 仍组装原有 moodFileIds/candidateSpriteFileIds 字典。
 
 素材引用和任务来源文件用明确字段保存 HTTP/历史 fileId，并关联能解析到的 storage_objects。历史已删除文件或遗留任务可缺少物理文件索引，不能伪造文件存在，也不能因缺文件而删除任务；需要文件的 API 继续按现有规则返回不可用。活动任务、宠物素材等能够确定的业务关系建立外键；历史悬空引用列为迁移诊断并保留引用原值，不能默默置空。
 
