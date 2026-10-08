@@ -158,7 +158,7 @@ The protected backup uses `0700` directories and `0600` files, so the one-off co
 
 ### 本地关系库预切换备份和回滚
 
-以下流程用于本地专用 PostgreSQL 和本地进程。**主备份必须在关系迁移前制作**，内容是旧版关系型文档表和 `DATA_DIR/storage/`。迁移后的 `verify` 不能代替这份源数据备份。先在受保护的 shell 环境配置 `BACKUP_DIR`（推荐仓库外新目录；本次使用权限受限、已忽略的 `tmp/relational-storage-acceptance/`）、`DATA_DIR`（API/worker 使用的绝对目录）、`LEGACY_DATABASE_URL`、`PGHOST`、`PGPORT`、`PGUSER`、`PGDATABASE`（旧源库）和权限为 `0600` 的 `PGPASSFILE`。另为 Python CLI 设置 `DATABASE_URL` 时，通过受保护的环境注入，不要把凭证写进命令参数、终端输出或 shell 历史。不要用 `source` 加载私有环境文件。
+以下流程用于本地专用 PostgreSQL 和本地进程。**主备份必须在关系迁移前制作**，内容是旧版关系型文档表和 `DATA_DIR/storage/`。迁移后的 `verify` 不能代替这份源数据备份。先在受保护的 shell 环境配置 `BACKUP_DIR`（仓库外目录，或仓库内已 Git 忽略且权限受限的新目录；本次使用 `tmp/relational-storage-acceptance/`）、`DATA_DIR`（API/worker 使用的绝对目录）、`LEGACY_DATABASE_URL`、`PGHOST`、`PGPORT`、`PGUSER`、`PGDATABASE`（旧源库）和权限为 `0600` 的 `PGPASSFILE`。另为 Python CLI 设置 `DATABASE_URL` 时，通过受保护的环境注入，不要把凭证写进命令参数、终端输出或 shell 历史。不要用 `source` 加载私有环境文件。
 
 先停止本地 API 和 worker 写入（各自前台终端按 Ctrl-C；Compose 实例使用 `docker compose --env-file backend/.env stop api worker`）。在仓库根目录先运行只读源数据预检，再导出 PostgreSQL 与文件：
 
@@ -166,7 +166,7 @@ The protected backup uses `0700` directories and `0600` files, so the one-off co
 set -eu
 umask 077
 : "${REPOSITORY_ROOT:?set the brain-games repository path}"
-: "${BACKUP_DIR:?set a protected, repository-external backup directory}"
+: "${BACKUP_DIR:?set a protected repository-external or Git-ignored backup directory}"
 : "${DATA_DIR:?set the service DATA_DIR}"
 : "${LEGACY_DATABASE_URL:?inject the legacy PostgreSQL URL through a protected environment}"
 : "${PGHOST:?set the local PostgreSQL host}"

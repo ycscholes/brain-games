@@ -52,14 +52,11 @@
 
 标准宠物与食物素材使用 `TARO_ASSET_BASE_URL` 和清单中的版本化 HTTP 路径。私有自定义宠物图片由后端返回短期签名 URL；客户端按服务端 `maxAge` 提前一分钟刷新缓存（最多缓存 50 分钟），图片加载失败时重新请求地址。
 
-生成或替换素材时遵循 [图片生成与验收流程](../../../../docs/superpowers/generation/image-gen-asset-workflow.md)，并运行：
+生成素材时遵循[图片生成与验收流程](../../../../docs/superpowers/generation/image-gen-asset-workflow.md)中的生成和图像检查要求；该文档里的 CloudBase 存储步骤只适用于旧版部署。当前后端通过 `/assets/{path}` 查找 `storage_objects` 索引，并读取 `DATA_DIR/storage/objects/` 下的文件。本仓库没有面向当前 FastAPI 素材存储的发布命令。
 
-```bash
-npm run assets:check
-npm run assets:upload
-```
+### 旧版 CloudBase 素材工具
 
-上传命令只在云环境配置和凭据可用时执行。
+`npm run assets:check` 和 `npm run assets:upload` 只检查仓库中的 CloudBase 备份素材并上传到 CloudBase Storage。它们仅用于维护旧版 CloudBase 部署，不会更新当前 HTTP 后端素材；不要将其作为当前版本的素材替换步骤。
 
 ## 积分与同步
 
