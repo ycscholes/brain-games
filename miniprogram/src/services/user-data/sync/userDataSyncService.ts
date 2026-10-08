@@ -14,13 +14,13 @@ let initializePromise: Promise<void> | null = null;
 let activeSyncPromise: Promise<void> | null = null;
 
 export function getCloudSyncStatusText(meta: CloudSyncMeta): string {
-  if (meta.lastSyncError === "missing backend api url") return "云备份未启用：缺少后端 API 地址";
-  if (!meta.cloudEnabled) return "云备份未启用";
-  if (meta.lastSyncStatus === "syncing") return "云端备份同步中";
+  if (meta.lastSyncError === "missing backend api url") return "后端备份未启用：缺少后端 API 地址";
+  if (!meta.cloudEnabled) return "后端备份未启用";
+  if (meta.lastSyncStatus === "syncing") return "后端备份同步中";
   if (meta.lastSyncStatus === "error")
-    return meta.lastSyncError ? `云端备份失败：${meta.lastSyncError}` : "云端备份失败";
-  if (meta.lastCloudSyncAt) return `最近云备份：${meta.lastCloudSyncAt}`;
-  return "云端备份已启用";
+    return meta.lastSyncError ? `后端备份失败：${meta.lastSyncError}` : "后端备份失败";
+  if (meta.lastCloudSyncAt) return `最近后端备份：${meta.lastCloudSyncAt}`;
+  return "后端备份已启用";
 }
 
 async function uploadSnapshot(reason: "startup" | "change") {

@@ -1,6 +1,6 @@
 # PostgreSQL 关系型存储重构设计
 
-状态：用户已确认 custom pets 简化方案；实施计划待审阅。范围：数据库结构、存量迁移、后端 API/worker、小程序对接与本地验收。
+状态：用户已确认设计与实施计划；正在实施。范围：数据库结构、存量迁移、后端 API/worker、小程序对接与本地验收。
 
 ## 目标与边界
 
@@ -30,10 +30,10 @@
 | `user_settings` | `user_id` PK/FK users | `version, sound_enabled, music_enabled, vibration_enabled, reduced_motion, onboarding_completed, privacy_accepted, recommendation_session_count, updated_at` |
 | `pet_accounts` | `user_id` PK/FK users | `balance, reserved_balance, adopted_count, last_check_time, active_pet_id`；活动宠物关联同一用户的 pets |
 | `training_records` | `(user_id, record_id)` PK；user FK | `game_id, mode, difficulty, outcome, score, awarded_points, duration_seconds, played_at, position`；position 保留现有数组顺序 |
-| `pets` | `(user_id, pet_id)` PK；user FK | `name, skin, status, hunger, level, experience, created_at, last_updated, death_time, asset_kind, template_skin, custom_asset_id, position` |
+| `pets` | `(user_id, pet_id)` PK；user FK | `name, skin, status, hunger, level, experience, created_at, last_updated, death_time, asset_kind, asset_skin, template_skin, custom_asset_id, position` |
 | `sticker_reward_claims` | `(user_id, post_url)` PK；user FK | `day_key, rewarded_at, position`；按用户及日期索引，用于每日领取统计 |
 | `storage_objects` | `id` PK；`object_path UNIQUE`；`legacy_file_id UNIQUE` 可空 | `relative_path, byte_size, sha256`；延续现有路径校验、文件鉴权和签名规则 |
-| `custom_pet_jobs` | `job_id` PK；`user_id` FK users | `status, step, backend_managed, source_file_id, object_path, candidate_version, previous_candidate_version, current_image_version_id, previous_image_version_id, mapped_skin, species_label, reserved_points, settlement_status, reroll_used, pet_id, upload_intent_expires_at, worker_lock_token, worker_lock_until, retry_after, error_category, error_code, error_message, deleted_root, created_at, updated_at`；`traits` 和 `attempts_by_step` 为小型 JSONB 元数据 |
+| `custom_pet_jobs` | `job_id` PK；`user_id` FK users | `status, step, backend_managed, source_file_id, object_path, candidate_version, previous_candidate_version, current_image_version_id, previous_image_version_id, mapped_skin, species_label, reserved_points, settlement_status, reroll_used, pet_id, resolved_pet_id, upload_intent_expires_at, worker_lock_token, worker_lock_until, retry_after, error_category, error_code, error_message, deleted_root, created_at, updated_at`；`traits` 和 `attempts_by_step` 为小型 JSONB 元数据 |
 | `custom_pet_entitlements` | `user_id` PK/FK users | `generation_count, generation_used, active_job_id, last_job_id, used_at, updated_at`；活动任务按用户保证唯一 |
 | `custom_pet_assets` | `asset_id` PK；user FK；`image_version_id` FK | `template_skin, species_label, source_file_id, ai_generated, created_at, updated_at`；引用已选定图片版本，不复制图片记录 |
 | `custom_pet_image_versions` | `id` identity PK；user FK；`job_id` 可空 FK；任务内 `(job_id, version)` 唯一 | `version, idle_file_ref, feed_file_ref, cuddle_file_ref, hungry_file_ref` 及各 mood 对应的可空 `storage_object_id` FK；四种 mood 固定，一版一行 |
@@ -46,7 +46,11 @@
 
 素材引用和任务来源文件用明确字段保存 HTTP/历史 fileId，并关联能解析到的 storage_objects。历史已删除文件或遗留任务可缺少物理文件索引，不能伪造文件存在，也不能因缺文件而删除任务；需要文件的 API 继续按现有规则返回不可用。活动任务、宠物素材等能够确定的业务关系建立外键；历史悬空引用列为迁移诊断并保留引用原值，不能默默置空。
 
+历史任务的 `pet_id` 保留原始引用，`resolved_pet_id` 仅在能确认宠物存在且属于同一用户时建立外键；非空解析引用必须与原始 ID 一致。
+
 主外键按所有者关联，阻止跨用户绑定宠物、任务、素材。活动宠物的循环引用使用可延迟外键或有明确写入顺序的等价约束。清空用户产品数据与删除自定义宠物仍遵循原业务规则，外键不得误级联删掉独立权益或未结束任务。
+
+`balance` 是可用积分，预留时减少可用积分并增加 `reserved_balance`；两者分别受有限值和范围约束，不能要求保留余额小于可用余额。
 
 CHECK 约束包括余额/保留余额范围、非负计数、非负持续时间、已定义 outcome/difficulty 和任务状态。未知历史状态必须在预检查中报告并形成明确映射，禁止静默丢弃或猜测。可选字段用 NULL 表达，序列化需保留客户端依赖的缺省语义。
 
@@ -66,6 +70,8 @@ CHECK 约束包括余额/保留余额范围、非负计数、非负持续时间�
 ## 迁移、切换与回滚
 
 引入版本化迁移（优先 Alembic），替代仅依赖 create_all。迁移脚本和数据转换器必须可以在隔离库运行，提供 dry-run/诊断和独立核验，不允许应用启动时悄悄改存量数据。
+
+旧快照外层文档 `_id` 属于云开发技术元数据；数据库键与 `openid` 一致时，以该用户身份迁移业务数据，外层 `_id` 原样留在归档与备份并报告差异。数据库键与 `openid` 不一致仍阻止切换。
 
 1. 在停写前做只读预检查：字段/类型/日期、重复主键、跨用户引用、缺失对象、余额与任务预留关系。未知字段或无法无损表示的业务数据必须报告、阻止切换或给出经过审阅的映射，不能整份塞进新的 JSON 兜底列。
 2. 暂停本地 API、worker 和客户端写入。备份数据库与文件目录并校验可恢复；私有备份置于忽略目录或仓库外。

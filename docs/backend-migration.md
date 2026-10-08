@@ -75,7 +75,13 @@ API 的 `GET /healthz` 会通过一次数据库查询检查服务可用性。H5 
 
 原 CloudBase 备份导入由 `app.restore` 直接映射到关系表，不会写入通用 JSON 文档表。仅支持的四个业务集合及可识别字段会被导入；未知集合、字段或不合法值会停止 dry-run/restore。目标数据库和存储目录必须为空。快照以 `openid` 作为业务身份；缺失或不同的外层 `_id` 仅作历史技术元数据，备份源文件保持不变，若从旧表迁移则完整保存在归档行中。延续有效的原始任务引用；悬空宠物引用保留在 `pet_id`，只有同一所有者的宠物确实存在时才填写 `resolved_pet_id`。文件引用按原始 file ID、Storage 路径或解码后的 `cloud://` 路径解析到 `storage_objects`，同时保留原始引用值。没有任务的历史素材图片使用独立、不可变的图片版本；只在任务候选与素材引用完全一致时共享任务版本。
 
-Task 5 的停服、最终备份、迁移、校验及服务切换命令：先完成本节 precheck，再在停写和已验证最终备份后执行上述 `migrate`，最后执行 `verify`；通过后才启动关系库版本的 API 和 worker。当前 Task 4 只实现本地迁移能力与隔离测试，未运行真实数据库迁移、服务重启或线上切换。
+Task 5 的停服、最终备份、迁移、校验及服务切换命令：先完成本节 precheck，再在停写和已验证最终备份后执行上述 `migrate`，最后执行 `verify`；通过后才启动关系库版本的 API 和 worker。Task 4 只实现本地迁移能力与隔离测试；Task 5 的本地执行结果见[关系存储验收记录](relational-storage-acceptance.md)。本次没有启动生产 Compose 服务，也没有执行线上切换。
+
+### Task 5 本地执行状态
+
+2026-10-08 已对 loopback PostgreSQL `brain_games_local` 完成停写、只读预检、私有备份、独立恢复与迁移演练、旧服务回滚演练、本地关系迁移和 `verify`。恢复前后的全部业务 DTO 与文件索引均通过检查；计数和脱敏证据路径记录在[验收文档](relational-storage-acceptance.md)。新 API 已在 `127.0.0.1:8000` 健康检查通过，worker 已启动。
+
+2026-10-09 已由普通微信开发者工具完成真实 code 登录、客户端读取/同步、首页/记录/宠物页及本地素材显示检查；方法、状态码、页面结果和脱敏证据路径见[验收文档](relational-storage-acceptance.md)。这仅证明本地客户端连接本地关系库 API。真机、生产数据库、生产 Compose、部署、平台审核和发布均未执行。
 
 ## 备份验证与恢复
 
@@ -152,7 +158,7 @@ The protected backup uses `0700` directories and `0600` files, so the one-off co
 
 ### 本地关系库预切换备份和回滚
 
-以下流程用于本地专用 PostgreSQL 和本地进程；Task 4 未执行这些命令。**主备份必须在关系迁移前制作**，内容是旧版关系型文档表和 `DATA_DIR/storage/`。迁移后的 `verify` 不能代替这份源数据备份。先在受保护的 shell 环境配置 `BACKUP_DIR`（仓库外新目录）、`DATA_DIR`（API/worker 使用的绝对目录）、`LEGACY_DATABASE_URL`、`PGHOST`、`PGPORT`、`PGUSER`、`PGDATABASE`（旧源库）和权限为 `0600` 的 `PGPASSFILE`。另为 Python CLI 设置 `DATABASE_URL` 时，通过受保护的环境注入，不要把凭证写进命令参数、终端输出或 shell 历史。不要用 `source` 加载私有环境文件。
+以下流程用于本地专用 PostgreSQL 和本地进程。**主备份必须在关系迁移前制作**，内容是旧版关系型文档表和 `DATA_DIR/storage/`。迁移后的 `verify` 不能代替这份源数据备份。先在受保护的 shell 环境配置 `BACKUP_DIR`（推荐仓库外新目录；本次使用权限受限、已忽略的 `tmp/relational-storage-acceptance/`）、`DATA_DIR`（API/worker 使用的绝对目录）、`LEGACY_DATABASE_URL`、`PGHOST`、`PGPORT`、`PGUSER`、`PGDATABASE`（旧源库）和权限为 `0600` 的 `PGPASSFILE`。另为 Python CLI 设置 `DATABASE_URL` 时，通过受保护的环境注入，不要把凭证写进命令参数、终端输出或 shell 历史。不要用 `source` 加载私有环境文件。
 
 先停止本地 API 和 worker 写入（各自前台终端按 Ctrl-C；Compose 实例使用 `docker compose --env-file backend/.env stop api worker`）。在仓库根目录先运行只读源数据预检，再导出 PostgreSQL 与文件：
 
@@ -220,7 +226,7 @@ APP_ENV=development DATABASE_URL="$REHEARSAL_DATABASE_URL" DATA_DIR="$REHEARSAL_
 curl --fail --silent --show-error http://127.0.0.1:8011/healthz > /dev/null
 ```
 
-停止演练 API 后保存源备份及演练结果。Task 5 在运行真实迁移前必须确认迁移前备份可独立恢复、文件哈希与只读预检通过，且导出的旧版本能在演练副本上启动。旧 worker 会领取可处理任务；不要在演练中启动它，除非先确认没有可处理任务。不要在真实源库上执行这段恢复流程。
+停止演练 API 后保存源备份及演练结果。Task 5 已在真实本地迁移前确认迁移前备份可独立恢复、文件哈希与只读预检通过，且导出的旧版本能在演练副本上启动。旧 worker 会领取可处理任务；本次未在演练中启动 worker。不要在真实源库上执行这段恢复流程。
 
 若迁移事务失败，DDL、数据和归档移动会在 PostgreSQL 内回滚；保持服务停止，检查旧表仍在且迁移版本未写入，再启动与旧表兼容的服务版本。事务失败时不需要将备份覆盖回源库。
 

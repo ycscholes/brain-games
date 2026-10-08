@@ -42,15 +42,15 @@
 
 ## 图片与远程素材
 
-宠物和食物图片从 CloudBase Storage 加载。仓库源文件存放在 `asset-backups/cloudbase-images/`，运行时代码不得从备份目录导入图片。
+宠物和食物图片按 `config/remote-assets.json` 中的版本路径，通过配置的 HTTP 素材地址加载；本地后端从 `DATA_DIR/storage/` 提供这些公开素材。仓库源文件存放在 `asset-backups/cloudbase-images/`，该目录是备份，不是运行时素材来源。
 
-`PetSprite` 先读取缓存 URL，再异步解析远程地址。公有读素材返回的无签名 HTTPS 地址永久缓存；私有或带签名地址仍按有效期刷新。图片加载失败时会重新解析一次，随后保留固定尺寸占位，不回退到本地宠物图片或 emoji，以避免增加小程序包体。
+`PetSprite` 对标准宠物素材使用版本化 HTTP 地址；后端为公开素材设置一年期 immutable 缓存，因此替换素材必须使用新版本路径。自定义宠物素材使用已认证 API 返回的短期签名 URL，客户端按有效期缓存并在过期后刷新。图片加载失败时按重试间隔重新加载，超过次数后保留固定尺寸占位，不回退到本地宠物图片或 emoji，以避免增加小程序包体。
 
-自定义宠物只保存 `customAssetId`，四状态文件位于用户私有 CloudBase Storage 路径。客户端通过 `customPetApi` 验证 OPENID 后获取短期 URL，并在本地按有效期缓存；首页、小院、宠物速数和奇趣记忆都通过同一资产引用加载。界面显示“AI 生成”标识，PNG 元数据和云端资源记录也保存 AI 生成标记。
+自定义宠物只保存 `customAssetId`，四状态文件保存在后端 `DATA_DIR/storage/` 的用户私有路径中。客户端通过 `customPetApi` 按已认证的后端身份获取短期签名 URL，并在本地按有效期缓存；首页、小院、宠物速数和奇趣记忆都通过同一资产引用加载。界面显示“AI 生成”标识，PNG 元数据和后端资源记录也保存 AI 生成标记。
 
-素材路径通过 `config/remote-assets.json` 版本化。发布替换图片时提升版本并上传到新目录，禁止覆盖现有版本路径。
+素材路径通过 `config/remote-assets.json` 版本化。替换图片时提升版本并将素材发布到新的后端素材路径，禁止覆盖现有版本路径。
 
-永久缓存还要求本地环境设置 `TARO_REMOTE_ASSETS_PUBLIC=true`。若云端套餐不支持修改存储规则，必须保持为 `false`。私有素材会请求最长 30 天的临时链接，并按服务端返回值或 URL 签名中的实际截止时间提前一分钟刷新；图片加载失败时也会立即重新解析链接。
+标准宠物与食物素材使用 `TARO_ASSET_BASE_URL` 和清单中的版本化 HTTP 路径。私有自定义宠物图片由后端返回短期签名 URL；客户端按服务端 `maxAge` 提前一分钟刷新缓存（最多缓存 50 分钟），图片加载失败时重新请求地址。
 
 生成或替换素材时遵循 [图片生成与验收流程](../../../../docs/superpowers/generation/image-gen-asset-workflow.md)，并运行：
 
@@ -63,7 +63,7 @@ npm run assets:upload
 
 ## 积分与同步
 
-游戏奖励只能通过 `getAwardedPoints()` 和 `addPointsToPet()` 进入宠物余额。领养和喂食消费由 `src/utils/petStorage.ts` 处理，并触发用户数据变更通知，供 CloudBase 同步服务上传。
+游戏奖励只能通过 `getAwardedPoints()` 和 `addPointsToPet()` 进入宠物余额。领养和喂食消费由 `src/utils/petStorage.ts` 处理，并触发用户数据变更通知；数据先写入本地存储，再由同步服务备份到配置的 HTTP 后端。
 
 ## 实现与测试
 
@@ -71,11 +71,9 @@ npm run assets:upload
 - `index.tsx`：小院交互、弹窗、舞台和反馈。
 - `components/PetSprite/`：远程宠物图片、动作状态和占位。
 - `components/CustomPetFlow/`：上传、生成进度、预览、重做、领养和取消。
-- `src/services/custom-pet/`：云函数调用、私有图片 URL 与缓存。
-- `cloudfunctions/customPetApi`：资格、积分和领养事务。
-- `cloudfunctions/customPetImageGenerator`：按 CloudBase 生图云函数契约接收 `prompt`、`referenceImageUrl` 和 `poseImageUrl`，内部通过 `image_urls` 传入参考图，返回 24 小时 `imageUrl` 与 `revised_prompt`。
-- `cloudfunctions/customPetWorker`：上传姿态参考图、签出用户参考图和姿态图临时 URL、调用生图云函数、下载 24 小时图片 URL、透明 PNG 处理、上传私有云存储和可恢复任务。
-- `cloudfunctions/customPetRecovery`：每五分钟恢复停滞任务与执行删除。
+- `src/services/custom-pet/`：认证 HTTP API、私有图片 URL 与缓存。
+- `backend/app/custom_pets.py` 和 `backend/app/files.py`：后端身份验证、资格与积分结算、领养事务，以及自定义宠物图片的签名访问。
+- `backend/app/worker.py`：领取持久化生成任务、调用生图服务、处理图片并将结果写入私有文件存储。
 - `src/utils/petStorage.ts`：领养、喂食、状态更新和积分余额。
 - `tests/unit/petStorage.test.ts`：宠物状态与消费。
 - `tests/unit/petFoodConfig.test.ts`：食物配置。
@@ -110,4 +108,4 @@ wx.cloud.callFunction({
 });
 ```
 
-自定义宠物业务不会直接保存这个 24 小时 URL；`customPetWorker` 会下载该 URL、透明化处理，并上传到用户私有 CloudBase Storage 路径后再进入预览/领养流程。
+旧版 CloudBase 流程不会直接保存这个 24 小时 URL；历史 `customPetWorker` 会下载该 URL、透明化处理，并上传到用户私有 CloudBase Storage 路径后再进入预览/领养流程。当前 FastAPI 后端使用独立 worker 和本地文件存储，详见[后端迁移说明](../../../../docs/backend-migration.md)。

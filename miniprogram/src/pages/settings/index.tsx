@@ -156,16 +156,16 @@ export default function SettingsPage() {
       <View className="settings-card">
         <Text className="card-title">数据与隐私</Text>
         <Text className="paragraph">
-          当前版本采用本地优先 + 云端备份，核心数据会在后台自动同步到微信云开发，离线时仍以本地数据为准。
+          当前版本采用本地优先 + 后端备份：训练记录、宠物数据和设置先保存在本机，并在网络可用时同步到配置的后端。
         </Text>
         <Text className="paragraph">
-          清除本地数据不会自动删除云端备份；如云端已有快照，后续重新进入应用时可能自动恢复核心进度。
+          清除本地数据不会自动删除后端备份；如果后端已有快照，后续进入应用时可能恢复已备份的进度。
         </Text>
         <View className={`privacy-badge ${cloudMeta.cloudEnabled ? "privacy-badge-accepted" : ""}`}>
           <Text className="privacy-badge-text">{getCloudSyncStatusText(cloudMeta)}</Text>
         </View>
         {cloudMeta.openid ? (
-          <Text className="paragraph">云端身份已建立：{cloudMeta.openid}</Text>
+          <Text className="paragraph">后端身份已建立：{cloudMeta.openid}</Text>
         ) : null}
         <View className={`privacy-badge ${settings.privacyAccepted ? "privacy-badge-accepted" : ""}`}>
           <Text className="privacy-badge-text">
