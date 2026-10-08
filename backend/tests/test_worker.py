@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import binascii
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from datetime import UTC, datetime, timedelta
 import hashlib
 import struct
@@ -63,12 +63,18 @@ def source_png_bytes(width: int = 24, height: int = 24) -> bytes:
     )
 
 
-def seed_snapshot(session: Session, *, balance: int = 700, reserved: int = 300) -> User:
-    user = ensure_user(session, "user-1")
+def seed_snapshot(
+    session: Session,
+    *,
+    balance: int = 700,
+    reserved: int = 300,
+    owner_id: str = "user-1",
+) -> User:
+    user = ensure_user(session, owner_id)
     timestamp = "2026-10-07T00:00:00.000Z"
-    write_user_snapshot(session, "user-1", {
+    write_user_snapshot(session, owner_id, {
         "schemaVersion": 1,
-        "openid": "user-1",
+        "openid": owner_id,
         "createdAt": timestamp,
         "updatedAt": timestamp,
         "trainingRecords": [],
@@ -105,19 +111,27 @@ def set_version_file(version: CustomPetImageVersion, mood: str, item: StorageObj
     setattr(version, storage_column, item.id)
 
 
-def seed_restartable_job(engine, settings, *, lock_until: datetime | None = None, backend_managed: bool = True) -> None:
+def seed_restartable_job(
+    engine,
+    settings,
+    *,
+    lock_until: datetime | None = None,
+    backend_managed: bool = True,
+    owner_id: str = "user-1",
+    job_id: str = "job-1",
+) -> None:
     source = source_png_bytes()
     idle = png_bytes()
     with Session(engine) as session, session.begin():
-        user = seed_snapshot(session)
+        user = seed_snapshot(session, owner_id=owner_id)
         job = CustomPetJob(
-            job_id="job-1",
+            job_id=job_id,
             user_id=user.id,
             status="generating_variants",
             step="generating_variants",
             backend_managed=backend_managed,
-            source_file_id="users/user-1/custom-pets/job-1/source/source.jpg",
-            object_path="users/user-1/custom-pets/job-1/source/source.jpg",
+            source_file_id=f"users/{owner_id}/custom-pets/{job_id}/source/source.jpg",
+            object_path=f"users/{owner_id}/custom-pets/{job_id}/source/source.jpg",
             candidate_version=1,
             mapped_skin="rabbit",
             species_label="rabbit",
@@ -137,7 +151,7 @@ def seed_restartable_job(engine, settings, *, lock_until: datetime | None = None
         job.current_image_version_id = version.id
         source_path = job.source_file_id
         source_object = store_object(session, settings, source_path, source)
-        idle_path = "users/user-1/custom-pets/job-1/candidates/1/idle.png"
+        idle_path = f"users/{owner_id}/custom-pets/{job_id}/candidates/1/idle.png"
         idle_object = store_object(session, settings, idle_path, idle)
         set_version_file(version, "idle", idle_object)
         session.add(CustomPetEntitlement(
@@ -406,6 +420,88 @@ def test_two_workers_claim_the_same_persisted_job_once(settings, engine, tmp_pat
     assert provider.calls == [("feed",), ("cuddle",), ("hungry",)]
 
 
+def test_worker_skips_locked_ineligible_owner_and_sql_filters_lease_retry_backend(settings, engine, tmp_path) -> None:
+    settings.data_dir = tmp_path
+    now = datetime.now(UTC)
+    seed_restartable_job(
+        engine,
+        settings,
+        lock_until=now + timedelta(minutes=5),
+        owner_id="locked-lease-owner",
+        job_id="locked-lease-job",
+    )
+    seed_restartable_job(
+        engine,
+        settings,
+        lock_until=now - timedelta(seconds=1),
+        owner_id="busy-eligible-owner",
+        job_id="busy-eligible-job",
+    )
+    seed_restartable_job(
+        engine,
+        settings,
+        owner_id="future-retry-owner",
+        job_id="future-retry-job",
+    )
+    seed_restartable_job(
+        engine,
+        settings,
+        backend_managed=False,
+        owner_id="imported-owner",
+        job_id="imported-job",
+    )
+    seed_restartable_job(
+        engine,
+        settings,
+        owner_id="eligible-owner",
+        job_id="eligible-job",
+    )
+    with Session(engine) as session, session.begin():
+        jobs = {
+            job.job_id: job
+            for job in session.scalars(select(CustomPetJob)).all()
+        }
+        jobs["locked-lease-job"].created_at = now - timedelta(minutes=4)
+        jobs["busy-eligible-job"].created_at = now - timedelta(minutes=3)
+        jobs["future-retry-job"].created_at = now - timedelta(minutes=2)
+        jobs["future-retry-job"].retry_after = now + timedelta(minutes=5)
+        jobs["imported-job"].created_at = now - timedelta(minutes=1)
+        jobs["eligible-job"].created_at = now
+
+    lock_session = Session(engine)
+    lock_session.scalars(select(User).where(
+        User.openid.in_(("locked-lease-owner", "busy-eligible-owner")),
+    ).with_for_update()).all()
+    provider = ImageProvider()
+    timed_out = False
+    try:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            running = pool.submit(
+                process_pending_jobs, engine, settings, provider=provider, max_jobs=1, now=now,
+            )
+            try:
+                result = running.result(timeout=2)
+            except FutureTimeout:
+                timed_out = True
+                result = None
+            finally:
+                lock_session.rollback()
+            if timed_out:
+                result = running.result(timeout=5)
+    finally:
+        lock_session.close()
+
+    assert timed_out is False, "worker blocked on an ineligible locked owner"
+    assert result is not None and result["processed"] == 1
+    assert provider.calls == [("feed",), ("cuddle",), ("hungry",)]
+    with Session(engine) as session:
+        assert session.get(CustomPetJob, "eligible-job").status == "preview_ready"
+        for job_id in ("locked-lease-job", "busy-eligible-job", "future-retry-job", "imported-job"):
+            job = session.get(CustomPetJob, job_id)
+            assert job.status == "generating_variants"
+            assert job.worker_lock_token == "expired-worker"
+
+
 def test_worker_retries_same_mood_key_after_response_storage_failure(settings, engine, tmp_path, monkeypatch) -> None:
     settings.data_dir = tmp_path
     seed_restartable_job(engine, settings)
@@ -434,8 +530,7 @@ def test_worker_retries_same_mood_key_after_response_storage_failure(settings, e
     assert len(provider.idempotency_keys) == len(set(provider.idempotency_keys)) + 1
 
 
-def seed_deleting_job(engine, settings, job_id: str) -> list[Path]:
-    owner_id = "user-1"
+def seed_deleting_job(engine, settings, job_id: str, *, owner_id: str = "user-1") -> list[Path]:
     paths = [
         f"users/{owner_id}/custom-pets/{job_id}/source/source.jpg",
         f"users/{owner_id}/custom-pets/{job_id}/candidates/1/idle.png",
@@ -469,6 +564,34 @@ def seed_deleting_job(engine, settings, job_id: str) -> list[Path]:
     return [Path(settings.data_dir) / _encoded_object_relative_path(path) for path in paths]
 
 
+def attach_independent_asset_version(engine, job_id: str, *, share_with_live_asset: bool = False) -> int:
+    with Session(engine) as session, session.begin():
+        job = session.get(CustomPetJob, job_id)
+        assert job is not None
+        idle_path = f"users/{session.get(User, job.user_id).openid}/custom-pets/{job_id}/candidates/1/idle.png"
+        idle_object = session.scalar(select(StorageObject).where(StorageObject.object_path == idle_path))
+        assert idle_object is not None
+        version = CustomPetImageVersion(user_id=job.user_id, job_id=None, version=9)
+        session.add(version)
+        session.flush()
+        set_version_file(version, "idle", idle_object)
+        job.current_image_version_id = version.id
+        session.add(CustomPetAsset(
+            asset_id=job_id,
+            user_id=job.user_id,
+            image_version_id=version.id,
+            ai_generated=True,
+        ))
+        if share_with_live_asset:
+            session.add(CustomPetAsset(
+                asset_id=f"live-{job_id}",
+                user_id=job.user_id,
+                image_version_id=version.id,
+                ai_generated=True,
+            ))
+        return version.id
+
+
 def test_delete_prefix_with_underscore_preserves_similar_other_path(settings, engine, tmp_path) -> None:
     settings.data_dir = tmp_path
     paths = seed_deleting_job(engine, settings, "job_test")
@@ -479,7 +602,7 @@ def test_delete_prefix_with_underscore_preserves_similar_other_path(settings, en
 
     result = process_pending_jobs(engine, settings, provider=None, max_jobs=1)
 
-    assert result["deleted"] == 1
+    assert result["deleted"] == 1, result
     assert all(not path.exists() for path in paths)
     assert sibling_file.is_file()
     with Session(engine) as session:
@@ -487,6 +610,51 @@ def test_delete_prefix_with_underscore_preserves_similar_other_path(settings, en
         assert job.status == "deleted"
         assert session.scalar(select(StorageObject).where(StorageObject.object_path == sibling)) is not None
         assert session.scalar(select(CustomPetImageVersion).where(CustomPetImageVersion.job_id == "job_test")) is None
+
+
+def test_delete_removes_independent_historical_asset_version_before_storage_rows(settings, engine, tmp_path) -> None:
+    settings.data_dir = tmp_path
+    paths = seed_deleting_job(engine, settings, "job-independent-version")
+    independent_version_id = attach_independent_asset_version(engine, "job-independent-version")
+
+    result = process_pending_jobs(engine, settings, provider=None, max_jobs=1)
+
+    assert result["deleted"] == 1, result
+    assert all(not path.exists() for path in paths)
+    with Session(engine) as session:
+        assert session.get(CustomPetJob, "job-independent-version").status == "deleted"
+        assert session.get(CustomPetAsset, "job-independent-version") is None
+        assert session.get(CustomPetImageVersion, independent_version_id) is None
+        assert session.scalar(select(StorageObject).where(
+            StorageObject.object_path == "users/user-1/custom-pets/job-independent-version/candidates/1/idle.png",
+        )) is None
+
+
+def test_delete_preserves_shared_historical_version_and_live_asset_files(settings, engine, tmp_path) -> None:
+    settings.data_dir = tmp_path
+    paths = seed_deleting_job(engine, settings, "job-shared-version")
+    independent_version_id = attach_independent_asset_version(
+        engine, "job-shared-version", share_with_live_asset=True,
+    )
+
+    result = process_pending_jobs(engine, settings, provider=None, max_jobs=1)
+
+    assert result["deleted"] == 1
+    assert not paths[0].exists()
+    assert paths[1].is_file()
+    with Session(engine) as session:
+        version = session.get(CustomPetImageVersion, independent_version_id)
+        live_asset = session.get(CustomPetAsset, "live-job-shared-version")
+        assert session.get(CustomPetAsset, "job-shared-version") is None
+        assert version is not None
+        assert version.idle_file_ref == "users/user-1/custom-pets/job-shared-version/candidates/1/idle.png"
+        assert live_asset.image_version_id == independent_version_id
+        assert session.scalar(select(StorageObject).where(
+            StorageObject.object_path == version.idle_file_ref,
+        )) is not None
+        assert session.scalar(select(CustomPetImageVersion).where(
+            CustomPetImageVersion.job_id == "job-shared-version",
+        )) is None
 
 
 def test_delete_keeps_deleting_state_and_mapping_until_unlink_can_retry(settings, engine, tmp_path, monkeypatch) -> None:

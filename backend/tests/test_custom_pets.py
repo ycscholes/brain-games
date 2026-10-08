@@ -302,6 +302,50 @@ def test_submit_reserves_three_hundred_points_once_after_owner_bound_upload(sett
     assert uploaded_path.stat().st_mode & 0o777 == 0o600
 
 
+def test_expired_upload_intent_is_retired_before_replacement(settings, engine, pet_client) -> None:
+    enable_test_ai(settings)
+    seed_snapshot(engine)
+    expired_at = datetime.now(UTC) - timedelta(minutes=31)
+    with Session(engine) as session, session.begin():
+        expired_job = add_job(
+            session,
+            "expired-upload-intent",
+            status="upload_intent",
+            settlement_status="unreserved",
+            reserved_points=0,
+            backend_managed=True,
+        )
+        expired_job.upload_intent_expires_at = expired_at
+        expired_job.created_at = expired_at - timedelta(minutes=1)
+        expired_job.updated_at = expired_job.created_at
+    client, token = pet_client
+
+    response = client.post(
+        "/api/custom-pets",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"action": "createUploadIntent"},
+    )
+
+    assert response.status_code == 200, response.text
+    new_job_id = response.json()["data"]["jobId"]
+    with Session(engine) as session:
+        expired_job = session.get(CustomPetJob, "expired-upload-intent")
+        new_job = session.get(CustomPetJob, new_job_id)
+        assert expired_job is not None
+        assert expired_job.status == expired_job.step == "cancelled"
+        assert expired_job.settlement_status == "unreserved"
+        assert new_job is not None
+        assert new_job.status == new_job.step == "upload_intent"
+        active_jobs = session.scalars(select(CustomPetJob).where(
+            CustomPetJob.user_id == expired_job.user_id,
+            CustomPetJob.backend_managed.is_(True),
+            CustomPetJob.status.in_(
+                ("upload_intent", "uploaded", "analyzing", "generating_idle", "generating_variants", "validating", "rerolling", "deleting")
+            ),
+        )).all()
+        assert [job.job_id for job in active_jobs] == [new_job_id]
+
+
 def test_submit_rejects_a_source_that_has_no_uploaded_storage_object(settings, engine, pet_client) -> None:
     enable_test_ai(settings)
     seed_snapshot(engine)

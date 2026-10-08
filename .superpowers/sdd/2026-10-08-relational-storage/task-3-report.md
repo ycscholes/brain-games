@@ -49,3 +49,22 @@ git diff --check
 ```
 
 No live AI provider, cloud storage, production database, or deployment was used. There are no known implementation concerns from the focused suite.
+
+## Review round 1
+
+Addressed all three Important findings from `task-3-review.md`:
+
+- Expired `upload_intent` rows are changed to historical `cancelled` rows inside the owner-locked creation transaction before the replacement is inserted. The row remains for history and no longer collides with the active-job partial unique index. `test_expired_upload_intent_is_retired_before_replacement` exercises the real API against that PostgreSQL index.
+- Deletion now resolves candidate versions against every remaining asset/job version reference and preserves raw file refs and source-file references. It removes an independent historical version only when no other job or live asset uses it. Storage objects are deleted only after surviving version/storage references are checked and all database deletions flush successfully; physical unlink happens afterward while the owner/job transaction remains locked. `test_delete_removes_independent_historical_asset_version_before_storage_rows` covers orphan cleanup, and `test_delete_preserves_shared_historical_version_and_live_asset_files` confirms a shared live asset retains its version, raw file ref, storage row, and physical file.
+- Worker selection now filters status, backend ownership (except deletion), lease expiry, and retry eligibility in SQL. It locks at most one candidate owner using `FOR UPDATE ... SKIP LOCKED`, then takes/reasserts the owner lock before the job row lock and revalidates all eligibility predicates. `test_worker_skips_locked_ineligible_owner_and_sql_filters_lease_retry_backend` holds the first ineligible owner and a second otherwise-eligible owner locked, places future retry/lease and imported jobs ahead of a ready job, and checks the ready job completes without waiting.
+
+The four new regressions failed before the fixes: the real upload-intent route returned 500; both historical-version deletion cases remained in retry state; and worker selection timed out behind the locked first owner. After the fixes, the required API, worker, transaction, and schema suite passed:
+
+```text
+.venv/bin/python -m pytest tests/test_custom_pet_image_versions.py tests/test_custom_pets.py tests/test_worker.py tests/test_transactions.py tests/test_relational_schema.py -q --tb=short
+48 passed in 5.23s
+```
+
+As in the earlier run, this command was invoked through a Python wrapper from `backend/` that privately reads and validates the loopback `cici_migration_test*` URL, sets `TEST_DATABASE_URL`, and never prints the URL. The test engine uses `hide_parameters=True`.
+
+The separate Minor note about advancing the snapshot timestamp on refunds remains for final triage; it was outside this three-finding fix round.

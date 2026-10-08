@@ -11,6 +11,7 @@ from typing import Any
 
 from sqlalchemy import or_, select
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import ai_provider
@@ -107,6 +108,22 @@ def _load_job(session: Session, job_id: str, *, lock: bool = False) -> CustomPet
     return session.scalar(query)
 
 
+def _claim_candidate_query(*, now: datetime, allowed_statuses: tuple[str, ...]):
+    return (
+        select(CustomPetJob.job_id, User.openid)
+        .join(User, User.id == CustomPetJob.user_id)
+        .where(
+            CustomPetJob.status.in_(allowed_statuses),
+            or_(CustomPetJob.status == "deleting", CustomPetJob.backend_managed.is_(True)),
+            or_(CustomPetJob.worker_lock_until.is_(None), CustomPetJob.worker_lock_until <= now),
+            or_(CustomPetJob.retry_after.is_(None), CustomPetJob.retry_after <= now),
+        )
+        .order_by(CustomPetJob.created_at, CustomPetJob.job_id)
+        .limit(1)
+        .with_for_update(of=User, skip_locked=True)
+    )
+
+
 def _claim_next_job(
     session_factory: Any,
     settings: Any,
@@ -117,31 +134,27 @@ def _claim_next_job(
     allowed = ACTIVE_WORK_STATUSES if allow_generation else ("deleting",)
     lease_seconds = int(getattr(settings, "worker_lease_seconds", 360))
     with session_factory() as session, session.begin():
-        candidates = session.execute(
-            select(CustomPetJob.job_id, User.openid)
-            .join(User, User.id == CustomPetJob.user_id)
-            .where(CustomPetJob.status.in_(allowed))
-            .order_by(CustomPetJob.created_at, CustomPetJob.job_id)
-        ).all()
-        for job_id, owner_id in candidates:
-            # Every writer takes the owner lock before touching the job row.
-            lock_user(session, owner_id)
-            job = _load_job(session, job_id, lock=True)
-            if job is None or job.status not in allowed:
-                continue
-            if job.status != "deleting" and not job.backend_managed:
-                continue
-            if job.worker_lock_until is not None and job.worker_lock_until > now:
-                continue
-            if job.retry_after is not None and job.retry_after > now:
-                continue
-            token = uuid.uuid4().hex
-            job.worker_lock_token = token
-            job.worker_lock_until = now + timedelta(seconds=lease_seconds)
-            job.updated_at = now
-            session.flush()
-            return job.job_id, token
-    return None
+        candidate = session.execute(_claim_candidate_query(now=now, allowed_statuses=allowed)).first()
+        if candidate is None:
+            return None
+        job_id, owner_id = candidate
+        # The candidate query locks this owner with SKIP LOCKED; reassert owner-before-job order.
+        lock_user(session, owner_id)
+        job = get_owned_job(session, owner_id, job_id, lock=True)
+        if (
+            job is None
+            or job.status not in allowed
+            or (job.status != "deleting" and not job.backend_managed)
+            or (job.worker_lock_until is not None and job.worker_lock_until > now)
+            or (job.retry_after is not None and job.retry_after > now)
+        ):
+            return None
+        token = uuid.uuid4().hex
+        job.worker_lock_token = token
+        job.worker_lock_until = now + timedelta(seconds=lease_seconds)
+        job.updated_at = now
+        session.flush()
+        return job.job_id, token
 
 
 def _update_claimed_task(
@@ -486,51 +499,105 @@ def _delete_job_files(session_factory: Any, settings: Any, job_id: str, token: s
             if job.worker_lock_token != token or job.status != "deleting":
                 raise WorkerClaimLost()
             objects = session.scalars(query).all()
-            paths = [_resolve_storage_file(settings, item) for item in objects]
-            job.worker_lock_until = datetime.now(UTC) + timedelta(seconds=int(getattr(settings, "worker_lease_seconds", 360)))
-    except (OSError, ValueError):
-        _release_deletion_claim(session_factory, job_id, owner_id, token)
-        return False
-
-    try:
-        for path in paths:
-            path.unlink(missing_ok=True)
-    except OSError:
-        _release_deletion_claim(session_factory, job_id, owner_id, token)
-        return False
-
-    try:
-        with session_factory() as session, session.begin():
-            lock_user(session, owner_id)
-            job = get_owned_job(session, owner_id, job_id, lock=True)
-            if job is None or job.worker_lock_token != token or job.status != "deleting":
-                raise WorkerClaimLost()
-            objects = session.scalars(query).all()
-            if any(_resolve_storage_file(settings, item).exists() for item in objects):
-                raise OSError("custom pet file cleanup is incomplete")
             asset = session.get(CustomPetAsset, job_id)
-            if asset:
-                session.delete(asset)
+            candidate_version_ids = set(session.scalars(
+                select(CustomPetImageVersion.id).where(CustomPetImageVersion.job_id == job_id)
+            ).all())
+            candidate_version_ids.update(
+                version_id
+                for version_id in (job.current_image_version_id, job.previous_image_version_id, asset.image_version_id if asset else None)
+                if version_id is not None
+            )
+            candidate_versions = session.scalars(
+                select(CustomPetImageVersion).where(CustomPetImageVersion.id.in_(candidate_version_ids))
+            ).all() if candidate_version_ids else []
+
+            externally_referenced_versions = set(session.scalars(
+                select(CustomPetAsset.image_version_id).where(CustomPetAsset.asset_id != job_id)
+            ).all())
+            for current_version_id, previous_version_id in session.execute(
+                select(CustomPetJob.current_image_version_id, CustomPetJob.previous_image_version_id)
+                .where(CustomPetJob.job_id != job_id)
+            ).all():
+                externally_referenced_versions.update(
+                    version_id for version_id in (current_version_id, previous_version_id) if version_id is not None
+                )
+            versions_to_delete = [
+                version for version in candidate_versions
+                if version.id not in externally_referenced_versions
+            ]
+
             job.current_image_version_id = None
             job.previous_image_version_id = None
+            job.source_file_id = None
+            if asset:
+                session.delete(asset)
             session.flush()
-            versions = session.scalars(select(CustomPetImageVersion).where(CustomPetImageVersion.job_id == job_id)).all()
-            for image_version in versions:
+            for image_version in versions_to_delete:
                 session.delete(image_version)
             session.flush()
-            for item in objects:
+
+            version_columns = [
+                getattr(CustomPetImageVersion, file_column)
+                for file_column, _ in IMAGE_MOOD_COLUMNS.values()
+            ] + [
+                getattr(CustomPetImageVersion, storage_column)
+                for _, storage_column in IMAGE_MOOD_COLUMNS.values()
+            ]
+            remaining_mappings = session.execute(select(*version_columns)).all()
+            retained_file_refs = {
+                value for row in remaining_mappings[:len(IMAGE_MOOD_COLUMNS)]
+                for value in row if isinstance(value, str) and value
+            }
+            retained_storage_ids = {
+                value for row in remaining_mappings[len(IMAGE_MOOD_COLUMNS):]
+                for value in row if value is not None
+            }
+            retained_file_refs.update(
+                value for value in session.scalars(
+                    select(CustomPetAsset.source_file_id).where(CustomPetAsset.source_file_id.is_not(None))
+                ).all() if isinstance(value, str) and value
+            )
+            retained_file_refs.update(
+                value for value in session.scalars(
+                    select(CustomPetJob.source_file_id).where(
+                        CustomPetJob.job_id != job_id,
+                        CustomPetJob.source_file_id.is_not(None),
+                    )
+                ).all() if isinstance(value, str) and value
+            )
+            for file_ref in tuple(retained_file_refs):
+                try:
+                    retained_file_refs.add(_decode_cloudbase_file_id(file_ref))
+                except ValueError:
+                    continue
+
+            objects_to_delete = [
+                item for item in objects
+                if item.id not in retained_storage_ids
+                and item.object_path not in retained_file_refs
+                and item.legacy_file_id not in retained_file_refs
+            ]
+            paths_to_delete = [_resolve_storage_file(settings, item) for item in objects_to_delete]
+            for item in objects_to_delete:
                 session.delete(item)
+            session.flush()
+
+            for path in paths_to_delete:
+                path.unlink(missing_ok=True)
+            if any(path.exists() for path in paths_to_delete):
+                raise OSError("custom pet file cleanup is incomplete")
+
             now = datetime.now(UTC)
             job.status = "deleted"
             job.step = "deleted"
-            job.source_file_id = None
             job.worker_lock_token = None
             job.worker_lock_until = None
             job.retry_after = None
             job.traits = None
             job.updated_at = now
             session.flush()
-    except (OSError, ValueError):
+    except (IntegrityError, OSError, ValueError):
         _release_deletion_claim(session_factory, job_id, owner_id, token)
         return False
     return True

@@ -131,21 +131,23 @@ def _create_upload_intent(session: Session, owner_id: str, settings: Any) -> dic
     if _generation_count(entitlement) >= MAX_CUSTOM_PET_GENERATIONS:
         raise HTTPException(status_code=409, detail="自定义宠物生成次数已用完")
 
+    now = datetime.now(UTC)
     active_jobs = session.scalars(
         select(CustomPetJob).where(
             CustomPetJob.user_id == user.id,
             CustomPetJob.status.in_(ACTIVE_STATUSES),
-        )
+        ).with_for_update()
     ).all()
-    if any(
-        not (job.status == "upload_intent" and _expired_upload_intent(job.upload_intent_expires_at))
-        for job in active_jobs
-    ):
+    for active_job in active_jobs:
+        if active_job.status == "upload_intent" and _expired_upload_intent(active_job.upload_intent_expires_at):
+            active_job.status = "cancelled"
+            active_job.step = "cancelled"
+            active_job.updated_at = now
+            continue
         raise HTTPException(status_code=409, detail="custom pet task already active")
 
     if _decimal(pet_data.get("balance")) < CUSTOM_PET_PRICE:
         raise HTTPException(status_code=409, detail="insufficient pet points")
-    now = datetime.now(UTC)
     job_id = f"custom_pet_job_{uuid.uuid4().hex}"
     object_path = f"users/{owner_id}/custom-pets/{job_id}/source/source.jpg"
     job = CustomPetJob(
