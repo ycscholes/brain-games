@@ -1,6 +1,6 @@
 # 关系型存储本地验收
 
-状态：0001 本地迁移、数据校验、服务启动及普通微信开发者工具客户端验收于 2026-10-08 至 2026-10-09 完成。2026-10-09 的最终修复已在隔离 PostgreSQL 通过完整 backend gate；live 仍为 0001，后续升级因待决的积分账目差额暂停。
+状态：0001 本地迁移、数据校验、服务启动及普通微信开发者工具客户端验收于 2026-10-08 至 2026-10-09 完成。2026-10-09 最终修复通过完整 backend gate 后，已完成受保护备份、隔离副本演练、明确授权的积分转移、live 0002 升级及 API/worker 重启。新的 native 客户端冷读验收待本轮跟进执行；既有 0001 截图仍只代表历史验收。
 
 本记录只覆盖本机 loopback PostgreSQL `brain_games_local`。它不证明生产数据库、云端部署、微信公众平台配置或真机状态。
 
@@ -10,9 +10,21 @@
 
 隔离 loopback PostgreSQL 完整 backend gate 为 168 项通过，未跳过数据库用例。其中包括从已应用的 0001 升级到 0002、空 legacy 导入、直接备份恢复到最新 revision、多个义务合计、额外 0.25 held、终态兼容和账户缺失/非正预留阻断。完整验证没有对 live 库执行迁移。
 
-对当前 `brain_games_local` 的重复读只读资格检查确认数据库仍在 `0001_relational_storage`。可用于执行 0002 的积极预留金额、账户存在性、数值有限性及活动任务唯一索引条件均通过；但一名所有者的两个可取消 `preview_ready/reserved` 任务合计超过 held，迁移前置检查因此阻断。原始 CloudBase 备份也保留了同一差额。未执行自动补账、退款、停服、升级或重启；本波次未创建新的关系库/文件备份，原始备份及验收截图保持原样。先完成明确的账务处理决策，再冻结客户端和本地服务、创建新的受保护备份、独立演练并比较当前关系数据 DTO 与文件哈希，最后才可升级 live 至 0002。
+最终修复代码波次的只读审计发现：数据库当时仍在 `0001_relational_storage`，一名所有者的两个可取消 `preview_ready/reserved` 任务合计超过 held；live 升级和账务更改均留待明确决策。原始 CloudBase 备份也保留该差额。以下“2026-10-09 live 跟进”记录之后完成的授权操作；先前备份与客户端截图均保持原样。
 
-本波次结束时只读核对了既有本地进程：API PID 57191、worker PID 76518，二者均为该仓库 `backend/` 工作目录下的 Python 进程；API `GET /healthz` 返回 200。没有停止或重启它们。原 0001 版 native 客户端截图继续作为历史验收证据，不代表新 0002 代码已通过 native 客户端验收。
+最终修复代码波次结束时只读核对的 API PID `57191`、worker PID `76518` 及其 `/healthz` 结果，是之后停服前的历史状态；它们已在跟进操作中停止并替换。
+
+## 2026-10-09 live 0002 跟进
+
+在关闭 WeChat Developer Tools 小程序项目、确认 API PID `57191` 和 worker PID `76518` 均已停止后，重新核对 loopback `brain_games_local`：schema 为 `0001_relational_storage`，没有其他数据库会话或打开事务。随后在被 Git 忽略的 `tmp/relational-storage-acceptance/followup-relational-before-0002-20261009T023756Z/` 建立新的受保护关系库与文件备份，原始 `primary-backup/` 和 CloudBase 导出均未改写。数据库 dump 可由 `pg_restore --list` 读取，SHA-256 为 `80928b670555a1e76747f0233059f9a26dcc09727349ef4f1da70b41ef3d91c1`；存储归档含 280 个文件、143,711,352 字节，SHA-256 为 `c2882225dda83cc13503b80cc2c2fba409b262fa7ab10b524a0c47d620195d77`。备份目录权限为 `0700`，文件为 `0600`。
+
+备份已恢复到 allowlisted loopback clone `cici_migration_test_followup_20261009T024029Z`。clone 从 `0001_relational_storage` 开始；在 clone 中按授权条件转移 300 可用积分至 held 后，两项预览任务仍保持原 DTO，账户总额保持 4234，随后显式升级到 0002。对比所有者业务 DTO 和存储文件哈希，除目标账户的 available/held 数值及所有者 `updatedAt` 外没有业务数据变化；schema 升级前后所有关系行及 280 个文件哈希均相同。direct restore 证据来自本次关系库 dump 与存储归档的独立克隆恢复；没有把旧 CloudBase 导出当作该恢复来源，也没有声称其原始 `app.restore` 格式校验通过。
+
+live 处理前再次确认 API 和 worker 已停止、数据库没有其他会话或事务，并在单一锁定事务中要求目标仍精确为 available/held `3934/300`，两项 `preview_ready/reserved` 非托管任务仍合计 600，且没有其他缺账户或 under-held 的未结义务。该事务只将 300 从 available 转入 held，并推进所有者 `updatedAt`；结果为 `3634/600`，总额保持 4234，任务 DTO 未改变，600 的未结义务现由 held 覆盖。没有退款、删除或改写任务状态。
+
+随后对 live 显式执行 Alembic `upgrade head`，schema 从 `0001_relational_storage` 到 `0002_relational_storage_guards`，`Database.create_schema()` 校验通过。迁移 DDL 前后对 13 张 public/legacy archive 表的行指纹完全一致；`DATA_DIR/storage/` 下 280 个文件的哈希也完全一致。升级后全局检查显示未结义务为正、账户存在且总额不超过 held。API 和 worker 使用相同 backend 设置重新启动；API PID 为 `58948`，`GET /healthz` 返回 HTTP 200，worker PID 为 `58949` 且进程运行中；新的 PID 文件和日志权限为 `0600`。WeChat 项目仍关闭，待本记录更新后由控制器执行 native 客户端冷读，确认首页和设置页显示 3634/600 后才允许后续设置同步。
+
+跟进摘要及行/文件指纹位于私有目录 `tmp/relational-storage-acceptance/live-account-repair-20261009T/`；备份和证据包含本地用户数据，不纳入 Git。原始 CloudBase 导出未参与 live 导入；该旧导出的只读解析还发现独立的历史格式字段/引用问题，因此本次验证不表示该导出可直接 restore。
 
 ## 迁移前备份与演练
 
