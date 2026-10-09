@@ -73,7 +73,7 @@ API 的 `GET /healthz` 会通过一次数据库查询检查服务可用性。H5 
 
 迁移在一个 PostgreSQL 事务中执行 Alembic DDL、关系数据导入、全部用户快照 DTO 语义比对、文件哈希检查、旧表归档和版本号更新。任何校验或归档步骤失败会回滚表结构、导入数据、归档移动及版本戳。成功后，旧表位于 `legacy_archive`；`verify` 从归档数据重新比较快照、任务、权益、素材、文件索引与磁盘对象。再次执行迁移会拒绝重跑。服务启动遇到未版本化旧库时会失败并要求显式迁移，不会静默建表或转换数据。
 
-关系库后续版本使用 Alembic 的版本链。先暂停写入并验证新的关系库与 `DATA_DIR/storage/` 备份，再从 `backend/` 执行 `.venv/bin/alembic upgrade head`；不要对已迁移库重跑 legacy `migrate`。当前 head 为 `0002_relational_storage_guards`：待删除任务不占用生成队列的部分唯一索引；处于非终态且结算标记为 `reserved` 的任务必须有正数预留额。独立版本升级保留原业务行，启动校验要求数据库已到当前 head。空库 legacy 导入和直接备份恢复则在同一事务内应用完整版本链。
+关系库后续版本使用 Alembic 的版本链。先暂停写入并验证新的关系库与 `DATA_DIR/storage/` 备份，再从 `backend/` 执行 `.venv/bin/alembic upgrade head`；不要对已迁移库重跑 legacy `migrate`。当前 head 为 `0002_relational_storage_guards`：待删除任务不占用生成队列的部分唯一索引；处于非终态且结算标记为 `reserved` 的任务必须有正数预留额。这个正数检查是单行约束；Alembic 对已有关系库的独立升级不会运行 legacy 导入预检，也不能以 DDL 表达跨行义务总和。因此每次升级前还必须单独执行只读的按账户聚合审计：统计所有非终态 `reserved` 任务（包括 `backend_managed=false` 历史任务），确认预留额均为正、账户存在且总额不超过 held；任何违规都应先暂停升级并按业务授权处理。独立版本升级保留原业务行，启动校验要求数据库已到当前 head。空库 legacy 导入和直接备份恢复则在同一事务内应用完整版本链。
 
 原 CloudBase 备份导入由 `app.restore` 直接映射到关系表，不会写入通用 JSON 文档表。仅支持的四个业务集合及可识别字段会被导入；未知集合、字段或不合法值会停止 dry-run/restore。目标数据库和存储目录必须为空。快照以 `openid` 作为业务身份；缺失或不同的外层 `_id` 仅作历史技术元数据，备份源文件保持不变，若从旧表迁移则完整保存在归档行中。延续有效的原始任务引用；悬空宠物引用保留在 `pet_id`，只有同一所有者的宠物确实存在时才填写 `resolved_pet_id`。文件引用按原始 file ID、Storage 路径或解码后的 `cloud://` 路径解析到 `storage_objects`，同时保留原始引用值。没有任务的历史素材图片使用独立、不可变的图片版本；只在任务候选与素材引用完全一致时共享任务版本。
 
@@ -85,7 +85,7 @@ Task 5 的停服、最终备份、迁移、校验及服务切换命令：先完�
 
 2026-10-09 已由普通微信开发者工具完成真实 code 登录、客户端读取/同步、首页/记录/宠物页及本地素材显示检查；方法、状态码、页面结果和脱敏证据路径见[验收文档](relational-storage-acceptance.md)。这仅证明本地客户端连接本地关系库 API。真机、生产数据库、生产 Compose、部署、平台审核和发布均未执行。
 
-2026-10-09 的最终修复波次新增了 `0002_relational_storage_guards`，并在隔离 PostgreSQL 上验证 0001→0002 升级、空库导入、直接备份恢复和完整 backend 测试（168 项通过，无数据库用例跳过）。后续经明确授权，在新建受保护备份和 allowlisted clone 演练后，将 live `brain_games_local` 的 300 可用积分转为 held，以覆盖两项合计 600 的现存未结任务；总积分保持 4234，任务状态未变。live 随后显式升级到 `0002_relational_storage_guards`，全部关系行及 280 个存储文件在 DDL 前后保持一致，API/worker 使用相同设置重启且 API 健康检查返回 200。备份、聚合审计和验收边界见[关系存储验收记录](relational-storage-acceptance.md)；新的 native 客户端冷读仍待完成。生产数据库、Compose、设备和发布不在此次本地跟进范围内。
+2026-10-09 的最终修复波次新增了 `0002_relational_storage_guards`，并在隔离 PostgreSQL 上验证 0001→0002 升级、空库导入、直接备份恢复和完整 backend 测试（168 项通过，无数据库用例跳过）。后续经明确授权，在新建受保护备份和 allowlisted clone 演练后，将 live `brain_games_local` 的 300 可用积分转为 held，以覆盖两项合计 600 的现存未结任务；总积分保持 4234，任务状态未变。live 随后显式升级到 `0002_relational_storage_guards`，全部关系行及 280 个存储文件在 DDL 前后保持一致，API/worker 使用相同设置重启且 API 健康检查返回 200。随后在普通微信开发者工具中完成当前 0002 客户端冷读和两次设置同步，证据及认证会话边界见[关系存储验收记录](relational-storage-acceptance.md)。本地只读审计确认 3634 available、600 held、两项未结义务合计 600。生产数据库、Compose、真机和发布不在此次本地跟进范围内。
 
 ## 备份验证与恢复
 
