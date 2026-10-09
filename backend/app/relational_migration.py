@@ -43,7 +43,7 @@ from app.user_repository import load_user_snapshot
 
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
-EXPECTED_SCHEMA_VERSION = "0001_relational_storage"
+EXPECTED_SCHEMA_VERSION = "0002_relational_storage_guards"
 LEGACY_TABLES = ("cloud_documents", "cloud_storage_objects")
 BUSINESS_TABLES = (
     "users", "user_settings", "pet_accounts", "training_records", "pets", "sticker_reward_claims",

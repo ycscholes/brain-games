@@ -256,6 +256,11 @@ class CustomPetJob(Base):
             "settlement_status IN ('unreserved', 'reserved', 'spent', 'released')",
             name="ck_custom_pet_jobs_settlement_status",
         ),
+        CheckConstraint(
+            "settlement_status <> 'reserved' OR status IN ('cancelled', 'adopted', 'deleting', 'deleted') "
+            "OR reserved_points > 0",
+            name="ck_custom_pet_jobs_unpaid_reservation_positive",
+        ),
         CheckConstraint("traits IS NULL OR jsonb_typeof(traits) = 'object'", name="ck_custom_pet_jobs_traits_object"),
         CheckConstraint(
             "jsonb_typeof(attempts_by_step) = 'object' AND NOT jsonb_path_exists("
@@ -277,7 +282,7 @@ class CustomPetJob(Base):
             postgresql_where=text(
                 "backend_managed IS TRUE AND status IN "
                 "('upload_intent', 'uploaded', 'analyzing', 'generating_idle', "
-                "'generating_variants', 'validating', 'rerolling', 'deleting')"
+                "'generating_variants', 'validating', 'rerolling')"
             ),
         ),
     )

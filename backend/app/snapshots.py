@@ -164,9 +164,6 @@ def validate_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
             raise ValueError(f"snapshot.petData.{balance_key} must be a number")
         if not math.isfinite(balance) or balance < 0 or balance > MAX_BALANCE:
             raise ValueError(f"snapshot.petData.{balance_key} is outside the allowed range")
-    if pet_data.get("reservedBalance", 0) > pet_data.get("balance", 0):
-        raise ValueError("snapshot.petData.reservedBalance cannot exceed balance")
-
     app_settings = snapshot["appSettings"]
     for key in ("soundEnabled", "musicEnabled", "vibrationEnabled", "reducedMotion", "onboardingCompleted", "privacyAccepted"):
         if key in app_settings and not isinstance(app_settings[key], bool):

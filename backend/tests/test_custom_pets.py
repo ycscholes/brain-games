@@ -705,6 +705,72 @@ def test_fractional_balances_survive_submit_and_cancel(settings, engine, pet_cli
         assert account.reserved_balance == Decimal("0.25")
 
 
+def _seed_adopted_pets(engine, count: int) -> list[str]:
+    now = datetime.now(UTC)
+    pets = []
+    job_ids = []
+    with Session(engine) as session, session.begin():
+        user = ensure_user(session, "user-1")
+        for index in range(count):
+            job_id = f"adopted-{index}"
+            pet_id = f"pet-{index}"
+            job = add_job(
+                session,
+                job_id,
+                status="adopted",
+                settlement_status="spent",
+                backend_managed=True,
+            )
+            job.pet_id = pet_id
+            job.resolved_pet_id = pet_id
+            session.add(CustomPetAsset(
+                asset_id=job_id,
+                user_id=user.id,
+                image_version_id=job.current_image_version_id,
+                template_skin="rabbit",
+                ai_generated=True,
+                created_at=now,
+                updated_at=now,
+            ))
+            pets.append({
+                "id": pet_id,
+                "name": f"小雨{index}",
+                "skin": "rabbit",
+                "status": "alive",
+                "hunger": 100,
+                "level": 1,
+                "experience": 0,
+                "createdAt": now.isoformat(),
+                "lastUpdated": now.isoformat(),
+                "deathTime": None,
+                "assetRef": {"kind": "custom", "templateSkin": "rabbit", "customAssetId": job_id},
+            })
+            job_ids.append(job_id)
+        write_user_snapshot(session, "user-1", snapshot(balance=1000, pets=pets))
+    return job_ids
+
+
+def test_deleting_two_adopted_pets_during_new_upload_intent_queues_both(settings, engine, pet_client) -> None:
+    enable_test_ai(settings)
+    _seed_adopted_pets(engine, 2)
+    client, token = pet_client
+    headers = {"Authorization": f"Bearer {token}"}
+    intent = client.post("/api/custom-pets", headers=headers, json={"action": "createUploadIntent"})
+    assert intent.status_code == 200, intent.text
+    new_job_id = intent.json()["data"]["jobId"]
+
+    first = client.post("/api/custom-pets", headers=headers, json={"action": "delete", "petId": "pet-0"})
+    second = client.post("/api/custom-pets", headers=headers, json={"action": "delete", "petId": "pet-1"})
+
+    assert first.status_code == second.status_code == 200
+    assert first.json()["data"]["task"]["status"] == "deleting"
+    assert second.json()["data"]["task"]["status"] == "deleting"
+    with Session(engine) as session:
+        assert session.get(CustomPetJob, new_job_id).status == "upload_intent"
+        assert session.get(CustomPetJob, "adopted-0").status == "deleting"
+        assert session.get(CustomPetJob, "adopted-1").status == "deleting"
+
+
 def test_exact_three_hundred_point_balance_can_be_reserved_and_refunded(settings, engine, pet_client) -> None:
     enable_test_ai(settings)
     seed_snapshot(engine, snapshot(balance=300, reserved=0))
@@ -731,3 +797,38 @@ def test_exact_three_hundred_point_balance_can_be_reserved_and_refunded(settings
         account = session.scalar(select(PetAccount))
         assert account.balance == Decimal(300)
         assert account.reserved_balance == Decimal(0)
+
+
+@pytest.mark.parametrize(
+    ("balance", "reserved"),
+    [(300, 0), (500.75, 0.25)],
+)
+def test_reserved_balance_snapshot_can_sync_after_custom_pet_submission(
+    settings, engine, pet_client, balance: int | float, reserved: int | float,
+) -> None:
+    enable_test_ai(settings)
+    seed_snapshot(engine, snapshot(balance=balance, reserved=reserved))
+    client, token = pet_client
+    headers = {"Authorization": f"Bearer {token}"}
+
+    intent = client.post("/api/custom-pets", headers=headers, json={"action": "createUploadIntent"}).json()["data"]
+    uploaded = client.post("/api/files/upload", headers=headers, data={"jobId": intent["jobId"]}, files={
+        "file": ("source.png", png_bytes(), "image/png"),
+    })
+    assert uploaded.status_code == 200
+    submitted = client.post("/api/custom-pets", headers=headers, json={
+        "action": "submit", "jobId": intent["jobId"], "sourceFileId": uploaded.json()["fileID"],
+    })
+    assert submitted.status_code == 200, submitted.text
+
+    incoming = client.get("/api/user-data", headers=headers).json()["snapshot"]
+    assert incoming["petData"]["balance"] == pytest.approx(float(balance) - 300)
+    assert incoming["petData"]["reservedBalance"] == pytest.approx(float(reserved) + 300)
+    incoming["appSettings"]["soundEnabled"] = not incoming["appSettings"]["soundEnabled"]
+    synced = client.post("/api/user-data", headers=headers, json={"snapshot": incoming})
+
+    assert synced.status_code == 200, synced.text
+    current = client.get("/api/user-data", headers=headers).json()["snapshot"]
+    assert current["appSettings"]["soundEnabled"] == incoming["appSettings"]["soundEnabled"]
+    assert current["petData"]["balance"] == pytest.approx(float(balance) - 300)
+    assert current["petData"]["reservedBalance"] == pytest.approx(float(reserved) + 300)

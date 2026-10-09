@@ -632,3 +632,122 @@ def test_custom_pet_reserved_points_reject_non_finite_values_in_postgresql(relat
                 updated_at=now,
             ))
             session.flush()
+
+
+def test_actionable_reserved_jobs_require_positive_amount_but_terminal_markers_are_preserved(relational_engine) -> None:
+    now = datetime.now(UTC)
+    with Session(relational_engine.engine) as session, session.begin():
+        user = models.User(openid="reservation-amount-owner")
+        session.add(user)
+        session.flush()
+        user_id = user.id
+        session.add(models.CustomPetJob(
+            job_id="terminal-zero-reservation",
+            user_id=user_id,
+            status="cancelled",
+            step="cancelled",
+            backend_managed=False,
+            candidate_version=1,
+            reserved_points=Decimal("0"),
+            settlement_status="reserved",
+            reroll_used=False,
+            attempts_by_step={},
+            created_at=now,
+            updated_at=now,
+        ))
+        session.flush()
+
+    with pytest.raises(IntegrityError):
+        with Session(relational_engine.engine) as session, session.begin():
+            user = session.scalar(select(models.User).where(models.User.openid == "reservation-amount-owner"))
+            session.add(models.CustomPetJob(
+                job_id="actionable-zero-reservation",
+                user_id=user.id,
+                status="failed",
+                step="failed",
+                backend_managed=False,
+                candidate_version=1,
+                reserved_points=Decimal("0"),
+                settlement_status="reserved",
+                reroll_used=False,
+                attempts_by_step={},
+                created_at=now,
+                updated_at=now,
+            ))
+            session.flush()
+
+
+def test_upgrade_from_applied_0001_allows_work_while_deletion_is_queued(engine) -> None:
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import text
+    from sqlalchemy.exc import IntegrityError
+    from app.db import Base
+
+    backend_dir = Path(__file__).resolve().parents[1]
+    config = Config(str(backend_dir / "alembic.ini"))
+    Base.metadata.drop_all(engine)
+    with engine.begin() as connection:
+        connection.exec_driver_sql("DROP TABLE IF EXISTS alembic_version CASCADE")
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0001_relational_storage")
+
+    now = datetime.now(UTC)
+    with Session(engine) as session, session.begin():
+        user = models.User(openid="migration-owner")
+        session.add(user)
+        session.flush()
+        session.add(models.CustomPetJob(
+            job_id="deleting-job",
+            user_id=user.id,
+            status="deleting",
+            step="deleting",
+            backend_managed=True,
+            candidate_version=1,
+            reserved_points=Decimal("0"),
+            settlement_status="unreserved",
+            reroll_used=False,
+            attempts_by_step={},
+            created_at=now,
+            updated_at=now,
+        ))
+
+    with pytest.raises(IntegrityError):
+        with Session(engine) as session, session.begin():
+            user = session.scalar(select(models.User).where(models.User.openid == "migration-owner"))
+            session.add(models.CustomPetJob(
+                job_id="active-job-before-upgrade",
+                user_id=user.id,
+                status="upload_intent",
+                step="upload_intent",
+                backend_managed=True,
+                candidate_version=1,
+                reserved_points=Decimal("0"),
+                settlement_status="unreserved",
+                reroll_used=False,
+                attempts_by_step={},
+                created_at=now,
+                updated_at=now,
+            ))
+
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, "head")
+    with Session(engine) as session, session.begin():
+        user = session.scalar(select(models.User).where(models.User.openid == "migration-owner"))
+        session.add(models.CustomPetJob(
+            job_id="active-job-after-upgrade",
+            user_id=user.id,
+            status="upload_intent",
+            step="upload_intent",
+            backend_managed=True,
+            candidate_version=1,
+            reserved_points=Decimal("0"),
+            settlement_status="unreserved",
+            reroll_used=False,
+            attempts_by_step={},
+            created_at=now,
+            updated_at=now,
+        ))
+    with engine.connect() as connection:
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0002_relational_storage_guards"

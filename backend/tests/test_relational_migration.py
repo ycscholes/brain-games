@@ -826,6 +826,8 @@ def test_restore_imports_legacy_backup_as_relational_rows(engine, tmp_path: Path
         assert session.scalar(select(User.openid).where(User.openid == "owner-alice")) == "owner-alice"
         assert session.get(CustomPetJob, "job-1") is not None
         assert session.get(CustomPetAsset, "asset-without-job") is not None
+    with engine.connect() as connection:
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0002_relational_storage_guards"
     assert not inspect(engine).has_table("cloud_documents")
     assert (data_dir / "storage/objects/assets/history/idle.png").is_file()
     snapshot_doc = json.loads(
@@ -834,6 +836,27 @@ def test_restore_imports_legacy_backup_as_relational_rows(engine, tmp_path: Path
     assert snapshot_doc["_id"] == "legacy-snapshot-metadata-id"
     from app.restore import verify_backup
     assert verify_backup(backup).document_count == 6
+
+
+def test_backup_restore_blocks_unpaid_reservation_for_owner_without_account(engine, tmp_path: Path) -> None:
+    from app.restore import restore_backup
+
+    backup = _make_backup(tmp_path / "backup")
+
+    def unpaid_stub_job(docs):
+        job = next(item for item in docs if item["_id"] == "job-dangling")
+        job.update({"status": "failed", "step": "failed", "settlementStatus": "reserved", "reservedPoints": 300})
+        return docs
+
+    _rewrite_backup_collection(backup, "custom_pet_jobs", unpaid_stub_job)
+    data_dir = tmp_path / "restored-data"
+
+    with pytest.raises(ValueError, match="unsupported or invalid business data"):
+        restore_backup(backup, database_url="unused", data_dir=data_dir, engine=engine)
+
+    with Session(engine) as session:
+        assert session.scalar(select(User.id)) is None
+    assert not (data_dir / "storage").exists()
 
 
 def test_restore_dry_run_rejects_unknown_legacy_collection(tmp_path: Path, database_url: str) -> None:
@@ -1034,3 +1057,138 @@ def test_extended_json_decoder_preserves_decimal_and_normalizes_date() -> None:
 
     assert result["value"] == Decimal("0.1000000000000000001")
     assert result["date"] == "2026-03-04T05:06:07.000Z"
+
+
+def test_migration_blocks_actionable_unpaid_reservations_above_owner_hold(legacy_engine, tmp_path: Path) -> None:
+    def underhold(docs):
+        job = next(doc for doc in docs if doc["_collection"] == "custom_pet_jobs" and doc["_id"] == "job-1")["payload"]
+        job.update({"status": "failed", "step": "failed", "settlementStatus": "reserved", "reservedPoints": 3.75})
+        return docs
+
+    data_dir = tmp_path / "data"
+    _seed_legacy(legacy_engine, data_dir, mutate=underhold)
+
+    report = inspect_legacy_data(legacy_engine)
+
+    assert report["ok"] is False
+    assert any(
+        item["type"] == "unpaid_reservation_exceeds_hold"
+        and item["collection"] == "custom_pet_jobs"
+        and item["blocking"] is True
+        for item in report["diagnostics"]
+    )
+    assert "owner-alice" not in json.dumps(report)
+    assert "3.75" not in json.dumps(report)
+    with pytest.raises(ValueError, match="precheck"):
+        migrate_legacy_data(legacy_engine, data_dir)
+    assert not inspect(legacy_engine).has_table("users")
+    assert inspect(legacy_engine).has_table("cloud_documents")
+    assert not inspect(legacy_engine).has_table("alembic_version")
+
+
+def test_migration_sums_all_actionable_unpaid_reservations_for_owner(legacy_engine, tmp_path: Path) -> None:
+    def combined_obligations(docs):
+        first = next(doc for doc in docs if doc["_collection"] == "custom_pet_jobs" and doc["_id"] == "job-1")["payload"]
+        first.update({"status": "failed", "step": "failed", "settlementStatus": "reserved", "reservedPoints": 2})
+        second = next(doc for doc in docs if doc["_collection"] == "custom_pet_jobs" and doc["_id"] == "job-dangling")["payload"]
+        second.update({
+            "ownerId": "owner-alice", "status": "preview_ready", "step": "preview_ready",
+            "settlementStatus": "reserved", "reservedPoints": 1.75,
+        })
+        return docs
+
+    _seed_legacy(legacy_engine, tmp_path / "data", mutate=combined_obligations)
+
+    report = inspect_legacy_data(legacy_engine)
+
+    assert report["ok"] is False
+    assert any(item["type"] == "unpaid_reservation_exceeds_hold" and item["blocking"] for item in report["diagnostics"])
+
+
+def test_migration_ignores_reserved_markers_on_non_refundable_terminal_jobs(legacy_engine, tmp_path: Path) -> None:
+    def terminal_marker(docs):
+        job = next(doc for doc in docs if doc["_collection"] == "custom_pet_jobs" and doc["_id"] == "job-1")["payload"]
+        job.update({"status": "cancelled", "step": "cancelled", "settlementStatus": "reserved", "reservedPoints": 300})
+        return docs
+
+    _seed_legacy(legacy_engine, tmp_path / "data", mutate=terminal_marker)
+
+    report = inspect_legacy_data(legacy_engine)
+
+    assert report["ok"] is True
+    assert not any(item["type"].startswith("unpaid_reservation_") for item in report["diagnostics"])
+
+
+def test_migration_preserves_an_extra_quarter_point_hold(legacy_engine, tmp_path: Path) -> None:
+    def preserve_extra_hold(docs):
+        job = next(doc for doc in docs if doc["_collection"] == "custom_pet_jobs" and doc["_id"] == "job-1")["payload"]
+        job.update({"status": "failed", "step": "failed", "settlementStatus": "reserved", "reservedPoints": 3.25})
+        return docs
+
+    data_dir = tmp_path / "data"
+    _seed_legacy(legacy_engine, data_dir, mutate=preserve_extra_hold)
+
+    report = inspect_legacy_data(legacy_engine)
+    assert report["ok"] is True
+    result = migrate_legacy_data(legacy_engine, data_dir)
+
+    assert result["ok"] is True
+    with Session(legacy_engine) as session:
+        account = session.scalar(select(PetAccount))
+        job = session.get(CustomPetJob, "job-1")
+        assert account.balance == Decimal("1.25")
+        assert account.reserved_balance == Decimal("3.5")
+        assert job.reserved_points == Decimal("3.25")
+
+
+@pytest.mark.parametrize("amount", [0, None])
+def test_migration_blocks_actionable_reservation_without_positive_amount(legacy_engine, tmp_path: Path, amount) -> None:
+    def invalid_amount(docs):
+        job = next(doc for doc in docs if doc["_collection"] == "custom_pet_jobs" and doc["_id"] == "job-1")["payload"]
+        job.update({"status": "failed", "step": "failed", "settlementStatus": "reserved"})
+        if amount is None:
+            job.pop("reservedPoints", None)
+        else:
+            job["reservedPoints"] = amount
+        return docs
+
+    _seed_legacy(legacy_engine, tmp_path / "data", mutate=invalid_amount)
+
+    report = inspect_legacy_data(legacy_engine)
+
+    assert report["ok"] is False
+    assert any(
+        item["type"] == "invalid_unpaid_reservation_amount"
+        and item["collection"] == "custom_pet_jobs"
+        and item["blocking"] is True
+        for item in report["diagnostics"]
+    )
+
+
+def test_migration_blocks_unpaid_reservation_for_owner_without_account(legacy_engine, tmp_path: Path) -> None:
+    def no_account(docs):
+        job = next(doc for doc in docs if doc["_collection"] == "custom_pet_jobs" and doc["_id"] == "job-dangling")["payload"]
+        job.update({"status": "failed", "step": "failed", "settlementStatus": "reserved", "reservedPoints": 3.75})
+        return docs
+
+    _seed_legacy(legacy_engine, tmp_path / "data", mutate=no_account)
+
+    report = inspect_legacy_data(legacy_engine)
+
+    assert report["ok"] is False
+    assert any(
+        item["type"] == "unpaid_reservation_without_account"
+        and item["collection"] == "custom_pet_jobs"
+        and item["blocking"] is True
+        for item in report["diagnostics"]
+    )
+
+
+def test_empty_legacy_migration_applies_latest_revision(legacy_engine, tmp_path: Path) -> None:
+    result = migrate_legacy_data(legacy_engine, tmp_path / "data")
+
+    assert result["ok"] is True
+    with legacy_engine.connect() as connection:
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0002_relational_storage_guards"
+    assert inspect(legacy_engine).has_table("users")
+    assert inspect(legacy_engine).has_table("cloud_documents", schema="legacy_archive")

@@ -34,7 +34,7 @@ class Database:
             raise RuntimeError("database schema is not versioned; run the explicit relational migration")
         with self.engine.connect() as connection:
             version = connection.scalar(text("SELECT version_num FROM alembic_version LIMIT 1"))
-        if version != "0001_relational_storage":
+        if version != "0002_relational_storage_guards":
             raise RuntimeError("database schema version is unsupported")
         tables = set(inspector.get_table_names(schema="public"))
         missing = set(Base.metadata.tables) - tables

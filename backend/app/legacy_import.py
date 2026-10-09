@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
@@ -36,6 +37,7 @@ JOB_STATUSES = {
     "deleting", "deleted",
 }
 SETTLEMENT_STATES = {"unreserved", "reserved", "spent", "released"}
+NON_REFUNDABLE_RESERVATION_STATUSES = {"cancelled", "adopted", "deleting", "deleted"}
 OUTCOMES = {"completed", "interrupted"}
 DIFFICULTIES = {"normal", "hard"}
 
@@ -636,6 +638,23 @@ def build_legacy_plan(
                 plan, "legacy_metadata_id_divergence", "xiaoyuyuan_user_snapshots",
                 snapshot["rowIndex"], "_id", blocking=False,
             )
+    unpaid_by_owner: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for job in plan.jobs:
+        if job["settlement_status"] != "reserved" or job["status"] in NON_REFUNDABLE_RESERVATION_STATUSES:
+            continue
+        if job["reserved_points"] <= 0:
+            _add_issue(plan, "invalid_unpaid_reservation_amount", "custom_pet_jobs", job["row_index"], "reservedPoints")
+            continue
+        unpaid_by_owner[job["owner"]].append(job)
+    for owner, jobs in unpaid_by_owner.items():
+        snapshot = snapshot_by_owner.get(owner)
+        if snapshot is None:
+            _add_issue(plan, "unpaid_reservation_without_account", "custom_pet_jobs", jobs[0]["row_index"], "reservedPoints")
+            continue
+        held = snapshot["snapshot"]["petData"]["reservedBalance"]
+        obligation_total = sum((job["reserved_points"] for job in jobs), Decimal(0))
+        if obligation_total > held:
+            _add_issue(plan, "unpaid_reservation_exceeds_hold", "custom_pet_jobs", jobs[0]["row_index"], "reservedPoints")
     job_ids: set[str] = set()
     job_version_refs: dict[tuple[str, str, int], dict[str, str | None]] = {}
     for job in plan.jobs:

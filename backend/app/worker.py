@@ -457,8 +457,8 @@ def _release_after_failure(session_factory: Any, job_id: str, token: str, error:
         if job.settlement_status == "reserved":
             account = session.get(PetAccount, user.id)
             if account is not None:
-                account.balance += job.reserved_points or CUSTOM_PET_PRICE
-                account.reserved_balance = max(0, account.reserved_balance - (job.reserved_points or CUSTOM_PET_PRICE))
+                account.balance += job.reserved_points
+                account.reserved_balance = max(0, account.reserved_balance - job.reserved_points)
                 user.updated_at = now
             entitlement = session.get(CustomPetEntitlement, user.id)
             if entitlement and entitlement.active_job_id == job_id:
