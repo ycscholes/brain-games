@@ -546,3 +546,8 @@
   font-size: 26px;
   font-weight: 500;
 }
+
+.card-flip-lights {
+  --game-card-background: linear-gradient(120deg, #fff4cf, #dcebe1);
+  .game-badge { background: #214d42; color: #ffe1a2; }
+}

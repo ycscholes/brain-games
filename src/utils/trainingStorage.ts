@@ -240,6 +240,7 @@ const TRAINING_POINT_RATES: Record<string, number> = {
   "spatial-rotation": 1,
   hidato: 1,
   "tents-camp": 1,
+  "flip-lights": 1,
   "sumplete-grid": 1,
   "traffic-escape": 1,
   "music-theory": 1,

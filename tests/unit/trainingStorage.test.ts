@@ -304,6 +304,7 @@ describe("trainingStorage", () => {
       expect(getAwardedPoints("hidato", 50, "hard")).toBe(60);
       expect(getAwardedPoints("tents-camp", 36, "normal")).toBe(36);
       expect(getAwardedPoints("tents-camp", 48, "hard")).toBe(60);
+      expect(getAwardedPoints("flip-lights", 50, "hard")).toBe(60);
       expect(getAwardedPoints("sumplete-grid", 36, "normal")).toBe(36);
       expect(getAwardedPoints("sumplete-grid", 50, "hard")).toBe(60);
       expect(getAwardedPoints("traffic-escape", 40, "normal")).toBe(40);

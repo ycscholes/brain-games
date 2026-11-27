@@ -1,0 +1,13 @@
+.flip-radio {
+  box-sizing: border-box; min-height: 100vh; padding: 9vh 7vw;
+  background: #123b37; color: #f5e9c8; line-height: 1.65;
+  .flip-title { display: block; font-family: serif; font-size: 76rpx; font-weight: bold; }
+  .flip-meter, .flip-result { display: block; margin: 40rpx 0 18rpx; color: #ffcf78; }
+  .flip-panel { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12rpx; padding: 20rpx; border: 4rpx solid #bda774; border-radius: 24rpx; background: #102824; }
+  button { margin: 0; border-radius: 14rpx; }
+  .flip-panel button { height: 132rpx; line-height: 132rpx; font-size: 52rpx; }
+  .flip-lit { background: #ffd078; color: #68401a; }
+  .flip-dark { background: #294c43; color: #b5c9b9; }
+  .flip-controls { display: flex; gap: 16rpx; margin-top: 40rpx; }
+  .flip-controls button { flex: 1; background: #f5e9c8; color: #123b37; }
+}

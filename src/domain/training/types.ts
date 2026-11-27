@@ -14,6 +14,7 @@ export type TrainingGameId =
   | "spatial-rotation"
   | "hidato"
   | "tents-camp"
+  | "flip-lights"
   | "sumplete-grid"
   | "traffic-escape"
   | "music-theory"
