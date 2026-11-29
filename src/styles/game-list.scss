@@ -559,6 +559,8 @@
   }
 
   .game-icon {
+    --flip-icon-dot-size: 6px;
+    --flip-icon-dot-gap: 2px;
     flex: 0 0 36px;
     width: 36px;
     height: 36px;

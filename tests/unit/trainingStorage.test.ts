@@ -210,6 +210,7 @@ describe("trainingStorage", () => {
     mockStorage.set("training_records_v1", JSON.stringify([{ id: "1" }]));
     mockStorage.set("pet_data", JSON.stringify({ pets: [] }));
     mockStorage.set("mot_best", "4");
+    mockStorage.set("flip_lights_cleared_v1", "4");
     mockStorage.set("number_order_best_normal", "30");
     mockStorage.set("head_count_best_hard", "45");
     mockStorage.set("head_count_best_normal_slow", "35");

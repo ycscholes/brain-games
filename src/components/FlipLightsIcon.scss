@@ -1,10 +1,8 @@
 .flip-lights-icon {
   display: grid;
-  width: 68%;
-  height: 68%;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: repeat(3, minmax(0, 1fr));
-  gap: 10%;
+  grid-template-columns: repeat(3, var(--flip-icon-dot-size, 13px));
+  grid-template-rows: repeat(3, var(--flip-icon-dot-size, 13px));
+  gap: var(--flip-icon-dot-gap, 5px);
 }
 
 .flip-lights-icon-dot {

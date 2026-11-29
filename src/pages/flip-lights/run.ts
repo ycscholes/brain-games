@@ -8,11 +8,11 @@ import {
   updateGameRun,
   updateSettledGameRunResult,
 } from "../../utils/gameFlowSession";
+import { FLIP_LIGHTS_CLEARED_KEY } from "../../utils/trainingStorage";
 import { FLIP_LIGHTS_LEVELS, flip, getFlipLightsLevel, scoreRound } from "./gameLogic";
 
 const GAME_ID = "flip-lights";
 const MODE = "cross-3x3";
-const CLEARED_KEY = "flip_lights_cleared_v1";
 
 interface RunPayload {
   levelId: number;
@@ -28,7 +28,7 @@ interface RunResult {
 }
 
 export function readFlipLightsCleared() {
-  const value = Taro.getStorageSync(CLEARED_KEY);
+  const value = Taro.getStorageSync(FLIP_LIGHTS_CLEARED_KEY);
   return Number.isInteger(value) && value >= 0 && value <= FLIP_LIGHTS_LEVELS.length
     ? Number(value)
     : 0;
@@ -73,7 +73,7 @@ export function pressFlipLightsSwitch(runId: string, cell: number) {
     outcome: "completed",
     durationSeconds: elapsedSeconds(run.payload.startedAt),
   });
-  if (level.id > readFlipLightsCleared()) Taro.setStorageSync(CLEARED_KEY, level.id);
+  if (level.id > readFlipLightsCleared()) Taro.setStorageSync(FLIP_LIGHTS_CLEARED_KEY, level.id);
   return (
     updateSettledGameRunResult<RunPayload, RunResult>(GAME_ID, runId, { awardedPoints }) ?? settled
   );

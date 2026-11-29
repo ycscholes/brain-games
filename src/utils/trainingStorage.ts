@@ -25,6 +25,7 @@ export type {
 const TRAINING_STORAGE_KEY = "training_records_v1";
 const SETTINGS_STORAGE_KEY = "app_settings_v1";
 const SCORING_VERSION_KEY = "scoring_version";
+export const FLIP_LIGHTS_CLEARED_KEY = "flip_lights_cleared_v1";
 const MAX_RECORDS = 120;
 const SETTINGS_VERSION = 2;
 const SCORING_VERSION = 2;
@@ -501,7 +502,7 @@ export function saveAppSettings(
 }
 
 export function clearProductData() {
-  const gameSpecificKeys: string[] = [];
+  const gameSpecificKeys: string[] = [FLIP_LIGHTS_CLEARED_KEY];
 
   for (let timeDifficulty = 1; timeDifficulty <= 4; timeDifficulty += 1) {
     for (let memoryDifficulty = 1; memoryDifficulty <= 4; memoryDifficulty += 1) {

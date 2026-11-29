@@ -19,10 +19,11 @@
   }
 
   .logo-icon {
-    display: grid;
+    display: flex;
     width: 82px;
     height: 82px;
-    place-items: center;
+    align-items: center;
+    justify-content: center;
     border-radius: var(--radius-card);
     background: var(--flip-accent);
     box-shadow: var(--shadow-card);
