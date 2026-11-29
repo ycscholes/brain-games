@@ -13,6 +13,11 @@ import { FLIP_LIGHTS_TIERS, flip, getFlipLightsLevel, scoreRound } from "./gameL
 
 const GAME_ID = "flip-lights";
 
+// The original string-board campaign grew from 9 to 38 cells with these row widths.
+const PREVIOUS_CAMPAIGN_COLUMNS = [
+  3, 3, 3, 3, 4, 4, 4, 3, 4, 4, 4, 4, 5, 5, 5, 5, 4, 5, 5, 5, 5, 5, 6, 6, 8, 6, 6, 6, 8, 6,
+];
+
 interface RunPayload {
   levelId: number;
   board: string;
@@ -57,13 +62,24 @@ export function createFlipLightsRun(levelId: number) {
   });
 }
 
-export function getFlipLightsRunLevel({ levelId, legacy }: RunPayload) {
+export function getFlipLightsRunLevel({ levelId, legacy, board }: RunPayload) {
   const level = getFlipLightsLevel(levelId);
-  if (!level || (legacy && levelId > 9)) return undefined;
+  if (!level || typeof board !== "string") return undefined;
+  let columns: number;
+  if (legacy) {
+    if (levelId > 9 || board.length !== 9) return undefined;
+    columns = 3;
+  } else if (board.length === level.board.length) {
+    columns = level.columns;
+  } else if (board.length === levelId + 8) {
+    columns = PREVIOUS_CAMPAIGN_COLUMNS[levelId - 1];
+  } else {
+    return undefined;
+  }
   const tier = FLIP_LIGHTS_TIERS[level.tierIndex];
   return {
     ...level,
-    columns: legacy ? 3 : level.columns,
+    columns,
     tierLabel: tier.label,
     mode: legacy ? "cross-3x3" : "cross-campaign",
     difficulty: legacy ? (levelId < 5 ? ("normal" as const) : ("hard" as const)) : tier.difficulty,
@@ -91,8 +107,6 @@ export function readFlipLightsRun(runId: string) {
     !Number.isInteger(payload.moves) ||
     payload.moves < 0 ||
     !Number.isFinite(payload.startedAt) ||
-    typeof payload.board !== "string" ||
-    payload.board.length !== (payload.legacy ? 9 : level.board.length) ||
     /[^01]/.test(payload.board)
   ) {
     return null;

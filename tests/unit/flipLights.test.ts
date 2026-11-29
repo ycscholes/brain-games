@@ -38,13 +38,14 @@ function fewestPresses(board: string, columns: number) {
   return minimum;
 }
 
-test("three tiers each contain ten fixed levels with increasing board sizes and optimal targets", () => {
+test("three tiers each contain ten fixed levels with square boards and optimal targets", () => {
   expect(FLIP_LIGHTS_TIERS.map((tier) => tier.levels.length)).toEqual([10, 10, 10]);
   expect(FLIP_LIGHTS_TIERS.flatMap((tier) => tier.levels)).toEqual(FLIP_LIGHTS_LEVELS);
   expect(FLIP_LIGHTS_LEVELS).toHaveLength(30);
   FLIP_LIGHTS_LEVELS.forEach(({ id, board, columns, target }, index) => {
     expect(id).toBe(index + 1);
-    expect(board).toHaveLength(index + 9);
+    expect(columns).toBe(5 + Math.floor(index / 10));
+    expect(board).toHaveLength(columns ** 2);
     expect(target).toBe(index + 1);
     expect(fewestPresses(board, columns)).toBe(target);
   });

@@ -85,7 +85,6 @@
     margin-top: 6px;
   }
 
-  .flip-tiers,
   .flip-levels,
   .flip-board {
     display: grid;
@@ -114,27 +113,88 @@
   }
 
   .flip-tiers {
-    margin-bottom: 16px;
+    display: grid;
+    gap: 10px;
+  }
+
+  .flip-tier-group {
+    overflow: hidden;
+    border: 2px solid var(--border-soft);
+    border-radius: var(--radius-control);
+    background: var(--surface-muted);
+  }
+
+  .flip-tier-open {
+    border-color: var(--flip-accent);
+    background: var(--flip-tint);
+
+    .flip-tier {
+      color: var(--flip-accent);
+    }
+
+    .flip-tier-chevron {
+      transform: rotate(225deg);
+    }
   }
 
   .flip-tier,
+  .flip-tier-title,
+  .flip-tier-progress {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .flip-tier {
+    width: 100%;
+    min-height: 68px;
+    justify-content: space-between;
+    padding: 8px 16px;
+    background: transparent;
+    color: var(--text-primary);
+    font-size: 27px;
+    line-height: 1.2;
+  }
+
+  .flip-tier-size,
+  .flip-tier-progress,
+  .flip-selection-detail {
+    color: var(--text-secondary);
+    font-size: 22px;
+  }
+
+  .flip-tier-chevron {
+    width: 9px;
+    height: 9px;
+    margin: 0 4px 4px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+  }
+
+  .flip-levels {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+    padding: 0 10px 10px;
+  }
+
   .flip-level {
     display: flex;
-    min-height: 86px;
+    min-width: 0;
+    min-height: 74px;
     flex-direction: column;
     justify-content: center;
     gap: 5px;
     border: 2px solid var(--border-soft);
     background: var(--surface-muted);
-    font-size: 25px;
+    font-size: 23px;
     line-height: 1.2;
   }
 
-  .flip-tier-selected,
   .flip-level-selected {
     border-color: var(--flip-accent);
-    background: var(--flip-tint);
-    color: var(--flip-accent);
+    background: var(--flip-accent);
+    color: #fff;
   }
 
   .flip-level[disabled] {
@@ -144,6 +204,12 @@
   .flip-level-meta {
     font-size: 20px;
     font-weight: 600;
+  }
+
+  .flip-selection-detail {
+    display: block;
+    margin: 14px 0 8px;
+    text-align: center;
   }
 
   .primary-button,

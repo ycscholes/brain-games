@@ -15,6 +15,7 @@ jest.mock("../../src/services/gameSettlementService", () => ({
 import {
   abandonFlipLightsRun,
   createFlipLightsRun,
+  getFlipLightsRunLevel,
   pressFlipLightsSwitch,
   readFlipLightsCleared,
   readFlipLightsProgress,
@@ -89,7 +90,7 @@ test("tiers unlock independently and preserve legacy beginner progress", () => {
   expect(createFlipLightsRun(22)).toBeNull();
 
   let completed: ReturnType<typeof pressFlipLightsSwitch> = null;
-  for (const cell of [2, 11, 17, 18, 1, 8, 5, 6, 14, 12, 16]) {
+  for (const cell of [6, 9, 17, 19, 25, 26, 27, 28, 31, 32, 33]) {
     completed = pressFlipLightsSwitch(middle.runId, cell);
   }
   expect(completed).toMatchObject({ status: "settled", result: { moves: 11, score: 50 } });
@@ -104,12 +105,12 @@ test("tiers unlock independently and preserve legacy beginner progress", () => {
 test("the final level persists presses beyond index 31 and completes its tier", () => {
   mockStorage.set(FLIP_LIGHTS_CLEARED_KEY, [8, 3, 9]);
   const last = createFlipLightsRun(30)!;
-  expect(pressFlipLightsSwitch(last.runId, 38)).toBeNull();
+  expect(pressFlipLightsSwitch(last.runId, 49)).toBeNull();
 
   let completed: ReturnType<typeof pressFlipLightsSwitch> = null;
   const solution = [
-    18, 28, 4, 17, 37, 35, 5, 7, 27, 32, 23, 8, 11, 14, 6, 0, 19, 16, 26, 33, 24, 15, 12, 1, 22, 10,
-    21, 9, 2, 13,
+    0, 1, 4, 5, 7, 11, 12, 13, 14, 16, 17, 18, 22, 24, 25, 27, 28, 29, 31, 32, 33, 34, 36, 38, 39,
+    40, 41, 45, 46, 47,
   ];
   for (const cell of solution) completed = pressFlipLightsSwitch(last.runId, cell);
 
@@ -135,4 +136,24 @@ test("an existing numeric-board run continues with its original rules", () => {
   expect(settleGame).toHaveBeenCalledWith(expect.objectContaining({ mode: "cross-3x3" }));
   expect(readFlipLightsCleared(0)).toBe(1);
   expect(readFlipLightsCleared(1)).toBe(0);
+});
+
+test("an existing campaign run keeps its partial row and settlement", () => {
+  const saved = createGameRun("flip-lights", {
+    levelId: 2,
+    board: "1001100001",
+    moves: 0,
+    startedAt: Date.now(),
+  });
+  const run = readFlipLightsRun(saved.runId);
+  expect(run?.status).toBe("active");
+  expect(getFlipLightsRunLevel(run!.payload)?.columns).toBe(3);
+  expect(pressFlipLightsSwitch(saved.runId, 9)?.status).toBe("active");
+  expect(pressFlipLightsSwitch(saved.runId, 3)).toMatchObject({
+    status: "settled",
+    result: { moves: 2, score: 50 },
+  });
+  expect(readFlipLightsRun(saved.runId)?.status).toBe("settled");
+  expect(settleGame).toHaveBeenCalledWith(expect.objectContaining({ mode: "cross-campaign" }));
+  expect(readFlipLightsProgress()).toEqual([2, 0, 0]);
 });
