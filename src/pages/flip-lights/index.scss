@@ -85,6 +85,7 @@
     margin-top: 6px;
   }
 
+  .flip-tiers,
   .flip-levels,
   .flip-board {
     display: grid;
@@ -92,6 +93,7 @@
     gap: 12px;
   }
 
+  .flip-tier,
   .flip-level,
   .flip-cell,
   .primary-button,
@@ -103,6 +105,7 @@
     font-weight: 700;
   }
 
+  .flip-tier::after,
   .flip-level::after,
   .flip-cell::after,
   .primary-button::after,
@@ -110,6 +113,11 @@
     border: 0;
   }
 
+  .flip-tiers {
+    margin-bottom: 16px;
+  }
+
+  .flip-tier,
   .flip-level {
     display: flex;
     min-height: 86px;
@@ -122,6 +130,7 @@
     line-height: 1.2;
   }
 
+  .flip-tier-selected,
   .flip-level-selected {
     border-color: var(--flip-accent);
     background: var(--flip-tint);
@@ -177,10 +186,21 @@
     font-weight: 800;
   }
 
+  .board-shell {
+    padding-inline: 14px;
+  }
+
+  .flip-board {
+    max-width: 640px;
+    margin: 0 auto;
+    gap: 8px;
+  }
+
   .flip-cell {
     display: flex;
     width: 100%;
-    height: 155px;
+    min-width: 0;
+    aspect-ratio: 1;
     align-items: center;
     justify-content: center;
     border: 2px solid #c5d8d4;
@@ -196,13 +216,13 @@
 
   .flip-lamp {
     display: flex;
-    width: 78px;
-    height: 78px;
+    width: 62%;
+    aspect-ratio: 1;
     align-items: center;
     justify-content: center;
     border: 2px solid currentColor;
     border-radius: 50%;
-    font-size: 29px;
+    font-size: 24px;
   }
 
   .flip-lit .flip-lamp {

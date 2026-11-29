@@ -4,15 +4,19 @@ import { useUnload } from "@tarojs/taro";
 import { playComplete, playTap } from "../../services/audio/audioFeedbackService";
 import { goToGameResult, goToGameStart, readGameRouteParams } from "../../utils/gameRoute";
 import { usePageShare } from "../../utils/share";
-import { getFlipLightsLevel } from "./gameLogic";
-import { abandonFlipLightsRun, pressFlipLightsSwitch, readFlipLightsRun } from "./run";
+import {
+  abandonFlipLightsRun,
+  getFlipLightsRunLevel,
+  pressFlipLightsSwitch,
+  readFlipLightsRun,
+} from "./run";
 import "./index.scss";
 
 export default function FlipLightsPlay() {
   usePageShare("pages/flip-lights/index");
   const { runId = "" } = readGameRouteParams();
   const [run, setRun] = useState(() => readFlipLightsRun(runId));
-  const level = run ? getFlipLightsLevel(run.payload.levelId) : undefined;
+  const level = run ? getFlipLightsRunLevel(run.payload) : undefined;
   const valid = run?.status === "active" && Boolean(level);
   useEffect(() => {
     if (!valid) void goToGameStart("flip-lights");
@@ -36,7 +40,9 @@ export default function FlipLightsPlay() {
   return (
     <View className="flip-page flip-play">
       <View className="play-hud">
-        <Text className="section-title">第 {level.id} 关</Text>
+        <Text className="section-title">
+          {level.tierLabel} · 第 {level.number} 关
+        </Text>
         <View className="flip-stats">
           <View>
             <Text>目标步数</Text>
@@ -49,14 +55,17 @@ export default function FlipLightsPlay() {
         </View>
       </View>
       <View className="board-shell">
-        <View className="flip-board">
-          {Array.from({ length: 9 }, (_, cell) => {
-            const lit = Boolean(board & (1 << cell));
+        <View
+          className="flip-board"
+          style={{ gridTemplateColumns: `repeat(${level.columns}, minmax(0, 1fr))` }}
+        >
+          {Array.from(board, (lamp, cell) => {
+            const lit = lamp === "1";
             return (
               <Button
                 key={cell}
                 className={lit ? "flip-cell flip-lit" : "flip-cell"}
-                ariaLabel={`第 ${Math.floor(cell / 3) + 1} 行第 ${(cell % 3) + 1} 列，${lit ? "亮" : "灭"}`}
+                ariaLabel={`第 ${Math.floor(cell / level.columns) + 1} 行第 ${(cell % level.columns) + 1} 列，${lit ? "亮" : "灭"}`}
                 onClick={() => press(cell)}
               >
                 <Text className="flip-lamp">{lit ? "亮" : "灭"}</Text>

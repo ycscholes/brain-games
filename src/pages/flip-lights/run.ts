@@ -9,17 +9,19 @@ import {
   updateSettledGameRunResult,
 } from "../../utils/gameFlowSession";
 import { FLIP_LIGHTS_CLEARED_KEY } from "../../utils/trainingStorage";
-import { FLIP_LIGHTS_LEVELS, flip, getFlipLightsLevel, scoreRound } from "./gameLogic";
+import { FLIP_LIGHTS_TIERS, flip, getFlipLightsLevel, scoreRound } from "./gameLogic";
 
 const GAME_ID = "flip-lights";
-const MODE = "cross-3x3";
 
 interface RunPayload {
   levelId: number;
-  board: number;
+  board: string;
   moves: number;
   startedAt: number;
+  legacy?: true;
 }
+
+type StoredRunPayload = Omit<RunPayload, "board"> & { board: string | number };
 
 interface RunResult {
   moves: number;
@@ -27,16 +29,26 @@ interface RunResult {
   awardedPoints: number;
 }
 
-export function readFlipLightsCleared() {
-  const value = Taro.getStorageSync(FLIP_LIGHTS_CLEARED_KEY);
-  return Number.isInteger(value) && value >= 0 && value <= FLIP_LIGHTS_LEVELS.length
-    ? Number(value)
-    : 0;
+export function readFlipLightsProgress() {
+  const progress: unknown = Taro.getStorageSync(FLIP_LIGHTS_CLEARED_KEY);
+  const hasTierProgress = Array.isArray(progress);
+  const counts = hasTierProgress ? progress : [progress];
+  return FLIP_LIGHTS_TIERS.map(({ levels }, index) => {
+    const value: unknown = counts[index];
+    const limit = hasTierProgress ? levels.length : 9;
+    return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= limit
+      ? value
+      : 0;
+  });
+}
+
+export function readFlipLightsCleared(tierIndex: number) {
+  return readFlipLightsProgress()[tierIndex] ?? 0;
 }
 
 export function createFlipLightsRun(levelId: number) {
   const level = getFlipLightsLevel(levelId);
-  if (!level || level.id > readFlipLightsCleared() + 1) return null;
+  if (!level || level.number > readFlipLightsCleared(level.tierIndex) + 1) return null;
   return createGameRun<RunPayload>(GAME_ID, {
     levelId,
     board: level.board,
@@ -45,38 +57,92 @@ export function createFlipLightsRun(levelId: number) {
   });
 }
 
+export function getFlipLightsRunLevel({ levelId, legacy }: RunPayload) {
+  const level = getFlipLightsLevel(levelId);
+  if (!level || (legacy && levelId > 9)) return undefined;
+  const tier = FLIP_LIGHTS_TIERS[level.tierIndex];
+  return {
+    ...level,
+    columns: legacy ? 3 : level.columns,
+    tierLabel: tier.label,
+    mode: legacy ? "cross-3x3" : "cross-campaign",
+    difficulty: legacy ? (levelId < 5 ? ("normal" as const) : ("hard" as const)) : tier.difficulty,
+  };
+}
+
 export function readFlipLightsRun(runId: string) {
-  return readGameRun<RunPayload, RunResult>(GAME_ID, runId);
+  const run = readGameRun<StoredRunPayload, RunResult>(GAME_ID, runId);
+  if (!run) return null;
+  const { board, ...stored } = run.payload;
+  if (typeof board === "number" && (!Number.isInteger(board) || board < 0 || board > 511)) {
+    return null;
+  }
+  const payload: RunPayload =
+    typeof board === "number"
+      ? {
+          ...stored,
+          legacy: true,
+          board: Array.from({ length: 9 }, (_, cell) => String((board >> cell) & 1)).join(""),
+        }
+      : { ...stored, board };
+  const level = getFlipLightsRunLevel(payload);
+  if (
+    !level ||
+    !Number.isInteger(payload.moves) ||
+    payload.moves < 0 ||
+    !Number.isFinite(payload.startedAt) ||
+    typeof payload.board !== "string" ||
+    payload.board.length !== (payload.legacy ? 9 : level.board.length) ||
+    /[^01]/.test(payload.board)
+  ) {
+    return null;
+  }
+  return { ...run, payload };
 }
 
 export function pressFlipLightsSwitch(runId: string, cell: number) {
   const run = readFlipLightsRun(runId);
-  if (!run || run.status !== "active" || !Number.isInteger(cell) || cell < 0 || cell >= 9)
+  if (
+    !run ||
+    run.status !== "active" ||
+    !Number.isInteger(cell) ||
+    cell < 0 ||
+    cell >= run.payload.board.length
+  ) {
     return null;
-  const level = getFlipLightsLevel(run.payload.levelId);
+  }
+  const level = getFlipLightsRunLevel(run.payload);
   if (!level) return null;
 
-  const board = flip(run.payload.board, cell);
+  const board = flip(run.payload.board, level.columns, cell);
   const moves = run.payload.moves + 1;
-  if (board) return updateGameRun<RunPayload>(GAME_ID, runId, { board, moves });
+  const payload = { ...run.payload, board, moves };
+  if (board.includes("1")) {
+    return updateGameRun<RunPayload>(GAME_ID, runId, payload);
+  }
 
   const score = scoreRound(moves, level.target);
   const result = { moves, score, awardedPoints: 0 };
-  const settled = settleGameRun<RunPayload, RunResult>(GAME_ID, runId, result);
+  const settled = settleGameRun<StoredRunPayload, RunResult>(GAME_ID, runId, result);
   if (!settled) return null;
 
   const { awardedPoints } = settleGame({
     gameId: GAME_ID,
     difficulty: level.difficulty,
-    mode: MODE,
+    mode: level.mode,
     score,
     outcome: "completed",
     durationSeconds: elapsedSeconds(run.payload.startedAt),
   });
-  if (level.id > readFlipLightsCleared()) Taro.setStorageSync(FLIP_LIGHTS_CLEARED_KEY, level.id);
-  return (
-    updateSettledGameRunResult<RunPayload, RunResult>(GAME_ID, runId, { awardedPoints }) ?? settled
-  );
+  const progress = readFlipLightsProgress();
+  if (level.number > progress[level.tierIndex]) {
+    progress[level.tierIndex] = level.number;
+    Taro.setStorageSync(FLIP_LIGHTS_CLEARED_KEY, progress);
+  }
+  const completed = updateSettledGameRunResult<StoredRunPayload, RunResult>(GAME_ID, runId, {
+    awardedPoints,
+  });
+  return { ...(completed ?? settled), payload };
 }
 
 function elapsedSeconds(startedAt: number) {
@@ -84,14 +150,14 @@ function elapsedSeconds(startedAt: number) {
 }
 
 export function abandonFlipLightsRun(runId: string) {
-  const run = abandonGameRun<RunPayload>(GAME_ID, runId);
-  if (!run) return;
-  const level = getFlipLightsLevel(run.payload.levelId);
+  const run = readFlipLightsRun(runId);
+  if (!run || !abandonGameRun<StoredRunPayload>(GAME_ID, runId)) return;
+  const level = getFlipLightsRunLevel(run.payload);
   if (!level) return;
   settleGame({
     gameId: GAME_ID,
     difficulty: level.difficulty,
-    mode: MODE,
+    mode: level.mode,
     score: 0,
     outcome: "interrupted",
     durationSeconds: elapsedSeconds(run.payload.startedAt),

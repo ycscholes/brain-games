@@ -1,25 +1,53 @@
-import { flip, FLIP_LIGHTS_LEVELS, scoreRound } from "../../src/pages/flip-lights/gameLogic";
+import {
+  FLIP_LIGHTS_LEVELS,
+  FLIP_LIGHTS_TIERS,
+  flip,
+  scoreRound,
+} from "../../src/pages/flip-lights/gameLogic";
 
-test("a corner press flips the corner and its two neighbors", () => {
-  expect(flip(0, 2)).toBe(4 + 2 + 32);
+test("a press in a ragged last row flips only real orthogonal neighbors", () => {
+  expect(flip("0000000000", 3, 9)).toBe("0000001001");
+  expect(flip("0000000000", 3, 8)).toBe("0000010110");
+  expect(flip("0".repeat(38), 6, 37)).toBe(
+    Array.from({ length: 38 }, (_, cell) => ([31, 36, 37].includes(cell) ? "1" : "0")).join(""),
+  );
 });
 
-test("the fixed boards have unique shortest solutions of one to nine presses", () => {
-  const minimumByBoard = new Map<number, number>();
-  for (let mask = 0; mask < 512; mask++) {
-    let board = 0;
-    let moves = 0;
-    for (let cell = 0; cell < 9; cell++) {
-      if (!(mask & (1 << cell))) continue;
-      board = flip(board, cell);
-      moves++;
+// The top row is the only free choice. For any top row, every light with
+// a cell below it forces that next-row press, including in a partial row.
+function fewestPresses(board: string, columns: number) {
+  let minimum = Infinity;
+  for (let top = 0; top < 2 ** columns; top++) {
+    const presses = Array.from(board, (_, cell) => cell < columns && Boolean(top & (1 << cell)));
+    for (let cell = 0; cell < board.length - columns; cell++) {
+      const lit = Number(board[cell]);
+      const own = Number(presses[cell]);
+      const up = Number(presses[cell - columns] ?? false);
+      const left = Number(cell % columns > 0 && presses[cell - 1]);
+      const right = Number(cell % columns < columns - 1 && presses[cell + 1]);
+      presses[cell + columns] = Boolean(lit ^ own ^ up ^ left ^ right);
     }
-    minimumByBoard.set(board, Math.min(moves, minimumByBoard.get(board) ?? Infinity));
+    const result = presses.reduce(
+      (state, pressed, cell) => (pressed ? flip(state, columns, cell) : state),
+      board,
+    );
+    if (!result.includes("1")) {
+      minimum = Math.min(minimum, presses.filter(Boolean).length);
+    }
   }
-  expect(minimumByBoard.size).toBe(512);
-  expect(
-    FLIP_LIGHTS_LEVELS.map(({ board, target }) => minimumByBoard.get(board) === target && target),
-  ).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  return minimum;
+}
+
+test("three tiers each contain ten fixed levels with increasing board sizes and optimal targets", () => {
+  expect(FLIP_LIGHTS_TIERS.map((tier) => tier.levels.length)).toEqual([10, 10, 10]);
+  expect(FLIP_LIGHTS_TIERS.flatMap((tier) => tier.levels)).toEqual(FLIP_LIGHTS_LEVELS);
+  expect(FLIP_LIGHTS_LEVELS).toHaveLength(30);
+  FLIP_LIGHTS_LEVELS.forEach(({ id, board, columns, target }, index) => {
+    expect(id).toBe(index + 1);
+    expect(board).toHaveLength(index + 9);
+    expect(target).toBe(index + 1);
+    expect(fewestPresses(board, columns)).toBe(target);
+  });
 });
 
 test("score reflects excess moves", () => {
