@@ -1,6 +1,7 @@
 import { Input, View, Text } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useState } from "react";
+import FlipLightsIcon from "../../components/FlipLightsIcon";
 import {
   ALL_GAME_ITEMS,
   GAME_CATEGORIES,
@@ -111,6 +112,9 @@ export default function AllGames() {
                   >
                     <View className="game-copy">
                       <Text className="game-title">{game.title}</Text>
+                      {game.id === "flip-lights" && (
+                        <View className="game-icon"><FlipLightsIcon /></View>
+                      )}
                     </View>
 
                     <View className="game-meta">

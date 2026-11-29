@@ -548,6 +548,22 @@
 }
 
 .card-flip-lights {
-  --game-card-background: linear-gradient(120deg, #fff4cf, #dcebe1);
-  .game-badge { background: #214d42; color: #ffe1a2; }
+  --game-card-background:
+    radial-gradient(circle at 36% 24%, rgba(45, 172, 131, 0.16), transparent 32%),
+    var(--surface-card);
+
+  .game-copy {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .game-icon {
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    margin-bottom: 0;
+    border-radius: 10px;
+    background: #1f7058;
+  }
 }

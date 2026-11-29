@@ -1,50 +1,77 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Button, Text, View } from "@tarojs/components";
-import { settleGame } from "../../services/gameSettlementService";
+import { useDidShow } from "@tarojs/taro";
+import FlipLightsIcon from "../../components/FlipLightsIcon";
+import { goToGamePlay } from "../../utils/gameRoute";
 import { usePageShare } from "../../utils/share";
-import { deal, flip, scoreRound } from "./gameLogic";
+import { FLIP_LIGHTS_LEVELS } from "./gameLogic";
+import { createFlipLightsRun, readFlipLightsCleared } from "./run";
 import "./index.scss";
 
-type Round = { board: number; moves: number; target: number; started: number; points?: number };
+const levelCount = FLIP_LIGHTS_LEVELS.length;
+const latestLevel = (cleared: number) => Math.min(cleared + 1, levelCount);
 
-export default function FlipLights() {
+export default function FlipLightsStart() {
   usePageShare("pages/flip-lights/index");
-  const current = useRef<Round | null>(null);
-  const [round, render] = useState<Round | null>(null);
-  function update(next: Round) {
-    current.current = next;
-    render(next);
+  const [cleared, setCleared] = useState(readFlipLightsCleared);
+  const [selected, setSelected] = useState(() => latestLevel(cleared));
+  useDidShow(() => {
+    const current = readFlipLightsCleared();
+    if (current !== cleared) {
+      setCleared(current);
+      setSelected(latestLevel(current));
+    }
+  });
+
+  function start() {
+    const run = createFlipLightsRun(selected);
+    if (run) void goToGamePlay("flip-lights", run.runId);
   }
-  function start(target: number) {
-    update({ board: deal(target), moves: 0, target, started: Date.now() });
-  }
-  function press(cell: number) {
-    const active = current.current;
-    if (!active?.board) return;
-    const next = { ...active, moves: active.moves + 1, board: flip(active.board, cell) };
-    update(next);
-    if (next.board) return;
-    const result = settleGame({
-      gameId: "flip-lights", difficulty: next.target === 3 ? "normal" : "hard",
-      mode: "cross-3x3", score: scoreRound(next.moves, next.target), outcome: "completed",
-      durationSeconds: Math.floor((Date.now() - next.started) / 1000),
-    });
-    update({ ...next, points: result.awardedPoints });
-  }
-  return <View className="flip-radio">
-    <Text className="flip-title">翻灯电台</Text>
-    <View>点一盏灯，它和上下左右的灯都会翻转。把所有亮灯熄灭。</View>
-    {round && <>
-      <Text className="flip-meter">目标 {round.target} 步　／　已用 {round.moves} 步</Text>
-      <View className="flip-panel">{Array.from({ length: 9 }, (_, cell) => {
-        const lit = Boolean(round.board & (1 << cell));
-        return <Button key={cell} className={lit ? "flip-lit" : "flip-dark"} ariaLabel={`第${cell + 1}盏灯，${lit ? "亮" : "灭"}`} onClick={() => press(cell)}>{lit ? "●" : "○"}</Button>;
-      })}</View>
-    </>}
-    {round && !round.board && <View className="flip-result">全部熄灭 · {scoreRound(round.moves, round.target)} 分 · 宠物积分 +{round.points}</View>}
-    {!round?.board && <View className="flip-controls">
-      <Button onClick={() => start(3)}>普通 · 三步局</Button>
-      <Button onClick={() => start(5)}>困难 · 五步局</Button>
-    </View>}
-  </View>;
+
+  return (
+    <View className="flip-page start-screen">
+      <View className="header-section">
+        <View className="logo-icon">
+          <FlipLightsIcon />
+        </View>
+        <Text className="game-title">翻灯电台</Text>
+        <Text className="game-subtitle">用尽量少的步数，熄灭九宫格的灯</Text>
+        <View className="high-score-badge">
+          已通关 {cleared} / {levelCount}
+        </View>
+      </View>
+      <View className="rules-card">
+        <Text className="section-title">游戏规则</Text>
+        <Text className="rule-item">点击一盏灯，它和上下左右相邻的灯会一起翻转。</Text>
+        <Text className="rule-item">
+          熄灭所有亮灯即可解锁下一关。超过目标步数仍可通关，但会扣分。
+        </Text>
+      </View>
+      <View className="summary-card">
+        <Text className="section-title">选择关卡</Text>
+        <View className="flip-levels">
+          {FLIP_LIGHTS_LEVELS.map(({ id, target }) => (
+            <Button
+              key={id}
+              className={selected === id ? "flip-level flip-level-selected" : "flip-level"}
+              disabled={id > cleared + 1}
+              ariaLabel={`第 ${id} 关，目标 ${target} 步，${id <= cleared ? "已通关" : id === cleared + 1 ? "已解锁" : "未解锁"}`}
+              onClick={() => setSelected(id)}
+            >
+              <Text className="flip-level-title">第 {id} 关</Text>
+              <Text className="flip-level-meta">
+                {id > cleared + 1 ? "未解锁" : `${target} 步${id <= cleared ? " · 已通关" : ""}`}
+              </Text>
+            </Button>
+          ))}
+        </View>
+      </View>
+      <View className="floating-start-action">
+        <Button className="primary-button" onClick={start}>
+          开始第 {selected} 关
+        </Button>
+      </View>
+      <View className="floating-start-spacer" />
+    </View>
+  );
 }

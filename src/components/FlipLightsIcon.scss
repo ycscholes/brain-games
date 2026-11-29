@@ -1,0 +1,18 @@
+.flip-lights-icon {
+  display: grid;
+  width: 68%;
+  height: 68%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 10%;
+}
+
+.flip-lights-icon-dot {
+  border-radius: 50%;
+  background: #82b9a9;
+}
+
+.flip-lights-icon-dot:nth-child(even),
+.flip-lights-icon-dot:nth-child(5) {
+  background: #ffda82;
+}

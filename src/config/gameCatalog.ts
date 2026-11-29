@@ -372,7 +372,7 @@ export const GAME_CATALOG = [
     isHot: false,
     showInAllGames: true,
     canAppearInGauntlet: false,
-    showBestScore: false,
+    showBestScore: true,
     recommendationWeight: 1,
     gauntletModeWeight: 1,
   },

@@ -8,15 +8,29 @@ export function flip(board: number, cell: number) {
   return board ^ mask;
 }
 
-export function deal(target: number, random = Math.random) {
-  const cells = Array.from({ length: 9 }, (_, i) => i);
-  let board = 0;
-  for (let i = 0; i < target; i++) {
-    const choice = i + Math.floor(random() * (9 - i));
-    [cells[i], cells[choice]] = [cells[choice], cells[i]];
-    board = flip(board, cells[i]);
-  }
-  return board;
+// Zero-based switch positions in row-major order. Applying each solution to an
+// all-dark board gives the same fixed starting board on every replay.
+const SOLUTIONS = [
+  [4],
+  [0, 8],
+  [0, 4, 7],
+  [1, 3, 4, 8],
+  [0, 2, 4, 6, 8],
+  [0, 1, 3, 4, 7, 8],
+  [0, 1, 2, 4, 5, 6, 8],
+  [0, 1, 2, 3, 5, 6, 7, 8],
+  [0, 1, 2, 3, 4, 5, 6, 7, 8],
+];
+
+export const FLIP_LIGHTS_LEVELS = SOLUTIONS.map((switches, index) => ({
+  id: index + 1,
+  board: switches.reduce(flip, 0),
+  target: switches.length,
+  difficulty: switches.length < 5 ? ("normal" as const) : ("hard" as const),
+}));
+
+export function getFlipLightsLevel(id: number) {
+  return FLIP_LIGHTS_LEVELS[id - 1];
 }
 
 export function scoreRound(moves: number, target: number) {

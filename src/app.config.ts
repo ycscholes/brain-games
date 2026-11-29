@@ -47,6 +47,8 @@ export default defineAppConfig({
     "pages/tents-camp/play",
     "pages/tents-camp/result",
     "pages/flip-lights/index",
+    "pages/flip-lights/play",
+    "pages/flip-lights/result",
     "pages/sumplete-grid/index",
     "pages/sumplete-grid/play",
     "pages/sumplete-grid/result",
