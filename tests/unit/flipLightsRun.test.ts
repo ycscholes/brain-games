@@ -82,6 +82,10 @@ test("tiers unlock independently and preserve legacy beginner progress", () => {
   mockStorage.set(FLIP_LIGHTS_CLEARED_KEY, 8);
   expect(readFlipLightsCleared(0)).toBe(8);
   expect(readFlipLightsCleared(1)).toBe(0);
+  expect(getFlipLightsRunLevel(createFlipLightsRun(9)!.payload)).toMatchObject({
+    columns: 3,
+    target: 5,
+  });
   expect(createFlipLightsRun(9)).not.toBeNull();
   expect(createFlipLightsRun(10)).toBeNull();
   const middle = createFlipLightsRun(11)!;
@@ -90,10 +94,10 @@ test("tiers unlock independently and preserve legacy beginner progress", () => {
   expect(createFlipLightsRun(22)).toBeNull();
 
   let completed: ReturnType<typeof pressFlipLightsSwitch> = null;
-  for (const cell of [6, 9, 17, 19, 25, 26, 27, 28, 31, 32, 33]) {
+  for (const cell of [0, 3, 7]) {
     completed = pressFlipLightsSwitch(middle.runId, cell);
   }
-  expect(completed).toMatchObject({ status: "settled", result: { moves: 11, score: 50 } });
+  expect(completed).toMatchObject({ status: "settled", result: { moves: 3, score: 50 } });
   expect(settleGame).toHaveBeenCalledWith(
     expect.objectContaining({ difficulty: "hard", mode: "cross-campaign" }),
   );
@@ -102,9 +106,18 @@ test("tiers unlock independently and preserve legacy beginner progress", () => {
   expect(createFlipLightsRun(13)).toBeNull();
 });
 
-test("the final level persists presses beyond index 31 and completes its tier", () => {
+test("the older 7×7 campaign keeps its target, large cell indices and tier progress", () => {
   mockStorage.set(FLIP_LIGHTS_CLEARED_KEY, [8, 3, 9]);
-  const last = createFlipLightsRun(30)!;
+  const last = createGameRun("flip-lights", {
+    levelId: 30,
+    board: "1011110101000001000001010010000010000001110111010",
+    moves: 0,
+    startedAt: Date.now(),
+  });
+  expect(getFlipLightsRunLevel(readFlipLightsRun(last.runId)!.payload)).toMatchObject({
+    columns: 7,
+    target: 30,
+  });
   expect(pressFlipLightsSwitch(last.runId, 49)).toBeNull();
 
   let completed: ReturnType<typeof pressFlipLightsSwitch> = null;
@@ -147,7 +160,7 @@ test("an existing campaign run keeps its partial row and settlement", () => {
   });
   const run = readFlipLightsRun(saved.runId);
   expect(run?.status).toBe("active");
-  expect(getFlipLightsRunLevel(run!.payload)?.columns).toBe(3);
+  expect(getFlipLightsRunLevel(run!.payload)).toMatchObject({ columns: 3, target: 2 });
   expect(pressFlipLightsSwitch(saved.runId, 9)?.status).toBe("active");
   expect(pressFlipLightsSwitch(saved.runId, 3)).toMatchObject({
     status: "settled",
@@ -156,4 +169,36 @@ test("an existing campaign run keeps its partial row and settlement", () => {
   expect(readFlipLightsRun(saved.runId)?.status).toBe("settled");
   expect(settleGame).toHaveBeenCalledWith(expect.objectContaining({ mode: "cross-campaign" }));
   expect(readFlipLightsProgress()).toEqual([2, 0, 0]);
+});
+
+test("the new final level keeps its 5×5 layout and 12-move target after saving presses", () => {
+  mockStorage.set(FLIP_LIGHTS_CLEARED_KEY, [8, 3, 9]);
+  const last = createFlipLightsRun(30)!;
+  expect(pressFlipLightsSwitch(last.runId, 25)).toBeNull();
+  const solution = [4, 5, 7, 8, 10, 11, 16, 17, 21, 22, 23, 24];
+
+  let completed: ReturnType<typeof pressFlipLightsSwitch> = null;
+  for (const cell of solution) completed = pressFlipLightsSwitch(last.runId, cell);
+
+  expect(completed).toMatchObject({ status: "settled", result: { moves: 12, score: 50 } });
+  expect(getFlipLightsRunLevel(readFlipLightsRun(last.runId)!.payload)).toMatchObject({
+    columns: 5,
+    target: 12,
+  });
+  expect(readFlipLightsProgress()).toEqual([8, 3, 10]);
+});
+
+test("an older numeric level keeps its original target after saving presses", () => {
+  const saved = createGameRun("flip-lights", {
+    levelId: 2,
+    board: 427,
+    moves: 0,
+    startedAt: Date.now(),
+  });
+  expect(pressFlipLightsSwitch(saved.runId, 4)?.status).toBe("active");
+  expect(getFlipLightsRunLevel(readFlipLightsRun(saved.runId)!.payload)).toMatchObject({
+    columns: 3,
+    target: 2,
+    mode: "cross-3x3",
+  });
 });

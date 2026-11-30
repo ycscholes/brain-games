@@ -42,11 +42,16 @@ test("three tiers each contain ten fixed levels with square boards and optimal t
   expect(FLIP_LIGHTS_TIERS.map((tier) => tier.levels.length)).toEqual([10, 10, 10]);
   expect(FLIP_LIGHTS_TIERS.flatMap((tier) => tier.levels)).toEqual(FLIP_LIGHTS_LEVELS);
   expect(FLIP_LIGHTS_LEVELS).toHaveLength(30);
+  expect(new Set(FLIP_LIGHTS_LEVELS.map(({ board }) => board)).size).toBe(30);
+  expect(FLIP_LIGHTS_TIERS.map(({ levels }) => levels.map(({ target }) => target))).toEqual([
+    [1, 1, 2, 2, 3, 3, 4, 4, 5, 5],
+    [3, 3, 4, 4, 5, 5, 6, 6, 7, 7],
+    [5, 6, 6, 7, 8, 8, 9, 10, 11, 12],
+  ]);
   FLIP_LIGHTS_LEVELS.forEach(({ id, board, columns, target }, index) => {
     expect(id).toBe(index + 1);
-    expect(columns).toBe(5 + Math.floor(index / 10));
+    expect(columns).toBe(3 + Math.floor(index / 10));
     expect(board).toHaveLength(columns ** 2);
-    expect(target).toBe(index + 1);
     expect(fewestPresses(board, columns)).toBe(target);
   });
 });

@@ -112,70 +112,66 @@
     border: 0;
   }
 
+  .flip-level-picker {
+    overflow: hidden;
+    margin-bottom: 14px;
+    border: 2px solid var(--flip-accent);
+    border-radius: var(--radius-control);
+    background: var(--flip-tint);
+  }
+
   .flip-tiers {
     display: grid;
-    gap: 10px;
-  }
-
-  .flip-tier-group {
-    overflow: hidden;
-    border: 2px solid var(--border-soft);
-    border-radius: var(--radius-control);
-    background: var(--surface-muted);
-  }
-
-  .flip-tier-open {
-    border-color: var(--flip-accent);
-    background: var(--flip-tint);
-
-    .flip-tier {
-      color: var(--flip-accent);
-    }
-
-    .flip-tier-chevron {
-      transform: rotate(225deg);
-    }
-  }
-
-  .flip-tier,
-  .flip-tier-title,
-  .flip-tier-progress {
-    display: flex;
-    align-items: center;
-    gap: 12px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .flip-tier {
-    width: 100%;
-    min-height: 68px;
-    justify-content: space-between;
-    padding: 8px 16px;
-    background: transparent;
-    color: var(--text-primary);
+    display: flex;
+    min-width: 0;
+    min-height: 80px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    border-bottom: 2px solid var(--flip-accent);
+    border-radius: 0;
+    background: var(--surface-muted);
+    color: var(--text-secondary);
     font-size: 27px;
     line-height: 1.2;
+  }
+
+  .flip-tier + .flip-tier {
+    border-left: 1px solid var(--border-soft);
+  }
+
+  .flip-tier.flip-tier-active {
+    border-bottom-color: transparent;
+    background: var(--flip-tint);
+    box-shadow: inset 0 5px var(--flip-accent);
+    color: var(--flip-accent);
+    font-weight: 900;
   }
 
   .flip-tier-size,
   .flip-tier-progress,
   .flip-selection-detail {
-    color: var(--text-secondary);
     font-size: 22px;
   }
 
-  .flip-tier-chevron {
-    width: 9px;
-    height: 9px;
-    margin: 0 4px 4px;
-    border-right: 2px solid currentColor;
-    border-bottom: 2px solid currentColor;
-    transform: rotate(45deg);
+  .flip-tier-panel {
+    padding: 10px;
+  }
+
+  .flip-tier-progress {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--text-secondary);
   }
 
   .flip-levels {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 8px;
-    padding: 0 10px 10px;
   }
 
   .flip-level {
@@ -208,7 +204,8 @@
 
   .flip-selection-detail {
     display: block;
-    margin: 14px 0 8px;
+    margin-top: 10px;
+    color: var(--text-secondary);
     text-align: center;
   }
 

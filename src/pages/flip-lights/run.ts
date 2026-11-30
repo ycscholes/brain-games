@@ -24,6 +24,7 @@ interface RunPayload {
   moves: number;
   startedAt: number;
   legacy?: true;
+  compact?: true;
 }
 
 type StoredRunPayload = Omit<RunPayload, "board"> & { board: string | number };
@@ -57,20 +58,24 @@ export function createFlipLightsRun(levelId: number) {
   return createGameRun<RunPayload>(GAME_ID, {
     levelId,
     board: level.board,
+    compact: true,
     moves: 0,
     startedAt: Date.now(),
   });
 }
 
-export function getFlipLightsRunLevel({ levelId, legacy, board }: RunPayload) {
+export function getFlipLightsRunLevel({ levelId, legacy, compact, board }: RunPayload) {
   const level = getFlipLightsLevel(levelId);
   if (!level || typeof board !== "string") return undefined;
   let columns: number;
   if (legacy) {
     if (levelId > 9 || board.length !== 9) return undefined;
     columns = 3;
-  } else if (board.length === level.board.length) {
+  } else if (compact) {
+    if (board.length !== level.board.length) return undefined;
     columns = level.columns;
+  } else if (board.length === (5 + level.tierIndex) ** 2) {
+    columns = 5 + level.tierIndex;
   } else if (board.length === levelId + 8) {
     columns = PREVIOUS_CAMPAIGN_COLUMNS[levelId - 1];
   } else {
@@ -80,6 +85,7 @@ export function getFlipLightsRunLevel({ levelId, legacy, board }: RunPayload) {
   return {
     ...level,
     columns,
+    target: compact && !legacy ? level.target : levelId,
     tierLabel: tier.label,
     mode: legacy ? "cross-3x3" : "cross-campaign",
     difficulty: legacy ? (levelId < 5 ? ("normal" as const) : ("hard" as const)) : tier.difficulty,

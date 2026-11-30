@@ -51,63 +51,54 @@ export default function FlipLightsStart() {
       </View>
       <View className="summary-card">
         <Text className="section-title">选择难度和关卡</Text>
-        <View className="flip-tiers">
-          {FLIP_LIGHTS_TIERS.map(({ label, columns, levels }, index) => {
-            const expanded = tierIndex === index;
-            return (
-              <View
-                key={label}
-                className={expanded ? "flip-tier-group flip-tier-open" : "flip-tier-group"}
-              >
+        <View className="flip-level-picker">
+          <View className="flip-tiers">
+            {FLIP_LIGHTS_TIERS.map(({ label, columns, levels }, index) => {
+              const active = tierIndex === index;
+              return (
                 <Button
-                  className="flip-tier"
-                  ariaLabel={`${label}，${columns} 乘 ${columns} 棋盘，已通关 ${progress[index]} / ${levels.length}，${expanded ? "已展开" : "点击展开"}`}
+                  key={label}
+                  className={active ? "flip-tier flip-tier-active" : "flip-tier"}
+                  ariaLabel={`${label}，${columns} 乘 ${columns} 棋盘，已通关 ${progress[index]} / ${levels.length}${active ? "，已选择" : ""}`}
                   onClick={() => {
-                    if (expanded) return;
+                    if (active) return;
                     setTierIndex(index);
                     setSelectedNumber(undefined);
                   }}
                 >
-                  <View className="flip-tier-title">
-                    <Text>{label}</Text>
-                    <Text className="flip-tier-size">
-                      {columns} × {columns}
-                    </Text>
-                  </View>
-                  <View className="flip-tier-progress">
-                    <Text>
-                      已通关 {progress[index]} / {levels.length}
-                    </Text>
-                    <View className="flip-tier-chevron" />
-                  </View>
+                  <Text>{label}</Text>
+                  <Text className="flip-tier-size">
+                    {columns} × {columns}
+                  </Text>
                 </Button>
-                {expanded && (
-                  <View className="flip-levels">
-                    {levels.map(({ id, number, target }) => {
-                      const locked = number > cleared + 1;
-                      const status = locked ? "未解锁" : number <= cleared ? "已通关" : "已解锁";
-                      return (
-                        <Button
-                          key={id}
-                          className={
-                            selected.id === id ? "flip-level flip-level-selected" : "flip-level"
-                          }
-                          disabled={locked}
-                          ariaLabel={`第 ${number} 关，目标 ${target} 步，${status}${selected.id === id ? "，已选择" : ""}`}
-                          onClick={() => setSelectedNumber(number)}
-                        >
-                          <Text>第 {number} 关</Text>
-                          <Text className="flip-level-meta">{status}</Text>
-                        </Button>
-                      );
-                    })}
-                  </View>
-                )}
-              </View>
-            );
-          })}
+              );
+            })}
+          </View>
+          <View className="flip-tier-panel">
+            <Text className="flip-tier-progress">
+              已通关 {cleared} / {tier.levels.length}
+            </Text>
+            <View className="flip-levels">
+              {tier.levels.map(({ id, number, target }) => {
+                const locked = number > cleared + 1;
+                const status = locked ? "未解锁" : number <= cleared ? "已通关" : "已解锁";
+                return (
+                  <Button
+                    key={id}
+                    className={selected.id === id ? "flip-level flip-level-selected" : "flip-level"}
+                    disabled={locked}
+                    ariaLabel={`第 ${number} 关，目标 ${target} 步，${status}${selected.id === id ? "，已选择" : ""}`}
+                    onClick={() => setSelectedNumber(number)}
+                  >
+                    <Text>第 {number} 关</Text>
+                    <Text className="flip-level-meta">{status}</Text>
+                  </Button>
+                );
+              })}
+            </View>
+            <Text className="flip-selection-detail">目标 {selected.target} 步</Text>
+          </View>
         </View>
-        <Text className="flip-selection-detail">目标 {selected.target} 步</Text>
         <Button className="primary-button" onClick={start}>
           开始{tier.label}第 {selected.number} 关
         </Button>
