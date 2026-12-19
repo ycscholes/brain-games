@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { View, Text } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { addMistake } from "../../domain/training/review";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { usePageShare } from "../../utils/share";
 import {
@@ -151,6 +152,11 @@ export default function SumpleteGridPlay() {
       const withMistake = updateSumpleteGridRun(runId, {
         evaluation,
         mistakes: activeRun.payload.mistakes + 1,
+        review: addMistake(activeRun.payload.review, {
+          prompt: `第${activeRun.payload.mistakes + 1}次提交 · ${evaluation.complete ? "核对行列" : "还有未标记的格子"}`,
+          given: `行和 ${evaluation.rowSums.join("、")}，列和 ${evaluation.colSums.join("、")}`,
+          expected: `行和 ${activeRun.payload.puzzle.rowTargets.join("、")}，列和 ${activeRun.payload.puzzle.colTargets.join("、")}`,
+        }),
       });
       if (withMistake) {
         runRef.current = withMistake;

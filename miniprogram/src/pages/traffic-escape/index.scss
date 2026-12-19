@@ -6,21 +6,16 @@
   color: #edf7ff;
 }
 
-.traffic-start,
-.traffic-play,
-.traffic-finish {
+.traffic-play {
   display: flex;
   flex-direction: column;
   gap: 18px;
 }
 
-.traffic-hero,
-.traffic-panel,
 .traffic-hud,
 .traffic-feedback-card,
 .traffic-board-shell,
-.traffic-controls-card,
-.traffic-finish-panel {
+.traffic-controls-card {
   border: 2px solid rgba(172, 211, 235, 0.14);
   border-radius: 28px;
   background: rgba(13, 32, 47, 0.92);
@@ -29,129 +24,11 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
-.traffic-hero {
-  position: relative;
-  min-height: 248px;
-  overflow: hidden;
-  padding: 34px 30px;
-  box-sizing: border-box;
-  background: linear-gradient(142deg, #12314d 0%, #0b1d2c 60%, #162638 100%);
-}
-
-.traffic-hero-road {
-  position: absolute;
-  z-index: 0;
-  height: 64px;
-  width: 140%;
-  border-top: 2px dashed rgba(255, 255, 255, 0.22);
-  border-bottom: 2px dashed rgba(255, 255, 255, 0.22);
-  background: rgba(1, 10, 18, 0.32);
-  transform: rotate(-16deg);
-}
-
-.traffic-hero-road-a {
-  top: 26px;
-  right: -130px;
-}
-
-.traffic-hero-road-b {
-  bottom: 16px;
-  left: -150px;
-  transform: rotate(18deg);
-}
-
-.traffic-kicker,
-.traffic-title,
-.traffic-subtitle,
-.traffic-best-pill {
-  position: relative;
-  z-index: 1;
-}
-
-.traffic-kicker {
-  display: block;
-  color: #5eead4;
-  font-size: 21px;
-  font-weight: 900;
-  letter-spacing: 3px;
-}
-
-.traffic-title {
-  display: block;
-  margin-top: 13px;
-  color: #ffffff;
-  font-size: 58px;
-  font-weight: 900;
-  letter-spacing: 2px;
-  line-height: 1;
-}
-
-.traffic-subtitle {
-  display: block;
-  margin-top: 14px;
-  color: #c4d7e4;
-  font-size: 27px;
-  font-weight: 700;
-}
-
-.traffic-best-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 52px;
-  margin-top: 19px;
-  padding: 0 18px;
-  border: 1px solid rgba(251, 191, 36, 0.46);
-  border-radius: 999px;
-  background: rgba(251, 191, 36, 0.11);
-}
-
-.traffic-best-label,
-.traffic-best-value {
-  font-size: 22px;
-  font-weight: 900;
-}
-
-.traffic-best-label {
-  color: #fde68a;
-}
-.traffic-best-value {
-  color: #ffffff;
-  font-size: 30px;
-}
-
-.traffic-panel,
 .traffic-feedback-card,
 .traffic-controls-card {
   padding: 26px;
 }
 
-.traffic-rule-panel {
-  background: rgba(16, 49, 63, 0.88);
-}
-
-.traffic-section-title,
-.traffic-rule,
-.traffic-difficulty-name,
-.traffic-difficulty-copy {
-  display: block;
-}
-
-.traffic-section-title {
-  color: #f8fbff;
-  font-size: 31px;
-  font-weight: 900;
-}
-
-.traffic-rule {
-  margin-top: 13px;
-  color: #c4d7e4;
-  font-size: 25px;
-  font-weight: 650;
-  line-height: 1.5;
-}
-
-.traffic-difficulty-grid,
 .traffic-controls-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -159,48 +36,7 @@
   margin-top: 17px;
 }
 
-.traffic-difficulty-card {
-  min-height: 126px;
-  padding: 18px;
-  border: 2px solid rgba(183, 216, 234, 0.13);
-  border-radius: 20px;
-  background: #102a3d;
-  box-sizing: border-box;
-}
-
-.traffic-difficulty-card-active {
-  border-color: #2dd4bf;
-  background: #123c4a;
-  box-shadow: 0 10px 20px rgba(45, 212, 191, 0.12);
-}
-
-.traffic-difficulty-name {
-  color: #ffffff;
-  font-size: 29px;
-  font-weight: 900;
-}
-.traffic-difficulty-copy {
-  margin-top: 9px;
-  color: #9ec4d4;
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 1.35;
-}
-
-.traffic-floating-start {
-  position: fixed;
-  z-index: 20;
-  right: 24px;
-  bottom: calc(26px + env(safe-area-inset-bottom));
-  left: 24px;
-}
-
-.traffic-floating-spacer {
-  height: 112px;
-}
-
-.traffic-escape-page .traffic-play,
-.traffic-escape-page .traffic-finish {
+.traffic-escape-page .traffic-play {
   min-height: 100vh;
   margin: -28px -24px -56px;
   padding: 28px 24px 56px;
@@ -208,7 +44,6 @@
   background: #081522;
 }
 
-.traffic-primary-button,
 .traffic-secondary-button,
 .traffic-move-button {
   display: flex;
@@ -219,145 +54,10 @@
   box-sizing: border-box;
 }
 
-.traffic-primary-button {
-  background: linear-gradient(135deg, #f97316 0%, #ef4444 100%);
-  box-shadow: 0 14px 26px rgba(239, 68, 68, 0.25);
-}
-
-.traffic-primary-button-text,
 .traffic-secondary-button-text,
 .traffic-move-button-text {
   font-size: 28px;
   font-weight: 900;
-}
-.traffic-primary-button-text {
-  color: #fff;
-}
-
-/* Shared light start-screen treatment; gameplay keeps the road-control theme below. */
-.traffic-escape-page .traffic-start.start-screen {
-  min-height: calc(100vh - 84px);
-  max-height: none;
-  margin: -28px -24px -56px;
-  padding: 34px 24px calc(150px + env(safe-area-inset-bottom));
-  gap: 18px;
-  overflow-y: auto;
-  background: #f8fafc;
-}
-
-.traffic-escape-page .traffic-start .traffic-hero {
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  text-align: center;
-}
-
-.traffic-escape-page .traffic-start .traffic-hero-road {
-  display: none;
-}
-.traffic-escape-page .traffic-start .traffic-kicker {
-  display: flex;
-  width: 80px;
-  height: 80px;
-  margin: 0 auto 20px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 24px;
-  background: linear-gradient(135deg, #f97316, #ef4444);
-  box-shadow: 0 10px 22px rgba(239, 68, 68, 0.22);
-}
-.traffic-escape-page .traffic-start .traffic-kicker .logo-emoji {
-  font-size: 38px;
-  letter-spacing: 0;
-}
-.traffic-escape-page .traffic-start .traffic-title {
-  margin: 0;
-  color: #1e293b;
-  font-size: 40px;
-  letter-spacing: 0;
-}
-.traffic-escape-page .traffic-start .traffic-subtitle {
-  margin-top: 8px;
-  color: #64748b;
-  font-size: 22px;
-  font-weight: 500;
-}
-.traffic-escape-page .traffic-start .traffic-best-pill {
-  justify-content: center;
-  min-height: 48px;
-  margin-top: 16px;
-  border-color: #fed7aa;
-  background: #fff7ed;
-  box-shadow: 0 4px 12px rgba(249, 115, 22, 0.12);
-}
-.traffic-escape-page .traffic-start .traffic-best-label {
-  color: #9a3412;
-  font-size: 18px;
-}
-.traffic-escape-page .traffic-start .traffic-best-value {
-  color: #c2410c;
-  font-size: 32px;
-}
-.traffic-escape-page .traffic-start .traffic-panel {
-  padding: 24px;
-  border: 0;
-  border-radius: 24px;
-  background: #fff;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
-}
-.traffic-escape-page .traffic-start .traffic-rule-panel {
-  background: #fff7ed;
-}
-.traffic-escape-page .traffic-start .traffic-section-title {
-  color: #475569;
-  font-size: 26px;
-  font-weight: 700;
-}
-.traffic-escape-page .traffic-start .traffic-rule {
-  margin-top: 8px;
-  color: #475569;
-  font-size: 22px;
-  font-weight: 500;
-}
-.traffic-escape-page .traffic-start .traffic-difficulty-grid {
-  margin-top: 12px;
-  gap: 12px;
-}
-.traffic-escape-page .traffic-start .traffic-difficulty-card {
-  min-height: 104px;
-  padding: 16px 10px;
-  border: 2px solid transparent;
-  border-radius: 18px;
-  background: #fff7ed;
-}
-.traffic-escape-page .traffic-start .traffic-difficulty-card-active {
-  border-color: rgba(234, 88, 12, 0.6);
-  background: #ffedd5;
-  box-shadow: 0 10px 22px rgba(234, 88, 12, 0.14);
-}
-.traffic-escape-page .traffic-start .traffic-difficulty-name {
-  color: #c2410c;
-  font-size: 28px;
-}
-.traffic-escape-page .traffic-start .traffic-difficulty-copy {
-  color: #64748b;
-  font-size: 18px;
-}
-.traffic-escape-page .traffic-start .traffic-floating-start {
-  right: 24px;
-  bottom: calc(26px + env(safe-area-inset-bottom));
-  left: 24px;
-}
-.traffic-escape-page .traffic-start .traffic-primary-button {
-  min-height: 74px;
-  border-radius: 18px;
-  background: linear-gradient(135deg, #f97316, #ef4444);
-}
-.traffic-escape-page .traffic-start .traffic-floating-spacer {
-  display: none;
 }
 
 .traffic-hud {
@@ -467,16 +167,12 @@
   outline: 4px solid #5eead4;
   outline-offset: 2px;
 }
-.traffic-vehicle-hinted {
-  animation: traffic-pulse 760ms ease-in-out infinite alternate;
-}
+
 .traffic-vehicle:not(.traffic-vehicle-has-atlas) {
   border: 2px dashed rgba(224, 247, 255, 0.74);
   border-radius: 12px;
 }
-.traffic-vehicle-window {
-  display: none;
-}
+
 .traffic-vehicle-mark {
   position: absolute;
   right: 8px;
@@ -556,19 +252,6 @@
   z-index: 3;
 }
 
-.traffic-board-grid-overlay {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background-image:
-    linear-gradient(to right, rgba(224, 247, 255, 0.13) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(224, 247, 255, 0.13) 1px, transparent 1px);
-  background-size:
-    calc(100% / 6) 100%,
-    100% calc(100% / 6);
-}
-
 .traffic-controls-card {
   background: #102a3d;
 }
@@ -598,48 +281,8 @@
   font-size: 25px;
 }
 
-.traffic-finish {
-  min-height: 72vh;
-  justify-content: center;
-}
-.traffic-finish-panel {
-  padding: 40px 30px;
-  text-align: center;
-}
-.traffic-finish-title {
-  display: block;
-  margin-top: 13px;
-  color: #fff;
-  font-size: 48px;
-  font-weight: 900;
-}
-.traffic-finish-score {
-  display: block;
-  margin-top: 19px;
-  color: #5eead4;
-  font-size: 94px;
-  font-weight: 900;
-  line-height: 1;
-}
-.traffic-finish-copy {
-  display: block;
-  margin-top: 18px;
-  color: #c4d7e4;
-  font-size: 26px;
-  font-weight: 700;
-  line-height: 1.45;
-}
-.traffic-finish-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin-top: 32px;
-}
-
-.traffic-primary-button:active,
 .traffic-secondary-button:active,
 .traffic-move-button:active,
-.traffic-difficulty-card:active,
 .traffic-vehicle:active {
   transform: scale(0.98);
 }

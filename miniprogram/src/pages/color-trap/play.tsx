@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { addMistake } from "../../domain/training/review";
 import { QuizStatus } from "../../components/QuizStatus";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { usePageShare } from "../../utils/share";
@@ -150,6 +151,21 @@ export default function ColorTrapPlay() {
       const nextState: ColorTrapRunState = {
         ...currentState,
         phase: "feedback",
+        review: result.correct
+          ? currentState.review
+          : addMistake(currentState.review, {
+              prompt: `第${currentState.currentIndex + 1}题 · ${currentQuestion.inkColor.label}色的“${currentQuestion.wordColor.label}”字`,
+              given: expired
+                ? "超时"
+                : (currentQuestion.options.find((item) => item.id === colorId)?.label ?? "未选"),
+              expected:
+                currentQuestion.options.find((item) => item.id === currentQuestion.answer)?.label ??
+                "",
+              note:
+                currentQuestion.rule === "ink"
+                  ? "看字体颜色，忽略字义。"
+                  : "读字义，忽略字体颜色。",
+            }),
         selectedColorId: expired ? "" : colorId,
         lastResult: result,
         score: currentState.score + result.score,
@@ -235,7 +251,10 @@ export default function ColorTrapPlay() {
           combo={state.combo}
           limit={currentQuestion.timeLimitMs}
           result={state.lastResult}
-          answer={currentQuestion.options.find((option) => option.id === currentQuestion.answer)?.label + "色"}
+          answer={
+            currentQuestion.options.find((option) => option.id === currentQuestion.answer)?.label +
+            "色"
+          }
           timedOut={!state.selectedColorId}
         />
         <View className="stimulus-card">
@@ -262,7 +281,10 @@ export default function ColorTrapPlay() {
                 onClick={() => submitAnswer(option.id)}
               >
                 <View className="option-swatch" style={{ backgroundColor: option.hex }} />
-                <Text className="option-text">{option.label}{isAnswer ? " ✓" : isSelected ? " ×" : ""}</Text>
+                <Text className="option-text">
+                  {option.label}
+                  {isAnswer ? " ✓" : isSelected ? " ×" : ""}
+                </Text>
               </View>
             );
           })}

@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
 import { usePageShare } from "../../utils/share";
@@ -11,7 +10,6 @@ import {
   type MemoryChallengeN,
 } from "./gameLogic";
 import { createMemoryChallengeRun } from "./run";
-import "./index.scss";
 
 const MODE_CONFIG: Record<
   MemoryChallengeMode,
@@ -69,21 +67,19 @@ export default function MemoryChallengeStart() {
   }, []);
 
   return (
-    <View className="game-container">
-      <MemoryChallengeStartPanel
-        memoryN={memoryN}
-        mode={mode}
-        highScore={highScore}
-        isGauntletPreset={isGauntletPreset}
-        isLoadingPets={false}
-        answerTimeSeconds={6}
-        modeConfig={MODE_CONFIG}
-        memoryConfig={MEMORY_CONFIG}
-        getRoundPoints={getMemoryChallengeRoundPoints}
-        onModeChange={setMode}
-        onMemoryNChange={setMemoryN}
-        onStart={startGame}
-      />
-    </View>
+    <MemoryChallengeStartPanel
+      memoryN={memoryN}
+      mode={mode}
+      highScore={highScore}
+      isGauntletPreset={isGauntletPreset}
+      isLoadingPets={false}
+      answerTimeSeconds={6}
+      modeConfig={MODE_CONFIG}
+      memoryConfig={MEMORY_CONFIG}
+      getRoundPoints={getMemoryChallengeRoundPoints}
+      onModeChange={setMode}
+      onMemoryNChange={setMemoryN}
+      onStart={startGame}
+    />
   );
 }

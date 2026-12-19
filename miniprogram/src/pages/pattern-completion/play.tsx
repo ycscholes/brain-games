@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { addMistake, optionLetter } from "../../domain/training/review";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { usePageShare } from "../../utils/share";
 import {
@@ -185,6 +186,20 @@ export default function PatternCompletionPlay() {
       const next = {
         ...current,
         selectedOptionId: option.id,
+        review: correct
+          ? current.review
+          : addMistake(current.review, {
+              prompt: `第${current.currentIndex + 1}题 · ${question.title}`,
+              given: optionLetter(
+                question.options.map((item) => item.id),
+                option.id,
+              ),
+              expected: optionLetter(
+                question.options.map((item) => item.id),
+                question.answer.id,
+              ),
+              note: question.explanation,
+            }),
         lastAnswerCorrect: correct,
         currentScoreResult: scoreResult,
         finalScore: current.finalScore + scoreResult.score,

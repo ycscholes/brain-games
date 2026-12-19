@@ -1,3 +1,4 @@
+import type { ReviewEntry } from "../../domain/training/review";
 import type { GameSettlementInput, GameSettlementResult } from "../../domain/training/settlement";
 import type { TrainingDifficulty } from "../../domain/training/types";
 import { settleGame } from "../../services/gameSettlementService";
@@ -13,6 +14,7 @@ import {
 } from "../../utils/gameFlowSession";
 
 export interface TentsCampRunState {
+  review?: ReviewEntry[];
   puzzles: TentsCampPuzzle[];
   currentIndex: number;
   selectedTents: TentsCampCoord[];

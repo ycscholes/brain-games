@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 import type { TrainingDifficulty } from "../../utils/trainingStorage";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
@@ -8,7 +7,6 @@ import { buildGameRouteQuery, readGameRouteParams } from "../../utils/gameRoute"
 import type { HeadCountDifficulty, HeadCountSpeedDifficulty } from "../head-count/gameLogic";
 import FarmCountStartPanel, { type FarmCountMode } from "./components/FarmCountStartPanel";
 import { createBirdCountRun } from "./run";
-import "./index.scss";
 
 function readBest(
   mode: FarmCountMode,
@@ -62,20 +60,18 @@ export default function BirdCountStart() {
   }, []);
 
   return (
-    <View className="game-container">
-      <FarmCountStartPanel
-        mode={mode}
-        difficulty={difficulty}
-        yardDifficulty={yardDifficulty}
-        speedDifficulty={speedDifficulty}
-        best={best}
-        isGauntletPreset={isGauntletPreset}
-        onModeChange={setMode}
-        onDifficultyChange={setDifficulty}
-        onYardDifficultyChange={setYardDifficulty}
-        onSpeedDifficultyChange={setSpeedDifficulty}
-        onStart={startGame}
-      />
-    </View>
+    <FarmCountStartPanel
+      mode={mode}
+      difficulty={difficulty}
+      yardDifficulty={yardDifficulty}
+      speedDifficulty={speedDifficulty}
+      best={best}
+      isGauntletPreset={isGauntletPreset}
+      onModeChange={setMode}
+      onDifficultyChange={setDifficulty}
+      onYardDifficultyChange={setYardDifficulty}
+      onSpeedDifficultyChange={setSpeedDifficulty}
+      onStart={startGame}
+    />
   );
 }

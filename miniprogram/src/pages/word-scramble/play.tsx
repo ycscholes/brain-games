@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { View, Text } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { addMistake } from "../../domain/training/review";
 import { QuizStatus } from "../../components/QuizStatus";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { usePageShare } from "../../utils/share";
@@ -145,6 +146,13 @@ export default function WordScramblePlay() {
       const nextState: WordScrambleRunState = {
         ...currentState,
         phase: "feedback",
+        review: result.correct
+          ? currentState.review
+          : addMistake(currentState.review, {
+              prompt: `第${currentState.currentIndex + 1}题 · ${currentQuestion.target.hint}`,
+              given: expired ? "超时" : word,
+              expected: currentQuestion.target.word,
+            }),
         selectedWord: expired ? "超时" : word,
         lastResult: result,
         score: currentState.score + result.score,
@@ -184,10 +192,11 @@ export default function WordScramblePlay() {
         questionStartedAt: Date.now(),
       };
       persist(nextState);
-      if (!nextState.isHintVisible) schedule(() => {
-        const latest = stateRef.current;
-        if (latest?.phase === "playing") persist({ ...latest, isHintVisible: true });
-      }, question.hintDelayMs);
+      if (!nextState.isHintVisible)
+        schedule(() => {
+          const latest = stateRef.current;
+          if (latest?.phase === "playing") persist({ ...latest, isHintVisible: true });
+        }, question.hintDelayMs);
       schedule(() => submitAnswerRef.current("", question, true), question.timeLimitMs);
     },
     [clearTimers, persist, schedule],

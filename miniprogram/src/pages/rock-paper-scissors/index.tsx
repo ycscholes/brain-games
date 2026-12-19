@@ -1,21 +1,21 @@
 import { useEffect, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
+import { TrainingStart } from "../../components/TrainingSurface";
 import { getTrainingDifficultyLabel, type TrainingDifficulty } from "../../utils/trainingStorage";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
 import { usePageShare } from "../../utils/share";
 import { buildGameRouteQuery, readGameRouteParams } from "../../utils/gameRoute";
 import { readRockPaperScissorsHighScore } from "./highScoreStorage";
 import { createRockPaperScissorsRun } from "./run";
-import "./index.scss";
 
 type Difficulty = 1 | 2 | 3 | 4;
 
 const DIFFICULTY_CONFIG = {
-  1: { label: "入门", color: "#4DBA87", time: 5 },
-  2: { label: "简单", color: "#F2B544", time: 4 },
-  3: { label: "中等", color: "#F07A4A", time: 3 },
-  4: { label: "困难", color: "#D94B58", time: 2 },
+  1: { label: "入门", time: 5 },
+  2: { label: "简单", time: 4 },
+  3: { label: "中等", time: 3 },
+  4: { label: "困难", time: 2 },
 } as const;
 
 export default function RockPaperScissorsStart() {
@@ -48,98 +48,42 @@ export default function RockPaperScissorsStart() {
   }, []);
 
   return (
-    <View className="rps-game">
-      <View className="ambient ambient-one" />
-      <View className="ambient ambient-two" />
-      <View className="ambient-grid" />
-      <View className="screen start-screen">
-        <View className="header-section-rps">
-          <View className="logo-container-rps">
-            <View className="logo-icon-rps">
-              <Text className="hero-mark-emoji hero-mark-emoji-rock">✊</Text>
-              <Text className="hero-mark-emoji hero-mark-emoji-paper">📄</Text>
-              <Text className="hero-mark-emoji hero-mark-emoji-scissors">✌️</Text>
-            </View>
-          </View>
-          <Text className="game-title-rps">逆向猜拳</Text>
-          <Text className="game-subtitle-rps">根据目标结果倒推答案，挑战你的反应和判断！</Text>
-          <View className="high-score-badge-rps">
-            <View className="high-score-icon-rps">
-              <Text className="high-score-icon-text-rps">🏆</Text>
-            </View>
-            <View className="high-score-content-rps">
-              <Text className="high-score-label-rps">当前难度最高分</Text>
-              <Text className="high-score-value-rps">{highScore}</Text>
-            </View>
-          </View>
-        </View>
-
-        <View className="rules-card-rps">
-          <View className="rules-header-rps">
-            <View className="rules-icon-rps">
-              <Text className="rules-icon-text-rps">📋</Text>
-            </View>
-            <Text className="rules-title-rps">游戏规则</Text>
-          </View>
-          <View className="rules-list-rps">
-            <View className="rule-item-rps">
-              <Text className="rule-number-rps">1.</Text>
-              <Text className="rule-text-rps">先看电脑出的手势</Text>
-            </View>
-            <View className="rule-item-rps">
-              <Text className="rule-number-rps">2.</Text>
-              <Text className="rule-text-rps">再看本轮要求你赢、平或输</Text>
-            </View>
-            <View className="rule-item-rps">
-              <Text className="rule-number-rps">3.</Text>
-              <Text className="rule-text-rps">选出正确手势，答错或超时结束</Text>
-            </View>
-          </View>
-        </View>
-
-        {!isGauntletPreset && (
-          <View className="difficulty-section-rps">
-            <View className="difficulty-header-rps">
-              <View className="difficulty-icon-rps">
-                <Text className="difficulty-icon-text-rps">⏱️</Text>
-              </View>
-              <Text className="difficulty-title-rps">答题时间</Text>
-            </View>
-            <View className="difficulty-grid-rps">
-              {([1, 2, 3, 4] as Difficulty[]).map((value) => {
-                const config = DIFFICULTY_CONFIG[value];
-                return (
-                  <View
-                    key={`diff-${value}`}
-                    className={`difficulty-item ${difficulty === value ? "difficulty-item-selected" : ""}`}
-                    onClick={() => setDifficulty(value)}
-                  >
-                    <View
-                      className="difficulty-badge-rps"
-                      style={{ backgroundColor: config.color }}
-                    >
-                      <Text className="difficulty-badge-text-rps">{config.time}s</Text>
-                    </View>
-                    <View className="difficulty-copy-rps">
-                      <Text className="difficulty-label">{config.label}</Text>
-                      <Text className="difficulty-reward-rps">
-                        积分{getTrainingDifficultyLabel(value >= 3 ? "hard" : "normal")}
-                      </Text>
-                    </View>
-                  </View>
-                );
-              })}
-            </View>
-          </View>
-        )}
-
-        <View className="start-button-container-rps floating-start-action">
-          <View className="start-button-rps" onClick={startGame}>
-            <Text className="start-button-text-rps">开始游戏</Text>
-          </View>
-        </View>
-        <View className="floating-start-spacer" />
+    <TrainingStart
+      gameId="rock-paper-scissors"
+      subtitle="看清输、赢或平，再选出对应手势"
+      best={highScore}
+      onStart={startGame}
+    >
+      <View className="training-box">
+        <Text className="training-heading">游戏规则</Text>
+        <Text className="training-rule">1. 看对手的手势，再看本轮目标。</Text>
+        <Text className="training-rule">2. 例如对手出石头，想赢就出布，想输就出剪刀。</Text>
+        <Text className="training-rule">3. 答错或超时，本局结束。</Text>
       </View>
-    </View>
+      {!isGauntletPreset && (
+        <View className="training-box">
+          <Text className="training-heading">答题时间</Text>
+          <View className="training-choices">
+            {([1, 2, 3, 4] as Difficulty[]).map((value) => {
+              const config = DIFFICULTY_CONFIG[value];
+              return (
+                <View
+                  key={`diff-${value}`}
+                  className={`training-choice ${difficulty === value ? "training-chosen" : ""}`}
+                  onClick={() => setDifficulty(value)}
+                >
+                  <Text className="training-option">
+                    {config.label} · {config.time} 秒
+                  </Text>
+                  <Text className="training-caption">
+                    积分{getTrainingDifficultyLabel(value >= 3 ? "hard" : "normal")}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+      )}
+    </TrainingStart>
   );
 }

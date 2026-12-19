@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { View } from "@tarojs/components";
 import Taro, { getCurrentInstance } from "@tarojs/taro";
 import { goBackToGameStart, readGameRouteParams, replaceWithGamePlay } from "../../utils/gameRoute";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
@@ -13,7 +12,6 @@ import {
 } from "../head-count/gameLogic";
 import FarmCountResult from "./components/FarmCountResult";
 import { createBirdCountRun, readBirdCountRun } from "./run";
-import "./index.scss";
 
 export default function BirdCountResult() {
   usePageShare("pages/bird-count/index");
@@ -45,19 +43,18 @@ export default function BirdCountResult() {
     void replaceWithGamePlay("bird-count", nextRun.runId, readGameRouteParams());
   };
   return (
-    <View className="farm-count-page bird-count-result-page">
-      <FarmCountResult
-        score={run.result.score}
-        modeTitle={modeTitle}
-        difficultyLabel={difficultyLabel}
-        accuracyText={`${run.result.correctCount}/${totalQuestions}`}
-        bestCombo={run.result.bestCombo}
-        awardedPoints={run.result.awardedPoints}
-        isNewBest={run.result.isNewBest}
-        isGauntlet={isGauntletPreset}
-        onBack={() => void goBackToGameStart("bird-count")}
-        onRestart={restart}
-      />
-    </View>
+    <FarmCountResult
+      mistakes={run.payload.state?.review}
+      score={run.result.score}
+      modeTitle={modeTitle}
+      difficultyLabel={difficultyLabel}
+      accuracyText={`${run.result.correctCount}/${totalQuestions}`}
+      bestCombo={run.result.bestCombo}
+      awardedPoints={run.result.awardedPoints}
+      isNewBest={run.result.isNewBest}
+      isGauntlet={isGauntletPreset}
+      onBack={() => void goBackToGameStart("bird-count")}
+      onRestart={restart}
+    />
   );
 }

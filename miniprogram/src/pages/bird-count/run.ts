@@ -1,3 +1,4 @@
+import type { ReviewEntry } from "../../domain/training/review";
 import type { GameSettlementInput, GameSettlementResult } from "../../domain/training/settlement";
 import type { TrainingDifficulty } from "../../domain/training/types";
 import { settleGame } from "../../services/gameSettlementService";
@@ -23,6 +24,7 @@ export type BirdCountRunPhase =
   | "feedback";
 
 export interface BirdCountRunState {
+  review?: ReviewEntry[];
   speedQuestions: BirdCountQuestion[];
   yardQuestions: HeadCountQuestion[];
   currentIndex: number;

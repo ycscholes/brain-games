@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
-import { Text, View } from "@tarojs/components";
 import Taro, { getCurrentInstance } from "@tarojs/taro";
+import { TrainingResult } from "../../components/TrainingSurface";
 import StickerShareButton from "../../components/stickers/StickerShareButton";
 import { readGameRouteParams, replaceWithGamePlay } from "../../utils/gameRoute";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
 import { usePageShare } from "../../utils/share";
 import { createLoopLineRun, readLoopLineRun } from "./run";
-import "./index.scss";
 
 export default function LoopLineResult() {
   usePageShare("pages/loop-line/index");
@@ -24,37 +23,23 @@ export default function LoopLineResult() {
     void replaceWithGamePlay("loop-line", nextRun.runId, readGameRouteParams());
   };
   return (
-    <View className="loop-line-page">
-      <View className="loop-line-finished summary-card">
-        <Text className="loop-line-finished-kicker">CIRCUIT CLOSED</Text>
-        <Text className="loop-line-finished-title">路线闭合成功</Text>
-        <Text className="loop-line-finished-copy">
-          用时 {run.result.durationSeconds} 秒 · 使用 {run.result.hintCount} 次提示
-        </Text>
-        <View className="loop-line-result-grid">
-          <View>
-            <Text className="loop-line-result-value">{run.result.score}</Text>
-            <Text className="loop-line-result-label">游戏得分</Text>
-          </View>
-          <View>
-            <Text className="loop-line-result-value">+{run.result.awardedPoints}</Text>
-            <Text className="loop-line-result-label">宠物积分</Text>
-          </View>
-        </View>
-        {run.result.isNewBest ? <Text className="loop-line-new-best">新的最高分</Text> : null}
-        <StickerShareButton
-          gameTitle="环线谜踪"
-          score={run.result.score}
-          pagePath="pages/loop-line/index"
-          isGauntlet={isGauntletPreset}
-        />
-        <View
-          className="loop-line-start-button floating-start-action audio-pressable"
-          onClick={restart}
-        >
-          <Text className="loop-line-start-button-text">再来一局</Text>
-        </View>
-      </View>
-    </View>
+    <TrainingResult
+      gameId="loop-line"
+      score={run.result.score}
+      points={run.result.awardedPoints}
+      record={run.result.isNewBest}
+      details={[
+        `路线闭合成功 · 用时 ${run.result.durationSeconds} 秒`,
+        `使用提示 ${run.result.hintCount} 次`,
+      ]}
+      onRestart={restart}
+    >
+      <StickerShareButton
+        gameTitle="环线谜踪"
+        score={run.result.score}
+        pagePath="pages/loop-line/index"
+        isGauntlet={isGauntletPreset}
+      />
+    </TrainingResult>
   );
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { addMistake, coordinate } from "../../domain/training/review";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import {
   playComplete,
@@ -67,6 +68,7 @@ export default function TentsCamp() {
   const difficulty: TrainingDifficulty =
     routeRun?.payload.difficulty ?? gauntletPreset?.difficulty ?? "normal";
   const persistedState = routeRun?.payload.state;
+  const review = useRef(persistedState?.review ?? []);
   const [phase, setPhase] = useState<Phase>(persistedState?.phase ?? "playing");
   const [puzzles, setPuzzles] = useState<TentsCampPuzzle[]>(persistedState?.puzzles ?? []);
   const [currentIndex, setCurrentIndex] = useState(persistedState?.currentIndex ?? 0);
@@ -125,6 +127,7 @@ export default function TentsCamp() {
       if (!runId) return;
       updateTentsCampRun(runId, {
         state: {
+          review: review.current,
           puzzles: nextPuzzles,
           currentIndex: nextIndex,
           selectedTents: nextSelectedTents,
@@ -374,6 +377,13 @@ export default function TentsCamp() {
       answerMs: Date.now() - puzzleStartedAtRef.current,
       currentCombo: comboRef.current,
     });
+    if (!result.correct)
+      review.current = addMistake(review.current, {
+        prompt: `第${currentIndex + 1}题 · 帐篷位置`,
+        given: selectedTentsRef.current.map(coordinate).join("、") || "未放置",
+        expected: currentPuzzle.tents.map(coordinate).join("、"),
+        note: "从左上角开始数，注意帐篷也不能斜角相邻。",
+      });
     result.correct ? playCorrect() : playWrong();
 
     const nextScore = scoreRef.current + result.score;

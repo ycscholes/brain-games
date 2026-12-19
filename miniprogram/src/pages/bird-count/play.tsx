@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useDidShow, useUnload } from "@tarojs/taro";
+import { addMistake } from "../../domain/training/review";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { resolvePetSpriteUrl } from "../../config/remoteAssets";
 import { resolveCustomPetSpriteUrl } from "../../services/custom-pet/customPetService";
@@ -212,6 +213,7 @@ export default function FarmCount() {
   const yardDifficulty: HeadCountDifficulty = routeRun?.payload.difficulty ?? presetDifficulty;
   const speedDifficulty: HeadCountSpeedDifficulty = routeRun?.payload.yardSpeed ?? presetYardSpeed;
   const persistedState = routeRun?.payload.state;
+  const review = useRef(persistedState?.review ?? []);
   const [phase, setPhase] = useState<Phase>(persistedState?.phase ?? "loading");
   const [best, setBest] = useState(0);
   const [petDisplayPool, setPetDisplayPool] = useState<PetDisplayItem[]>(() =>
@@ -286,6 +288,7 @@ export default function FarmCount() {
       if (!runId) return;
       updateBirdCountRun(runId, {
         state: {
+          review: review.current,
           ...state,
           clockStartedAt: startedAtRef.current,
           answerStartedAt: answerStartedAtRef.current,
@@ -801,6 +804,12 @@ export default function FarmCount() {
     });
     playTap();
     result.correct ? playCorrect() : playWrong();
+    if (!result.correct)
+      review.current = addMistake(review.current, {
+        prompt: `第${currentIndex + 1}题 · 目标宠物数量`,
+        given: String(answer),
+        expected: String(speedQuestion.answer),
+      });
     const nextScore = score + result.score;
     const nextCombo = result.correct ? combo + 1 : 0;
     const nextCorrectQuestions = correctQuestions + (result.correct ? 1 : 0);
@@ -856,6 +865,12 @@ export default function FarmCount() {
     });
     playTap();
     result.correct ? playCorrect() : playWrong();
+    if (!result.correct)
+      review.current = addMistake(review.current, {
+        prompt: `第${currentIndex + 1}题 · 最后在场数量`,
+        given: String(answer),
+        expected: String(yardQuestion.answer),
+      });
     const nextScore = score + result.score;
     const nextCombo = result.correct ? combo + 1 : 0;
     const nextCorrectQuestions = correctQuestions + (result.correct ? 1 : 0);

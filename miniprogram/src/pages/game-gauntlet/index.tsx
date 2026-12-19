@@ -1,9 +1,9 @@
 import { View, Text } from "@tarojs/components";
 import Taro, { getCurrentInstance, useDidHide, useDidShow } from "@tarojs/taro";
 import { useRef, useState } from "react";
+import { TrainingStart, TrainingResult } from "../../components/TrainingSurface";
 import { GAME_TITLE_MAP, getGameById } from "../../config/gameCatalog";
 import {
-  GAUNTLET_LEG_COUNT,
   clearGameGauntletSession,
   createGameGauntletSession,
   finalizeGameGauntletSession,
@@ -102,7 +102,10 @@ export default function GameGauntlet() {
     }
 
     if (nextSession.status === "completed") {
-      const totalPoints = nextSession.results.reduce((sum, result) => sum + result.awardedPoints, 0);
+      const totalPoints = nextSession.results.reduce(
+        (sum, result) => sum + result.awardedPoints,
+        0,
+      );
       finalizeGameGauntletSession(nextSession.id);
       setCompletedSession(nextSession);
       setAwardedPoints(totalPoints);
@@ -154,79 +157,54 @@ export default function GameGauntlet() {
   const displayedSession = completedSession ?? session;
   const completedCount = displayedSession?.results.filter(Boolean).length ?? 0;
 
+  if (status === "complete" && completedSession) {
+    return (
+      <TrainingResult
+        gameId="game-gauntlet"
+        score={completedCount}
+        points={awardedPoints}
+        details={completedSession.gameIds.map((id, index) => {
+          const result = completedSession.results[index];
+          return `${index + 1}. ${GAME_TITLE_MAP[id]} · ${result?.score ?? 0} 分 · +${result?.awardedPoints ?? 0} 积分`;
+        })}
+        onRestart={startGauntlet}
+      />
+    );
+  }
+
   return (
-    <View className="gauntlet-page">
-      <View className="gauntlet-shell">
-        <View className="gauntlet-header">
-          <View className="back-button" onClick={() => Taro.reLaunch({ url: "/pages/index/index" })}>
-            <Text className="back-icon">‹</Text>
-          </View>
-          <View className="header-copy">
-            <Text className="page-eyebrow">Gauntlet</Text>
-            <Text className="page-title">游戏大闯关</Text>
-          </View>
-        </View>
-
-        <View className="gauntlet-hero">
-          <Text className="hero-kicker">本轮直接开局</Text>
-          <Text className="hero-title">连闯 3 局，拿下总积分</Text>
-          <Text className="hero-copy">退出后会重新抽取，从第一关开始。</Text>
-          {displayedSession ? (
-            <View className="difficulty-strip">
-              <Text className="difficulty-label">本次选择</Text>
-              <Text className="difficulty-value">{getDifficultyLabel(displayedSession.difficulty)}</Text>
-            </View>
-          ) : null}
-        </View>
-
-        {displayedSession ? (
-          <View className="gauntlet-route">
-            {displayedSession.gameIds.map((gameId, index) => {
-              const game = getGameById(gameId);
-              const result = displayedSession.results[index];
-              const isCurrent = status === "active" && index === completedCount;
-              return (
-                <View
-                  key={`${gameId}-${index}`}
-                  className={`route-step ${result ? "route-step-done" : ""} ${isCurrent ? "route-step-current" : ""}`}
-                >
-                  <View className="route-index">
-                    <Text className="route-index-text">{index + 1}</Text>
-                  </View>
-                  <View className="route-copy">
-                    <Text className="route-title">{game?.title ?? GAME_TITLE_MAP[gameId]}</Text>
-                    <Text className="route-meta">
-                      {result ? `得分 ${result.score} · 计入 ${result.awardedPoints} 积分` : `${game?.duration ?? ""} · ${game?.skill ?? ""}`}
-                    </Text>
-                    <Text className="route-difficulty">{getDifficultyLabel(displayedSession.difficulty)}</Text>
-                  </View>
+    <TrainingStart
+      gameId="game-gauntlet"
+      subtitle="连续完成三项训练，最后一起领取积分。退出后会重新抽取。"
+      action={status === "active" ? `继续第 ${completedCount + 1} 关` : "开始闯关"}
+      onStart={status === "active" ? () => session && enterLeg(session) : startGauntlet}
+    >
+      {displayedSession && (
+        <View className="training-box">
+          <Text className="training-heading">
+            本轮路线 · {getDifficultyLabel(displayedSession.difficulty)}
+          </Text>
+          {displayedSession.gameIds.map((gameId, index) => {
+            const game = getGameById(gameId);
+            const result = displayedSession.results[index];
+            return (
+              <View key={gameId} className={`route-step ${result ? "route-step-done" : ""}`}>
+                <View className="route-index">
+                  <Text className="route-index-text">{index + 1}</Text>
                 </View>
-              );
-            })}
-          </View>
-        ) : null}
-
-        {status === "complete" ? (
-          <View className="gauntlet-result">
-            <Text className="result-label">本次闯关获得</Text>
-            <Text className="result-value">{awardedPoints}</Text>
-            <Text className="result-copy">积分已计入总积分。</Text>
-          </View>
-        ) : null}
-
-        <View className="gauntlet-actions">
-          {status === "active" ? (
-            <View className="primary-action" onClick={() => session && enterLeg(session)}>
-              <Text className="primary-action-text">继续第 {completedCount + 1} 关</Text>
-            </View>
-          ) : (
-            <View className="primary-action" onClick={startGauntlet}>
-              <Text className="primary-action-text">{status === "complete" ? "再闯一次" : "开始闯关"}</Text>
-            </View>
-          )}
-          <Text className="action-note">每次随机抽取 {GAUNTLET_LEG_COUNT} 个不同单项游戏</Text>
+                <View>
+                  <Text className="training-heading">{GAME_TITLE_MAP[gameId]}</Text>
+                  <Text className="training-note">
+                    {result
+                      ? `得分 ${result.score} · 计入 ${result.awardedPoints} 积分`
+                      : `${game?.duration} · ${game?.skill}`}
+                  </Text>
+                </View>
+              </View>
+            );
+          })}
         </View>
-      </View>
-    </View>
+      )}
+    </TrainingStart>
   );
 }

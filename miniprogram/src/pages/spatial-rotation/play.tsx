@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { addMistake, optionLetter } from "../../domain/training/review";
 import { QuizStatus } from "../../components/QuizStatus";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { usePageShare } from "../../utils/share";
@@ -181,6 +182,24 @@ export default function SpatialRotationPlay() {
       const nextState: SpatialRotationRunState = {
         ...currentState,
         phase: "feedback",
+        review: result.correct
+          ? currentState.review
+          : addMistake(currentState.review, {
+              prompt: `第${currentState.currentIndex + 1}题 · 旋转后能重合的图形`,
+              given: optionLetter(
+                currentPuzzle.options.map((item) => item.id),
+                expired ? "" : (option?.id ?? ""),
+              ),
+              expected: optionLetter(
+                currentPuzzle.options.map((item) => item.id),
+                currentPuzzle.answerOptionId,
+              ),
+              shapes: [
+                currentPuzzle.targetCells,
+                ...currentPuzzle.options.map((item) => item.cells),
+              ],
+              note: "先找最长的一排，再看凸出的小格在哪一侧。",
+            }),
         selectedOptionId: expired ? "" : (option?.id ?? ""),
         lastResult: result,
         score: currentState.score + result.score,
@@ -264,7 +283,12 @@ export default function SpatialRotationPlay() {
           combo={state.combo}
           limit={currentPuzzle.timeLimitMs}
           result={state.lastResult}
-          answer={String.fromCharCode(65 + currentPuzzle.options.findIndex((option) => option.id === currentPuzzle.answerOptionId))}
+          answer={String.fromCharCode(
+            65 +
+              currentPuzzle.options.findIndex(
+                (option) => option.id === currentPuzzle.answerOptionId,
+              ),
+          )}
           timedOut={!state.selectedOptionId}
         />
         <View className="target-card">
@@ -284,7 +308,10 @@ export default function SpatialRotationPlay() {
                 onClick={() => submitAnswer(option)}
               >
                 {renderShape(option.cells)}
-                <Text className="option-label">{String.fromCharCode(65 + index)}{isAnswer ? " ✓" : isSelected ? " ×" : ""}</Text>
+                <Text className="option-label">
+                  {String.fromCharCode(65 + index)}
+                  {isAnswer ? " ✓" : isSelected ? " ×" : ""}
+                </Text>
               </View>
             );
           })}

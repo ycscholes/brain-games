@@ -1,4 +1,5 @@
 import { Text, View } from "@tarojs/components";
+import { TrainingStart } from "../../../components/TrainingSurface";
 import type { TrainingDifficulty } from "../../../utils/trainingStorage";
 
 export interface MusicTheoryStartPanelProps {
@@ -13,31 +14,31 @@ export default function MusicTheoryStartPanel({
   onStart,
 }: MusicTheoryStartPanelProps) {
   return (
-    <View className="music-start">
-      <Text className="music-kicker">🎵 音乐岛</Text>
-      <Text className="music-title">音符探险</Text>
-      <Text className="music-subtitle">选一选 · 放一放</Text>
-      <View className="music-card">
-        <Text>8 张卡 · 4 次放</Text>
-        <Text>C4 – G5</Text>
+    <TrainingStart
+      gameId="music-theory"
+      subtitle="读懂节奏，认出音符在五线谱上的位置"
+      onStart={onStart}
+    >
+      <View className="training-box">
+        <Text>先完成 8 道选择题，再把 4 个音符放到谱线上。</Text>
+        <Text>音域 C4 – G5</Text>
       </View>
-      <View className="music-difficulty">
+      <View className="training-choices">
         <View
-          className={difficulty === "normal" ? "active" : ""}
+          className={
+            difficulty === "normal" ? "training-choice training-chosen" : "training-choice"
+          }
           onClick={() => onDifficultyChange("normal")}
         >
           <Text>普通</Text>
         </View>
         <View
-          className={difficulty === "hard" ? "active" : ""}
+          className={difficulty === "hard" ? "training-choice training-chosen" : "training-choice"}
           onClick={() => onDifficultyChange("hard")}
         >
           <Text>困难</Text>
         </View>
       </View>
-      <View className="music-button" onClick={onStart}>
-        <Text>出发 ✨</Text>
-      </View>
-    </View>
+    </TrainingStart>
   );
 }

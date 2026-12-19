@@ -25,6 +25,22 @@ the same boundaries.
 | gauntlet | Register only if the game can accept the gauntlet preset and return its raw score, difficulty, mode and awarded points through `completeGauntletLegIfNeeded()`. A leg must not grant or record ordinary rewards. |
 | result surface | Ordinary games own one clear result surface (or an explicitly documented inline result); score sharing and result-only actions belong there, not on the start/catalog screen. |
 
+## Shared training UI and review
+
+Use `TrainingStart` and `TrainingResult` from `src/components/TrainingSurface.tsx`
+for the start and result layouts. Keep game-specific controls in the start
+content and put play-only styles on the play route. Keep the raw score and
+awarded points separate. Pass the sealed totals through to the result page.
+
+For games with discrete mistakes, use the optional local run field
+`review` and `addMistake` from `src/domain/training/review.ts` to retain
+the latest 20 entries. A game that ends on the first mistake can derive
+the entry from its final state. Capture the displayed question and answers
+before advancing or shuffling. Pass entries to `TrainingResult` via
+`mistakes`. Missing entries in legacy runs must be safe. Keep the answers
+out of synced records and share cards. For open-ended puzzles display
+meaningful statistics such as moves, time or hints.
+
 ## Lifecycle and settlement ownership
 
 For a multi-surface game, use `index` for start/catalog, `play` for active

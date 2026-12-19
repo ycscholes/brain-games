@@ -1,4 +1,5 @@
 import { Text, View } from "@tarojs/components";
+import { TrainingStart } from "../../../components/TrainingSurface";
 import type { TrainingDifficulty } from "../../../utils/trainingStorage";
 import {
   CUSTOM_MATH_STAGE_ID,
@@ -10,6 +11,8 @@ import {
   type MathStage,
   type MathStageId,
 } from "../mathStages";
+
+import "../start.scss";
 
 export type MentalMathGameMode = "timed" | "death";
 
@@ -49,34 +52,15 @@ export default function MentalMathStartPanel({
   const isCustomStage = selectedStageId === CUSTOM_MATH_STAGE_ID;
 
   return (
-    <View className="start-screen">
-      <View className="header-section">
-        <View className="logo-container">
-          <View className="logo-icon">
-            <Text className="logo-emoji">🧮</Text>
-          </View>
-        </View>
-        <Text className="game-title">速算挑战</Text>
-
-        <View className="high-score-badge">
-          <View className="high-score-icon">
-            <Text className="high-score-icon-text">🏆</Text>
-          </View>
-          <View className="high-score-content">
-            <Text className="high-score-label">历史最高分</Text>
-            <Text className="high-score-value">{highScore}</Text>
-          </View>
-        </View>
-      </View>
-
+    <TrainingStart
+      gameId="mental-math"
+      subtitle="选择运算范围和模式，挑战连续答对"
+      best={highScore}
+      onStart={onStart}
+    >
       {!isGauntletPreset && (
-        <View className="mode-section">
-          <View className="mode-header">
-            <View className="mode-icon">
-              <Text className="mode-icon-text">⚡</Text>
-            </View>
-            <Text className="mode-title">选择训练内容</Text>
-          </View>
+        <View className="training-box">
+          <Text className="training-heading">选择训练内容</Text>
           <View className="stage-grid">
             {stages.map((stage) => (
               <View
@@ -143,64 +127,36 @@ export default function MentalMathStartPanel({
       )}
 
       {!isGauntletPreset && (
-        <View className="mode-section">
-          <View className="mode-header">
-            <View className="mode-icon">
-              <Text className="mode-icon-text">🎮</Text>
-            </View>
-            <Text className="mode-title">选择模式</Text>
-          </View>
-          <View className="mode-grid">
+        <View className="training-box">
+          <Text className="training-heading">选择模式</Text>
+          <View className="training-choices">
             <View
-              className={`mode-item ${gameMode === "timed" ? "mode-item-selected" : ""}`}
+              className={`training-choice ${gameMode === "timed" ? "training-chosen" : ""}`}
               onClick={() => onModeChange("timed")}
             >
-              <View className="mode-name">限时模式</View>
-              <View className="mode-desc">30秒倒计时</View>
+              <View className="training-option">限时模式</View>
+              <View className="training-caption">30秒倒计时</View>
             </View>
             <View
-              className={`mode-item ${gameMode === "death" ? "mode-item-selected" : ""}`}
+              className={`training-choice ${gameMode === "death" ? "training-chosen" : ""}`}
               onClick={() => onModeChange("death")}
             >
-              <View className="mode-name">闯关模式</View>
-              <View className="mode-desc">错一题就结束</View>
+              <View className="training-option">闯关模式</View>
+              <View className="training-caption">错一题就结束</View>
             </View>
           </View>
         </View>
       )}
 
-      <View className="rules-card">
-        <View className="rules-header">
-          <View className="rules-icon">
-            <Text className="rules-icon-text">📋</Text>
-          </View>
-          <Text className="rules-title">游戏规则</Text>
-        </View>
-        <View className="rules-list">
-          <View className="rule-item">
-            <Text className="rule-number">1.</Text>
-            <Text className="rule-text">
-              {gameMode === "timed" ? "30秒限时，越快越准越好" : "连续闯关，错一题结束"}
-            </Text>
-          </View>
-          <View className="rule-item">
-            <Text className="rule-number">2.</Text>
-            <Text className="rule-text">点击四个选项中正确的答案</Text>
-          </View>
-          <View className="rule-item">
-            <Text className="rule-number">3.</Text>
-            <Text className="rule-text">
-              {gameMode === "timed" ? "答错不结束，继续挑战下一题" : "答对一题进一关，答错立即结束"}
-            </Text>
-          </View>
-        </View>
+      <View className="training-box">
+        <Text className="training-heading">游戏规则</Text>
+        <Text className="training-rule">从四个选项中选出正确答案。</Text>
+        <Text className="training-rule">
+          {gameMode === "timed"
+            ? "30 秒内答对加 1 分，答错减 1 分，最低 0 分。"
+            : "答对一题进一关，答错立即结束。"}
+        </Text>
       </View>
-
-      <View className="start-button-container floating-start-action">
-        <View className="start-button" onClick={onStart}>
-          <Text className="start-button-text">开始挑战</Text>
-        </View>
-      </View>
-    </View>
+    </TrainingStart>
   );
 }

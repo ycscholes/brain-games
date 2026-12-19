@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
 import { buildGameRouteQuery, readGameRouteParams } from "../../utils/gameRoute";
@@ -8,7 +7,6 @@ import { useAmbientMusic } from "../../hooks/useAmbientMusic";
 import { type TrainingDifficulty } from "../../utils/trainingStorage";
 import { createMusicTheoryRun } from "./run";
 import MusicTheoryStartPanel from "./components/MusicTheoryStartPanel";
-import "./index.scss";
 
 export default function MusicTheoryStart() {
   usePageShare("pages/music-theory/index");
@@ -27,12 +25,10 @@ export default function MusicTheoryStart() {
     if (isGauntlet) startGame();
   }, [isGauntlet, startGame]);
   return (
-    <View className="music-theory-page">
-      <MusicTheoryStartPanel
-        difficulty={difficulty}
-        onDifficultyChange={setDifficulty}
-        onStart={startGame}
-      />
-    </View>
+    <MusicTheoryStartPanel
+      difficulty={difficulty}
+      onDifficultyChange={setDifficulty}
+      onStart={startGame}
+    />
   );
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text } from "@tarojs/components";
 import Taro, { getCurrentInstance, useDidShow, useLoad, useUnload } from "@tarojs/taro";
+import { addMistake } from "../../domain/training/review";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { usePageShare } from "../../utils/share";
 import {
@@ -61,6 +62,7 @@ export default function TwentyFour() {
   }, [routeRun, runId]);
 
   const persistedState = routeRun?.payload.state;
+  const review = useRef(persistedState?.review ?? []);
   const [round, setRound] = useState(() => persistedState?.round ?? generateRound());
   const [phase] = useState<Phase>("playing");
   const [tokens, setTokens] = useState<Token[]>(() => persistedState?.tokens ?? []);
@@ -99,6 +101,7 @@ export default function TwentyFour() {
       if (!runId) return;
       updateTwentyFourRun(runId, {
         state: {
+          review: review.current,
           round: nextRound,
           tokens: nextTokens,
           score: nextScore,
@@ -473,6 +476,12 @@ export default function TwentyFour() {
     }
 
     playWrong();
+    review.current = addMistake(review.current, {
+      prompt: round.cards.map((card) => card.value).join("、") + " 凑 24",
+      given: tokens.map(tokenToText).join("") + " ≈ " + Number(result.toFixed(2)),
+      expected: round.solution + " = 24",
+      note: "这是一种可行解法。",
+    });
     const nextFeedback = `当前结果 ${Number(result.toFixed(2))}，还不是 24`;
     setFeedback(nextFeedback);
     persistRunState(

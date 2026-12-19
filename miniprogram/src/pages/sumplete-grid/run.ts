@@ -1,3 +1,4 @@
+import type { ReviewEntry } from "../../domain/training/review";
 import type { GameSettlementInput, GameSettlementResult } from "../../domain/training/settlement";
 import type { TrainingDifficulty } from "../../domain/training/types";
 import { settleGame } from "../../services/gameSettlementService";
@@ -19,6 +20,7 @@ import {
 } from "./gameLogic";
 
 export interface SumpleteGridRunPayload {
+  review?: ReviewEntry[];
   difficulty: TrainingDifficulty;
   puzzle: SumpleteGridPuzzle;
   cells: SumpleteGridCell[];

@@ -1,3 +1,4 @@
+import type { ReviewEntry } from "../../domain/training/review";
 import type { GameSettlementInput, GameSettlementResult } from "../../domain/training/settlement";
 import type { TrainingDifficulty } from "../../domain/training/types";
 import { settleGame } from "../../services/gameSettlementService";
@@ -18,6 +19,7 @@ import {
 } from "./patterns";
 
 export interface PatternCompletionRunState {
+  review?: ReviewEntry[];
   session: PatternQuestion[];
   phase: "playing" | "reveal";
   currentIndex: number;

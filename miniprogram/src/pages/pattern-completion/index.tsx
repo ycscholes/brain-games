@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { View } from "@tarojs/components";
 import Taro, { useDidShow, useLoad } from "@tarojs/taro";
 import { type TrainingDifficulty } from "../../utils/trainingStorage";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
@@ -8,7 +7,6 @@ import { useAmbientMusic } from "../../hooks/useAmbientMusic";
 import { buildGameRouteQuery, readGameRouteParams } from "../../utils/gameRoute";
 import { createPatternCompletionRun } from "./run";
 import PatternStartPanel from "./components/PatternStartPanel";
-import "./index.scss";
 
 const STORAGE_KEY_PREFIX = "pattern_completion_best";
 
@@ -47,16 +45,14 @@ export default function PatternCompletionStart() {
   }, [isGauntletPreset, startGame]);
 
   return (
-    <View className="pattern-page">
-      <PatternStartPanel
-        best={best}
-        rewardDifficulty={rewardDifficulty}
-        isGauntletPreset={isGauntletPreset}
-        sessionLength={8}
-        hintsPerSession={2}
-        onDifficultyChange={setRewardDifficulty}
-        onStart={startGame}
-      />
-    </View>
+    <PatternStartPanel
+      best={best}
+      rewardDifficulty={rewardDifficulty}
+      isGauntletPreset={isGauntletPreset}
+      sessionLength={8}
+      hintsPerSession={2}
+      onDifficultyChange={setRewardDifficulty}
+      onStart={startGame}
+    />
   );
 }

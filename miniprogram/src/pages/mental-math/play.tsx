@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { addMistake } from "../../domain/training/review";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
 import { usePageShare } from "../../utils/share";
@@ -71,6 +72,7 @@ export default function MentalMath() {
   const [selectedStageId] = useState<MathStageId>(initialStageId);
   const [customConfig] = useState(routeRun?.payload.customConfig ?? DEFAULT_CUSTOM_MATH_CONFIG);
   const persistedState = routeRun?.payload.state;
+  const review = useRef(persistedState?.review ?? []);
   const [timeLeft, setTimeLeft] = useState(persistedState?.timeLeft ?? 60);
   const [currentProblem, setCurrentProblem] = useState<MathProblem | null>(
     persistedState?.currentProblem ?? null,
@@ -118,7 +120,14 @@ export default function MentalMath() {
   const persistRunState = useCallback(
     (state: MentalMathRunState) => {
       if (!runId) return;
-      updateMentalMathRun(runId, { state });
+      if (state.feedback === "wrong") {
+        review.current = addMistake(review.current, {
+          prompt: state.currentProblem.question,
+          given: String(state.selectedAnswer),
+          expected: String(state.currentProblem.answer),
+        });
+      }
+      updateMentalMathRun(runId, { state: { ...state, review: review.current } });
     },
     [runId],
   );

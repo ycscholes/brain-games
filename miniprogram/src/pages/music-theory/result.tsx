@@ -1,12 +1,10 @@
 import { useEffect, useState } from "react";
-import { View } from "@tarojs/components";
 import Taro, { getCurrentInstance } from "@tarojs/taro";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
 import { readGameRouteParams, replaceWithGamePlay } from "../../utils/gameRoute";
 import { usePageShare } from "../../utils/share";
 import MusicTheoryResultPanel from "./components/MusicTheoryResultPanel";
 import { createMusicTheoryRun, readMusicTheoryRun } from "./run";
-import "./index.scss";
 
 export default function MusicTheoryResult() {
   usePageShare("pages/music-theory/index");
@@ -23,13 +21,16 @@ export default function MusicTheoryResult() {
     void replaceWithGamePlay("music-theory", nextRun.runId, readGameRouteParams());
   };
   return (
-    <View className="music-theory-page">
-      <MusicTheoryResultPanel
-        score={run.result.score}
-        awardedPoints={run.result.awardedPoints}
-        isGauntlet={isGauntletPreset}
-        onRestart={restart}
-      />
-    </View>
+    <MusicTheoryResultPanel
+      mistakes={run.payload.state?.review}
+      quizCorrectCount={run.result.quizCorrectCount}
+      placementCorrectCount={run.result.placementCorrectCount}
+      hintCount={run.result.hintCount}
+      isNewBest={run.result.isNewBest}
+      score={run.result.score}
+      awardedPoints={run.result.awardedPoints}
+      isGauntlet={isGauntletPreset}
+      onRestart={restart}
+    />
   );
 }

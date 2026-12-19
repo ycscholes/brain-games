@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 import { getTrainingDifficultyLabel } from "../../utils/trainingStorage";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
@@ -19,7 +18,6 @@ import {
   type MathStageId,
 } from "./mathStages";
 import { createMentalMathRun } from "./run";
-import "./index.scss";
 
 function readStoredScore(gameMode: MentalMathGameMode, stageId: MathStageId) {
   const raw =
@@ -101,25 +99,23 @@ export default function MentalMathStart() {
   }, []);
 
   return (
-    <View className="game-container">
-      <MentalMathStartPanel
-        highScore={highScore}
-        isGauntletPreset={isGauntletPreset}
-        gameMode={gameMode}
-        selectedStageId={selectedStageId}
-        customConfig={customConfig}
-        customProfileSummary={customProfile.summary}
-        stages={MATH_STAGES}
-        getStageDifficulty={getStageDifficulty}
-        getDifficultyLabel={getTrainingDifficultyLabel}
-        onStageChange={setSelectedStageId}
-        onModeChange={setGameMode}
-        onToggleCustomOperation={toggleCustomOperation}
-        onSelectCustomRange={(rangeId: CustomMathRangeId) =>
-          setCustomConfig((current) => ({ ...current, rangeId }))
-        }
-        onStart={startGame}
-      />
-    </View>
+    <MentalMathStartPanel
+      highScore={highScore}
+      isGauntletPreset={isGauntletPreset}
+      gameMode={gameMode}
+      selectedStageId={selectedStageId}
+      customConfig={customConfig}
+      customProfileSummary={customProfile.summary}
+      stages={MATH_STAGES}
+      getStageDifficulty={getStageDifficulty}
+      getDifficultyLabel={getTrainingDifficultyLabel}
+      onStageChange={setSelectedStageId}
+      onModeChange={setGameMode}
+      onToggleCustomOperation={toggleCustomOperation}
+      onSelectCustomRange={(rangeId: CustomMathRangeId) =>
+        setCustomConfig((current) => ({ ...current, rangeId }))
+      }
+      onStart={startGame}
+    />
   );
 }

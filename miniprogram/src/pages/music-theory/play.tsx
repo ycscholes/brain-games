@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { addMistake } from "../../domain/training/review";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { usePageShare } from "../../utils/share";
 import {
@@ -164,6 +165,13 @@ export default function MusicTheoryPlay() {
       persist({
         ...current,
         selected: option,
+        review: correct
+          ? current.review
+          : addMistake(current.review, {
+              prompt: question.prompt,
+              given: question.options[option],
+              expected: question.options[question.correctOptionIndex],
+            }),
         quizCorrect: current.quizCorrect + (correct ? 1 : 0),
       });
     },
@@ -223,6 +231,15 @@ export default function MusicTheoryPlay() {
         }, 520);
       } else {
         playWrong();
+        persist({
+          ...current,
+          review: addMistake(current.review, {
+            prompt: level.prompt,
+            given: current.chosenNote + (result.reason === "wrong-note" ? "" : " · 谱面位置不对"),
+            expected: level.targetNote,
+            note: level.explanation,
+          }),
+        });
         setPlacementReaction("error");
         setFeedback(result.reason === "wrong-note" ? "换一个" : "再试");
         setTimeout(() => setPlacementReaction(null), 420);

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { HOME_GAME_ITEMS } from "../../src/config/gameCatalog";
+import { ALL_GAME_ITEMS, HOME_GAME_ITEMS } from "../../src/config/gameCatalog";
 
 const root = resolve(process.cwd(), "src/pages");
 
@@ -33,48 +33,6 @@ const CONFIG_INHERITED_GAME_IDS = [
   "music-theory",
   "multiple-object-tracking",
 ] as const;
-
-const ORIGINAL_RESULT_MARKERS: Record<(typeof MIGRATED_GAME_IDS)[number], string[]> = {
-  "mental-math": ["MentalMathResultPanel", "onBackToStart", "onBackHome"],
-  "twenty-four": ["tf-result", "tf-result-actions", "本局结束"],
-  "digit-span": ["result-screen", "result-actions", "返回开始页"],
-  "rock-paper-scissors": ["result-screen", "result-actions", "本局成绩"],
-  "memory-challenge": ["MemoryChallengeResultPanel", "onBackToStart", "onBackHome"],
-  "bird-count": ["FarmCountResult", "onBack", "onRestart"],
-  hidato: ["finish-screen", "finish-actions", "返回难度"],
-  "tents-camp": ["tents-result", "result-grid", "返回设置"],
-  "loop-line": ["loop-line-finished", "loop-line-result-grid", "再来一局"],
-  netwalk: ["netwalk-finish", "netwalk-finish-actions", "返回难度选择"],
-  "pattern-completion": ["PatternResultPanel", "onBackToStart", "onBackHome"],
-  "music-theory": ["MusicTheoryResultPanel", "onRestart"],
-  "multiple-object-tracking": ["result-screen", "result-actions", "本局成绩"],
-};
-
-const ORIGINAL_RESULT_ROOTS: Record<(typeof MIGRATED_GAME_IDS)[number], string> = {
-  "mental-math": 'className="game-container',
-  "twenty-four": '<View className="twenty-four-page">',
-  "digit-span": 'className="digit-span-page',
-  "rock-paper-scissors": 'className="rps-game',
-  "memory-challenge": 'className="game-container',
-  "bird-count": 'className="farm-count-page',
-  hidato: 'className="hidato-page',
-  "tents-camp": 'className="tents-camp-page',
-  "loop-line": '<View className="loop-line-page">',
-  netwalk: '<View className="netwalk-page">',
-  "pattern-completion": '<View className="pattern-page">',
-  "music-theory": '<View className="music-theory-page">',
-  "multiple-object-tracking": 'className="mot-page multiple-object-tracking-result-page',
-};
-
-const GENERIC_RESULT_STYLE_ROOTS = {
-  "mental-math": "mental-math-result-page",
-  "digit-span": "digit-span-result-page",
-  "rock-paper-scissors": "rock-paper-scissors-result-page",
-  "memory-challenge": "memory-challenge-result-page",
-  "bird-count": "bird-count-result-page",
-  hidato: "hidato-result-page",
-  "tents-camp": "tents-camp-result-page",
-} as const;
 
 describe("home game three-page route contract", () => {
   test("removes the obsolete visible back component after migrating native back handling", () => {
@@ -116,47 +74,51 @@ describe("home game three-page route contract", () => {
       expect(runSource).toContain("settleGameRun");
       expect(runSource).toContain("abandonGameRun");
 
-      if (MIGRATED_GAME_IDS.includes(game.id as (typeof MIGRATED_GAME_IDS)[number])) {
-        for (const marker of ORIGINAL_RESULT_MARKERS[
-          game.id as (typeof MIGRATED_GAME_IDS)[number]
-        ]) {
-          expect(resultSource).toContain(marker);
-        }
-        expect(resultSource).toContain(
-          ORIGINAL_RESULT_ROOTS[game.id as (typeof MIGRATED_GAME_IDS)[number]],
-        );
-        if (game.id === "mental-math") {
-          expect(resultSource).toContain("mental-math-result-page");
-          expect(resultSource).toContain("isGauntlet={false}");
-          const styleSource = readFileSync(resolve(root, game.id, "index.scss"), "utf8");
-          expect(styleSource).toContain(".mental-math-result-page .result-actions");
-          expect(styleSource).toContain(".mental-math-result-page .primary-button");
-          expect(styleSource).toContain(".mental-math-result-page .result-score");
-        } else {
-          expect(resultSource).toContain("isGauntletPreset");
-        }
+      if (game.id === "mental-math") {
+        expect(resultSource).toContain("isGauntlet={false}");
+      } else if (MIGRATED_GAME_IDS.includes(game.id as (typeof MIGRATED_GAME_IDS)[number])) {
+        expect(resultSource).toContain("isGauntletPreset");
       }
     }
   });
 
-  test("keeps the original loop-line result surface without adding a new visual return control", () => {
-    const resultSource = readFileSync(resolve(root, "loop-line", "result.tsx"), "utf8");
-    expect(resultSource).not.toContain("返回开始页");
+  test.each(ALL_GAME_ITEMS)("uses shared entry and result surfaces for $id", ({ id }) => {
+    const source = (route: string, panel: string) => {
+      const page = readFileSync(resolve(root, id, route + ".tsx"), "utf8");
+      const delegated = page.match(
+        new RegExp('from "(\\./components/\\w*' + panel + '(?:Panel)?)"'),
+      );
+      if (delegated) {
+        const component = delegated[1].split("/").pop();
+        expect(page).toContain("<" + component);
+        return readFileSync(resolve(root, id, delegated[1] + ".tsx"), "utf8");
+      }
+      return page;
+    };
+    const start = source("index", "Start");
+    const result = source(id === "game-gauntlet" ? "index" : "result", "Result");
+    expect(start).toContain("<TrainingStart");
+    expect(start).toContain(`gameId="${id}"`);
+    expect(start).toContain("onStart=");
+    expect(result).toContain("<TrainingResult");
+    expect(result).toContain(`gameId="${id}"`);
+    expect(result).toContain("onRestart=");
+    expect(result).toContain("points=");
+    if (id !== "game-gauntlet") {
+      expect(result).toContain("<StickerShareButton");
+      expect(result).toContain(`pagePath="pages/${id}/index"`);
+      expect(result).not.toContain('import "./index.scss"');
+      expect(result).not.toMatch(/settleGame\(|addPointsToPet\(/);
+    }
   });
 
-  test("isolates generic result styles so one game cannot restyle another result page", () => {
-    for (const [gameId, resultRoot] of Object.entries(GENERIC_RESULT_STYLE_ROOTS)) {
-      const resultSource = readFileSync(resolve(root, gameId, "result.tsx"), "utf8");
-      const styleSource = readFileSync(resolve(root, gameId, "index.scss"), "utf8");
-
-      expect(resultSource).toContain(resultRoot);
-      expect(styleSource).toMatch(new RegExp(`\\.${resultRoot} \\.(?:result|finish)`));
-      expect(styleSource).toContain(`.${resultRoot} .primary-button`);
-    }
-
-    const digitSpanStyles = readFileSync(resolve(root, "digit-span", "index.scss"), "utf8");
-    expect(digitSpanStyles).toContain(".digit-span-result-page .result-card");
-    expect(digitSpanStyles).not.toMatch(/^\.result-card\s*\{/m);
+  test("keeps shared result styling separate from play selectors and all return controls available", () => {
+    const component = readFileSync(resolve(root, "../components/TrainingSurface.tsx"), "utf8");
+    const styles = readFileSync(resolve(root, "../components/TrainingSurface.scss"), "utf8");
+    expect(component).toContain("goBackToGameStart(gameId)");
+    expect(component).toContain('url: "/pages/index/index"');
+    expect(styles).toContain(".training-score");
+    expect(styles).not.toMatch(/^\.(result-card|primary-button|start-screen)\s*\{/m);
   });
 
   test("inherits the original page config on result routes only where the index had one", () => {

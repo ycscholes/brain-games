@@ -16,9 +16,7 @@ $page: #f0fdfa;
   color: $text;
 }
 
-.word-scramble-page .word-start,
-.word-scramble-page .word-play,
-.word-scramble-page .word-result {
+.word-scramble-page .word-play {
   min-height: 100vh;
   box-sizing: border-box;
   padding: 24px;
@@ -28,177 +26,17 @@ $page: #f0fdfa;
   gap: 18px;
 }
 
-.word-scramble-page .word-hero,
-.word-scramble-page .info-panel,
-.word-scramble-page .scramble-card,
-.word-scramble-result-page .result-card {
+.word-scramble-page .scramble-card {
   border-radius: 24px;
   background: $card;
   box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
 }
 
-.word-scramble-page .word-hero {
-  padding: 28px;
-  background:
-    radial-gradient(circle at 88% 10%, rgba(249, 115, 22, 0.18), transparent 36%),
-    linear-gradient(135deg, #ccfbf1 0%, #ffffff 72%);
-  border: 2px solid rgba(15, 118, 110, 0.13);
-}
-
-.word-scramble-page .hero-kicker,
 .word-scramble-page .question-kicker {
   display: block;
   font-size: 22px;
   color: $primary;
   font-weight: 800;
-}
-
-.word-scramble-result-page .result-kicker {
-  display: block;
-  font-size: 22px;
-  color: $primary;
-  font-weight: 800;
-}
-
-.word-scramble-page .hero-title {
-  display: block;
-  margin-top: 8px;
-  font-size: 48px;
-  font-weight: 900;
-  color: $primary-dark;
-  line-height: 1.1;
-}
-
-.word-scramble-page .hero-copy {
-  display: block;
-  margin-top: 12px;
-  font-size: 26px;
-  line-height: 1.5;
-  color: $muted;
-}
-
-.word-scramble-page .best-pill {
-  margin-top: 22px;
-  width: fit-content;
-  padding: 12px 20px;
-  border-radius: 999px;
-  background: rgba(15, 118, 110, 0.1);
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.word-scramble-page .best-label {
-  font-size: 22px;
-  color: $muted;
-  font-weight: 700;
-}
-
-.word-scramble-page .best-value {
-  font-size: 32px;
-  color: $primary-dark;
-  font-weight: 900;
-}
-
-.word-scramble-page .info-panel {
-  padding: 22px;
-}
-
-.word-scramble-page .section-title {
-  display: block;
-  font-size: 30px;
-  font-weight: 850;
-  color: $text;
-  margin-bottom: 12px;
-}
-
-.word-scramble-page .rule-line {
-  display: block;
-  font-size: 24px;
-  line-height: 1.55;
-  color: $muted;
-  font-weight: 600;
-}
-
-.word-scramble-page .difficulty-grid {
-  display: grid;
-  gap: 14px;
-}
-
-.word-scramble-result-page .result-grid {
-  display: grid;
-  gap: 14px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.word-scramble-page .difficulty-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.word-scramble-page .difficulty-card,
-.word-scramble-result-page .result-item {
-  border-radius: 18px;
-  background: #ffffff;
-  border: 2px solid #e2e8f0;
-  padding: 18px 14px;
-  box-sizing: border-box;
-}
-
-.word-scramble-page .difficulty-card-active {
-  border-color: rgba(15, 118, 110, 0.55);
-  background: #ccfbf1;
-}
-
-.word-scramble-page .difficulty-name,
-.word-scramble-result-page .result-item-value {
-  display: block;
-  color: $primary-dark;
-  font-size: 30px;
-  font-weight: 900;
-  text-align: center;
-}
-
-.word-scramble-page .difficulty-copy,
-.word-scramble-result-page .result-item-label {
-  display: block;
-  margin-top: 6px;
-  color: $muted;
-  font-size: 21px;
-  font-weight: 700;
-  text-align: center;
-  line-height: 1.35;
-}
-
-.word-scramble-page .primary-button,
-.word-scramble-page .secondary-button {
-  min-height: 84px;
-  border-radius: 22px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.word-scramble-page .primary-button {
-  background: linear-gradient(135deg, $primary 0%, $primary-dark 100%);
-  box-shadow: 0 12px 28px rgba(15, 118, 110, 0.24);
-}
-
-.word-scramble-page .secondary-button {
-  background: #ccfbf1;
-}
-
-.word-scramble-page .primary-button-text,
-.word-scramble-page .secondary-button-text {
-  font-size: 28px;
-  font-weight: 900;
-}
-
-.word-scramble-page .primary-button-text {
-  color: #ffffff;
-}
-
-.word-scramble-page .secondary-button-text {
-  color: $primary-dark;
 }
 
 .word-scramble-page .scramble-card {
@@ -302,37 +140,4 @@ $page: #f0fdfa;
   color: #9a3412;
   font-size: 36px;
   font-weight: 900;
-}
-
-.word-scramble-result-page .word-result {
-  justify-content: center;
-}
-
-.word-scramble-result-page .result-card {
-  padding: 28px;
-  text-align: center;
-}
-
-.word-scramble-result-page .result-score {
-  display: block;
-  margin-top: 10px;
-  font-size: 84px;
-  line-height: 1;
-  color: $primary-dark;
-  font-weight: 950;
-}
-
-.word-scramble-result-page .result-copy {
-  display: block;
-  margin: 14px 0 22px;
-  color: $muted;
-  font-size: 24px;
-  font-weight: 750;
-}
-
-.word-scramble-result-page .result-actions {
-  margin-top: 22px;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
 }

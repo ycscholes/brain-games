@@ -1,0 +1,218 @@
+.training-sheet {
+  min-height: 100vh;
+  padding: 28rpx 28rpx calc(40rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  background: #f2f6f5;
+  color: #153d39;
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+  font-size: 28rpx;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.training-start {
+  padding-bottom: calc(176rpx + env(safe-area-inset-bottom));
+}
+.training-cover {
+  padding: 32rpx 36rpx;
+  border-radius: 32rpx;
+  background: #134e48;
+  color: white;
+  box-shadow: 0 8rpx 0 #d0e7df;
+  margin-bottom: 6rpx;
+}
+.training-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+.training-tag {
+  padding: 6rpx 18rpx;
+  border-radius: 30rpx;
+  background: #dafa9d;
+  color: #1d492d;
+  font-size: 24rpx;
+  font-weight: 800;
+}
+.training-time,
+.training-unit {
+  color: #d2f1e8;
+  font-size: 26rpx;
+}
+.training-title {
+  display: block;
+  margin: 20rpx 0 6rpx;
+  font-size: 50rpx;
+  line-height: 1.25;
+  font-weight: 900;
+}
+.training-lead {
+  display: block;
+  color: #edfff9;
+}
+.training-best {
+  display: block;
+  margin-top: 18rpx;
+  color: #ddfaa8;
+  font-size: 26rpx;
+  font-weight: 700;
+}
+.training-box {
+  padding: 24rpx 28rpx;
+  border-radius: 26rpx;
+  background: #fff;
+  border: 2rpx solid #dee9e6;
+}
+.training-heading {
+  display: block;
+  font-size: 30rpx;
+  font-weight: 800;
+  color: #173b39;
+}
+.training-rule,
+.training-detail,
+.training-note {
+  display: block;
+  color: #465e60;
+  line-height: 1.65;
+}
+.training-rule {
+  margin-top: 10rpx;
+  font-size: 26rpx;
+}
+.training-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14rpx;
+  margin-top: 16rpx;
+}
+.training-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.training-choice {
+  padding: 20rpx 10rpx;
+  border-radius: 20rpx;
+  text-align: center;
+  background: #f4f7f7;
+  border: 3rpx solid transparent;
+}
+.training-chosen {
+  border-color: #0b7665;
+  background: #e3f6ee;
+}
+.training-option {
+  display: block;
+  color: #164d44;
+  font-weight: 800;
+  font-size: 30rpx;
+}
+.training-caption {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 24rpx;
+  color: #455c5a;
+}
+.training-dock {
+  position: fixed;
+  z-index: 30;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 22rpx 28rpx calc(28rpx + env(safe-area-inset-bottom));
+  background: #f2f6f5;
+}
+.training-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 98rpx;
+  border-radius: 26rpx;
+  font-size: 34rpx;
+  font-weight: 800;
+  color: white;
+  background: #087365;
+  box-shadow: 0 7rpx 0 #064f48;
+}
+.training-primary:active {
+  transform: translateY(4rpx);
+  box-shadow: 0 3rpx 0 #064f48;
+}
+.training-disabled {
+  opacity: 0.6;
+}
+.training-totals {
+  margin: 30rpx 0 6rpx;
+  text-align: center;
+  justify-content: space-around;
+}
+.training-score {
+  display: block;
+  font-size: 72rpx;
+  font-weight: 900;
+  line-height: 1.2;
+}
+.training-points {
+  color: #dafa9d;
+}
+.training-detail + .training-detail {
+  margin-top: 10rpx;
+}
+.training-links {
+  justify-content: space-evenly;
+}
+.training-link {
+  padding: 16rpx;
+  color: #086958;
+  font-weight: 700;
+}
+.training-error {
+  padding: 20rpx 0;
+  border-top: 2rpx solid #e2ece9;
+  word-break: break-all;
+}
+.training-wrong,
+.training-right {
+  display: block;
+  margin-top: 8rpx;
+  font-weight: 700;
+}
+.training-wrong {
+  color: #ae3e22;
+}
+.training-right {
+  color: #087365;
+}
+.training-note {
+  margin-top: 8rpx;
+  font-size: 26rpx;
+}
+.training-shapes {
+  display: flex;
+  justify-content: space-between;
+  margin: 18rpx 0;
+  text-align: center;
+  font-size: 22rpx;
+}
+.training-mini {
+  display: grid;
+  grid-template-columns: repeat(4, 22rpx);
+  gap: 3rpx;
+}
+.training-filled,
+.training-empty {
+  height: 22rpx;
+  border-radius: 4rpx;
+  background: #e5edec;
+}
+.training-filled {
+  background: #12695d;
+}
+.training-review-image {
+  width: 88rpx;
+  height: 88rpx;
+  margin: 10rpx 0;
+  display: block;
+}

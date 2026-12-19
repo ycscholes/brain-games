@@ -1,9 +1,15 @@
-import { Text, View } from "@tarojs/components";
+import { TrainingResult } from "../../../components/TrainingSurface";
+import type { ReviewEntry } from "../../../domain/training/review";
 import StickerShareButton from "../../../components/stickers/StickerShareButton";
 
 export interface MusicTheoryResultPanelProps {
   score: number;
   awardedPoints: number;
+  quizCorrectCount: number;
+  placementCorrectCount: number;
+  hintCount: number;
+  isNewBest: boolean;
+  mistakes?: ReviewEntry[];
   isGauntlet: boolean;
   onRestart: () => void;
 }
@@ -11,24 +17,33 @@ export interface MusicTheoryResultPanelProps {
 export default function MusicTheoryResultPanel({
   score,
   awardedPoints,
+  quizCorrectCount,
+  placementCorrectCount,
+  hintCount,
+  isNewBest,
+  mistakes,
   isGauntlet,
   onRestart,
 }: MusicTheoryResultPanelProps) {
   return (
-    <View className="music-finish">
-      <Text className="music-kicker">🌈 完成</Text>
-      <Text className="music-title">太棒啦！</Text>
-      <Text className="final-score">{score} 分</Text>
-      <Text>+{awardedPoints} 积分</Text>
+    <TrainingResult
+      gameId="music-theory"
+      score={score}
+      points={awardedPoints}
+      record={isNewBest}
+      details={[
+        `识谱答对 ${quizCorrectCount} 题 · 放对 ${placementCorrectCount} 个音符`,
+        `使用提示 ${hintCount} 次`,
+      ]}
+      onRestart={onRestart}
+      mistakes={mistakes}
+    >
       <StickerShareButton
         gameTitle="音符小探险"
         score={score}
         pagePath="pages/music-theory/index"
         isGauntlet={isGauntlet}
       />
-      <View className="music-button" onClick={onRestart}>
-        <Text>再来一次</Text>
-      </View>
-    </View>
+    </TrainingResult>
   );
 }

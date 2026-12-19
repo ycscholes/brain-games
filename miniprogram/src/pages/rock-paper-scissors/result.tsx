@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
-import { Text, View } from "@tarojs/components";
 import Taro, { getCurrentInstance } from "@tarojs/taro";
+import { TrainingResult } from "../../components/TrainingSurface";
+import { requiredHand } from "./gameLogic";
 import StickerShareButton from "../../components/stickers/StickerShareButton";
-import { goBackToGameStart, readGameRouteParams, replaceWithGamePlay } from "../../utils/gameRoute";
+import { readGameRouteParams, replaceWithGamePlay } from "../../utils/gameRoute";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
 import { usePageShare } from "../../utils/share";
 import { getTrainingDifficultyLabel, MAX_POINTS_PER_SESSION } from "../../utils/trainingStorage";
 import { readRockPaperScissorsHighScore } from "./highScoreStorage";
 import { createRockPaperScissorsRun, readRockPaperScissorsRun } from "./run";
-import "./index.scss";
 
 const DIFFICULTY_CONFIG = {
   1: { label: "入门" },
@@ -40,51 +40,39 @@ export default function RockPaperScissorsResult() {
   const rewardDifficulty = run.payload.difficulty;
   const storedBest = readRockPaperScissorsHighScore(Taro.getStorageSync(`rps_highscore_D${level}`));
   const best = run.result.isNewBest ? score : (storedBest?.score ?? 0);
+  const state = run.payload.state;
+  const names = { rock: "石头", paper: "布", scissors: "剪刀" };
+  const targets = { win: "赢", draw: "平", lose: "输" };
+  const mistakes =
+    state?.currentHand && state.targetOutcome && state.feedback !== "correct"
+      ? [
+          {
+            prompt: `对手出${names[state.currentHand]}，目标是${targets[state.targetOutcome]}`,
+            given: state.selectedHand ? names[state.selectedHand] : "超时",
+            expected: names[requiredHand(state.currentHand, state.targetOutcome)],
+          },
+        ]
+      : [];
   return (
-    <View className="rps-game rock-paper-scissors-result-page">
-      <View className="result-screen">
-        <View className="result-card">
-          <Text className="result-title">本局成绩</Text>
-          <Text className="result-score">{score}</Text>
-          <Text className="result-desc">
-            答对 {run.result.correctCount} 题 · 最高连击 {run.result.bestStreak} ·{" "}
-            {DIFFICULTY_CONFIG[level].label}
-          </Text>
-          <Text className="result-desc">
-            积分{getTrainingDifficultyLabel(rewardDifficulty)} · 获得 {run.result.awardedPoints}{" "}
-            积分
-          </Text>
-          <Text className="result-desc">
-            历史最高 {Number.isFinite(best) ? best : score}
-            {run.result.isNewBest && score > 0 ? (
-              <Text className="result-highlight">，刷新纪录</Text>
-            ) : null}
-          </Text>
-        </View>
-        <View className="result-actions">
-          <StickerShareButton
-            gameTitle="石头剪刀布"
-            score={score}
-            pagePath="pages/rock-paper-scissors/index"
-            isGauntlet={isGauntletPreset}
-          />
-          <View className="primary-button" onClick={restart}>
-            <Text className="button-text">再来一局</Text>
-          </View>
-          <View
-            className="secondary-button"
-            onClick={() => void goBackToGameStart("rock-paper-scissors")}
-          >
-            <Text className="button-text">返回开始页</Text>
-          </View>
-          <View
-            className="secondary-button"
-            onClick={() => void Taro.reLaunch({ url: "/pages/index/index" })}
-          >
-            <Text className="button-text">返回游戏主页</Text>
-          </View>
-        </View>
-      </View>
-    </View>
+    <TrainingResult
+      gameId="rock-paper-scissors"
+      score={score}
+      points={run.result.awardedPoints}
+      record={run.result.isNewBest}
+      details={[
+        `${DIFFICULTY_CONFIG[level].label} · 积分${getTrainingDifficultyLabel(rewardDifficulty)}`,
+        `答对 ${run.result.correctCount} 题 · 最高连击 ${run.result.bestStreak}`,
+        `历史最高 ${best} 分`,
+      ]}
+      onRestart={restart}
+      mistakes={mistakes}
+    >
+      <StickerShareButton
+        gameTitle="逆向猜拳"
+        score={score}
+        pagePath="pages/rock-paper-scissors/index"
+        isGauntlet={isGauntletPreset}
+      />
+    </TrainingResult>
   );
 }

@@ -1,5 +1,6 @@
 import { type CSSProperties } from "react";
-import { View, Text } from "@tarojs/components";
+import { Image, View, Text } from "@tarojs/components";
+import farmSpeedStrip from "../../../assets/game-backgrounds/farm-speed-strip.jpg";
 import PetSprite from "../../pet/components/PetSprite";
 import type { PetSpriteMood, PetSpriteSize } from "../../../domain/pet/sprite";
 import type { PetSkin } from "../../../domain/pet/types";
@@ -22,6 +23,15 @@ export type FarmCountPhase =
   | "playing-event"
   | "answering"
   | "feedback";
+
+function FarmBackground() {
+  return (
+    <View className="farm-strip">
+      <Image className="farm-strip-half" src={farmSpeedStrip} mode="scaleToFill" />
+      <Image className="farm-strip-half" src={farmSpeedStrip} mode="scaleToFill" />
+    </View>
+  );
+}
 
 export interface FarmCountPlayAreaProps {
   mode: FarmCountMode;
@@ -273,7 +283,9 @@ export default function FarmCountPlayArea({
           </View>
           {phase === "loading" ? (
             <View className="scroll-viewport scroll-viewport-loading">
-              <View className="scroll-world scroll-world-paused" />
+              <View className="scroll-world scroll-world-paused">
+                <FarmBackground />
+              </View>
               <View className="speed-loading-inline">
                 <View className="speed-loading-dot" />
                 <Text className="speed-loading-inline-text">准备宠物图片</Text>
@@ -285,6 +297,7 @@ export default function FarmCountPlayArea({
                 className="scroll-world"
                 style={{ animationDuration: `${speedQuestion.scrollMs}ms` }}
               >
+                <FarmBackground />
                 <View className="scroll-pet-layer">
                   {speedQuestion.pets.map((pet) => {
                     const petItem = getPetDisplayItemForQuestionPet(

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { addMistake } from "../../domain/training/review";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { usePageShare } from "../../utils/share";
 import {
@@ -184,6 +185,18 @@ export default function NumberOrderPlay() {
         correctQuestions: current.payload.correctQuestions + (result.allCorrect ? 1 : 0),
         activeEchoIndex: -1,
         phase: "feedback",
+        review: result.allCorrect
+          ? current.payload.review
+          : addMistake(current.payload.review, {
+              prompt: `第${current.payload.currentIndex + 1}题 · 闪烁顺序`,
+              given:
+                nextTappedIds
+                  .map((id) => question.points.find((point) => point.id === id)?.value)
+                  .join(" → ") || "未选择",
+              expected: question.answerIds
+                .map((id) => question.points.find((point) => point.id === id)?.value)
+                .join(" → "),
+            }),
       };
       const updated = persist(nextState);
       if (!updated) return;

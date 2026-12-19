@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { addMistake, coordinate } from "../../domain/training/review";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { type TrainingDifficulty } from "../../utils/trainingStorage";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
@@ -56,6 +57,7 @@ export default function HidatoPage() {
   const difficulty: TrainingDifficulty =
     routeRun?.payload.difficulty ?? gauntletPreset?.difficulty ?? "normal";
   const persistedState = routeRun?.payload.state;
+  const review = useRef(persistedState?.review ?? []);
   const [puzzle, setPuzzle] = useState<HidatoPuzzle | null>(() => persistedState?.puzzle ?? null);
   const [clickState, setClickState] = useState<HidatoClickState>(
     () => persistedState?.clickState ?? createInitialClickState(),
@@ -102,6 +104,7 @@ export default function HidatoPage() {
       if (!runId) return;
       updateHidatoRun(runId, {
         state: {
+          review: review.current,
           puzzle: nextPuzzle,
           clickState: nextClickState,
           clockStartedAt: startedAtRef.current,
@@ -267,6 +270,16 @@ export default function HidatoPage() {
     playTap();
     result.correct ? playCorrect() : playWrong();
     setClickState(result.state);
+    if (!result.correct) {
+      const target = puzzle.cells.find((item) => item.value === clickState.nextValue);
+      if (target)
+        review.current = addMistake(review.current, {
+          prompt: `寻找数字 ${clickState.nextValue}`,
+          given: coordinate(cell),
+          expected: coordinate(target),
+          note: "从左上角开始数，连续数字可以斜向相邻。",
+        });
+    }
     persistRunState(puzzle, result.state);
 
     if (!result.correct) {
