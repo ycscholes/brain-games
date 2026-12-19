@@ -1,4 +1,5 @@
 import Taro from "@tarojs/taro";
+import { NOTEBOOK_KEY } from "./notebook";
 import { emitUserDataChanged } from "../services/user-data/local/changeNotifier";
 import { resetCloudSyncMeta } from "./cloudSyncMeta";
 import type {
@@ -544,7 +545,7 @@ export function clearProductData() {
     gameSpecificKeys.push(`mental_math_high_score_death_${stageId}`);
   });
 
-  [...LEGACY_KEYS, ...gameSpecificKeys, TRAINING_STORAGE_KEY, SETTINGS_STORAGE_KEY].forEach((key) => {
+  [...LEGACY_KEYS, ...gameSpecificKeys, NOTEBOOK_KEY, TRAINING_STORAGE_KEY, SETTINGS_STORAGE_KEY].forEach((key) => {
     Taro.removeStorageSync(key);
   });
   resetCloudSyncMeta();

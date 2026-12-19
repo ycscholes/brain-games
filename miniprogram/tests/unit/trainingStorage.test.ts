@@ -226,6 +226,7 @@ describe("trainingStorage", () => {
     mockStorage.set("memory_highscore_shape_M1", JSON.stringify({ score: 42 }));
     mockStorage.set("memory_highscore_calculation_M4", JSON.stringify({ score: 128 }));
 
+    mockStorage.set("training_mistakes_v1", JSON.stringify({ cards: [], runs: [] }));
     clearProductData();
 
     expect(mockStorage.size).toBe(0);

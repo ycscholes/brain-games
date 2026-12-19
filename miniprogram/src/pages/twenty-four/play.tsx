@@ -496,7 +496,7 @@ export default function TwentyFour() {
   };
 
   return (
-    <View className="twenty-four-page">
+    <View className="twenty-four-page training-play">
       {phase === "playing" && (
         <View className="tf-play">
           <View className="tf-status-row">

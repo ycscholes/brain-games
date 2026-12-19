@@ -323,7 +323,7 @@ export default function MultipleObjectTrackingPlay() {
   const revealTargets = payload.phase === "preview" || payload.phase === "finished";
 
   return (
-    <View className="mot-page">
+    <View className="mot-page training-play">
       <View className="game-screen">
         <View className="status-row">
           <View className="status-card">

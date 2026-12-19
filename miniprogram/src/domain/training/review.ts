@@ -4,6 +4,8 @@ export interface ReviewEntry {
   given: string;
   expected: string;
   note?: string;
+  choices?: string[];
+  letters?: string[];
   givenImage?: string;
   expectedImage?: string;
   shapes?: [number, number][][];

@@ -339,7 +339,7 @@ export default function HidatoPage() {
   };
 
   return (
-    <View className="hidato-page">
+    <View className="hidato-page training-play">
       {puzzle ? (
         <View className="hidato-play">
           <View className="play-hud">

@@ -380,7 +380,7 @@ export default function RockPaperScissors() {
   const urgencyClass = timeLeft <= 1.5 ? "is-critical" : timeLeft <= 2.5 ? "is-warning" : "";
 
   return (
-    <View className="rps-game">
+    <View className="rps-game training-play">
       <View className="ambient ambient-one" />
       <View className="ambient ambient-two" />
       <View className="ambient-grid" />

@@ -168,6 +168,7 @@ export default function MusicTheoryPlay() {
         review: correct
           ? current.review
           : addMistake(current.review, {
+              choices: [...question.options],
               prompt: question.prompt,
               given: question.options[option],
               expected: question.options[question.correctOptionIndex],
@@ -330,7 +331,7 @@ export default function MusicTheoryPlay() {
       : [];
   return (
     <View
-      className="music-theory-page"
+      className="music-theory-page training-play"
       onTouchMove={(event) => {
         if (chosenNote) handleNoteTouchMove(event);
       }}

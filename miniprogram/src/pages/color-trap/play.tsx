@@ -154,6 +154,7 @@ export default function ColorTrapPlay() {
         review: result.correct
           ? currentState.review
           : addMistake(currentState.review, {
+              choices: currentQuestion.options.map((item) => item.label),
               prompt: `第${currentState.currentIndex + 1}题 · ${currentQuestion.inkColor.label}色的“${currentQuestion.wordColor.label}”字`,
               given: expired
                 ? "超时"
@@ -241,7 +242,7 @@ export default function ColorTrapPlay() {
   const currentQuestion = state.questions[state.currentIndex];
   if (!currentQuestion) return null;
   return (
-    <View className="color-trap-page">
+    <View className="color-trap-page training-play">
       <View className="trap-play">
         <QuizStatus
           key={state.currentIndex}

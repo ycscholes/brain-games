@@ -151,6 +151,7 @@ export default function WordScramblePlay() {
           : addMistake(currentState.review, {
               prompt: `第${currentState.currentIndex + 1}题 · ${currentQuestion.target.hint}`,
               given: expired ? "超时" : word,
+              letters: currentQuestion.charChoices.map((item) => item.char),
               expected: currentQuestion.target.word,
             }),
         selectedWord: expired ? "超时" : word,
@@ -276,7 +277,7 @@ export default function WordScramblePlay() {
   );
   if (!run || run.status !== "active" || !state || !currentQuestion) return null;
   return (
-    <View className="word-scramble-page">
+    <View className="word-scramble-page training-play">
       <View className="word-play">
         <QuizStatus
           key={state.currentIndex}

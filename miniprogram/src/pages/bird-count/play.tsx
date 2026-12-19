@@ -934,7 +934,7 @@ export default function FarmCount() {
     : "宠物";
 
   return (
-    <View className="farm-count-page">
+    <View className="farm-count-page training-play">
       <FarmCountPlayArea
         mode={mode}
         phase={phase}

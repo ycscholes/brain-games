@@ -69,7 +69,7 @@ export default function SettingsPage() {
     try {
       const result = await Taro.showModal({
         title: "清除本地数据",
-        content: "将删除训练记录、宠物存档、历史最高分和设置，且无法恢复。确认继续吗？",
+        content: "将删除训练记录、错题本、宠物存档、历史最高分和设置，且无法恢复。确认继续吗？",
         confirmColor: "#dc2626",
       });
 

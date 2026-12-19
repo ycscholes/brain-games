@@ -273,7 +273,7 @@ export default function SpatialRotationPlay() {
   const currentPuzzle = state.puzzles[state.currentIndex];
   if (!currentPuzzle) return null;
   return (
-    <View className="spatial-rotation-page">
+    <View className="spatial-rotation-page training-play">
       <View className="rotation-play">
         <QuizStatus
           key={state.currentIndex}

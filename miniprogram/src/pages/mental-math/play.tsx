@@ -448,7 +448,7 @@ export default function MentalMath() {
   };
 
   return (
-    <View className="game-container">
+    <View className="game-container training-play">
       {gameState === "playing" && currentProblem && (
         <MentalMathPlayPanel
           gameMode={gameMode}

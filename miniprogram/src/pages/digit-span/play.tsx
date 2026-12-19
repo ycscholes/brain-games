@@ -445,5 +445,5 @@ export default function DigitSpan() {
     </View>
   );
 
-  return <View className="digit-span-page">{renderGame()}</View>;
+  return <View className="digit-span-page training-play">{renderGame()}</View>;
 }

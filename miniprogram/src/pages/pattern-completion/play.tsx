@@ -251,7 +251,7 @@ export default function PatternCompletionPlay() {
     ? (question.distractorExplanations?.[state.selectedOptionId] ?? "")
     : "";
   return (
-    <View className="pattern-page">
+    <View className="pattern-page training-play">
       <PatternPlayPanel
         currentIndex={state.currentIndex}
         totalQuestions={state.session.length}

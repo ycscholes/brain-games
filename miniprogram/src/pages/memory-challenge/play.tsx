@@ -785,7 +785,7 @@ export default function MemoryChallenge() {
         : `请选择前 ${memoryN} 题的内容`;
 
   return (
-    <View className="game-container">
+    <View className="game-container training-play">
       {(gameState === "memorize" || gameState === "playing") && currentItem && (
         <MemoryChallengePlayPanel
           gameState={gameState}

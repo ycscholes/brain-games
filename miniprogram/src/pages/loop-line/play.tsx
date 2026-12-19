@@ -310,7 +310,7 @@ export default function LoopLinePage() {
     : undefined;
 
   return (
-    <View className="loop-line-page">
+    <View className="loop-line-page training-play">
       {puzzle && status ? (
         <View className="loop-line-play">
           <View className="loop-line-play-header">

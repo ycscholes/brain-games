@@ -205,3 +205,32 @@
     text-align: left;
   }
 }
+.book-card {
+  display: flex;
+  flex-direction: column;
+  gap: 24rpx;
+  overflow-wrap: anywhere;
+}
+.book-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+}
+.book-chip,
+.book-selected,
+.book-answer {
+  padding: 16rpx 22rpx;
+  border-radius: 16rpx;
+  background: #e3efeb;
+  color: #12544b;
+  font-size: 26rpx;
+  font-weight: 600;
+}
+.book-selected {
+  background: #076e61;
+  color: white;
+}
+.book-answer {
+  height: 64rpx;
+  font-size: 34rpx;
+}

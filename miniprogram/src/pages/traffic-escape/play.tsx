@@ -221,11 +221,11 @@ export default function TrafficEscapePlay() {
     );
   };
   return (
-    <View className="traffic-escape-page">
+    <View className="traffic-escape-page training-play">
       <View className="traffic-play">
         <View className="traffic-hud">
           <View>
-            <Text className="traffic-hud-label">出口倒计时</Text>
+            <Text className="traffic-hud-label">已用时间</Text>
             <Text className="traffic-hud-value">{elapsedSeconds}s</Text>
           </View>
           <View className="traffic-hud-divider" />

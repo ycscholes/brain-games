@@ -288,7 +288,7 @@ export default function NumberOrderPlay() {
   const routeValues = getRouteValues(currentQuestion);
   const routeValueText = routeValues.join(" -> ");
   return (
-    <View className="number-order-page">
+    <View className="number-order-page training-play">
       <View className="play-screen">
         <View className="status-row">
           <View className="status-card">

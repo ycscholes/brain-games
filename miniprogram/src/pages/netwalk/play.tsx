@@ -297,7 +297,7 @@ export default function Netwalk() {
   };
 
   return (
-    <View className="netwalk-page">
+    <View className="netwalk-page training-play">
       {puzzle && networkState ? (
         <View className="netwalk-play">
           <View className="netwalk-hud">

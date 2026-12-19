@@ -197,7 +197,7 @@ export default function SumpleteGridPlay() {
   const totalCells = payload.puzzle.size * payload.puzzle.size;
 
   return (
-    <View className="sumplete-grid-page">
+    <View className="sumplete-grid-page training-play">
       <View className="sumplete-play">
         <View className="status-row">
           <View className="status-card">

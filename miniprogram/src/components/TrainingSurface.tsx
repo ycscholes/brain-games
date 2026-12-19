@@ -1,6 +1,8 @@
 import { Image, Text, View } from "@tarojs/components";
-import Taro from "@tarojs/taro";
-import { useState, type ReactNode } from "react";
+import Taro, { getCurrentInstance } from "@tarojs/taro";
+import { useEffect, useState, type ReactNode } from "react";
+import { collect } from "../domain/training/notebook";
+import { readBook, saveBook, reportBookError } from "../utils/notebook";
 import { getGameById, GAME_TITLE_MAP } from "../config/gameCatalog";
 import type { TrainingGameId } from "../domain/training/types";
 import type { ReviewEntry } from "../domain/training/review";
@@ -66,27 +68,7 @@ function Mistakes({ entries }: { entries: ReviewEntry[] }) {
         entries.map((entry, i) => (
           <View className="training-error" key={i}>
             <Text className="training-heading">{entry.prompt}</Text>
-            {entry.shapes && (
-              <View className="training-shapes">
-                {entry.shapes.map((cells, index) => (
-                  <View key={index}>
-                    <View className="training-mini">
-                      {Array.from({ length: 16 }, (_, n) => (
-                        <View
-                          key={n}
-                          className={
-                            cells.some(([r, c]) => r * 4 + c === n)
-                              ? "training-filled"
-                              : "training-empty"
-                          }
-                        />
-                      ))}
-                    </View>
-                    <Text>{index ? String.fromCharCode(64 + index) : "目标"}</Text>
-                  </View>
-                ))}
-              </View>
-            )}
+            <ReviewShapes entry={entry} />
             <Text className="training-wrong">你的答案　{entry.given}</Text>
             {entry.givenImage && (
               <Image className="training-review-image" src={entry.givenImage} mode="aspectFit" />
@@ -127,6 +109,17 @@ export function TrainingResult({
   onHome,
   children,
 }: ResultProps) {
+  const [runId] = useState(() => getCurrentInstance().router?.params?.runId);
+  useEffect(() => {
+    if (!runId || !mistakes?.length) return;
+    try {
+      const old = readBook();
+      const next = collect(old, gameId, runId, mistakes);
+      if (old !== next) saveBook(next);
+    } catch {
+      reportBookError();
+    }
+  }, [gameId, runId, mistakes]);
   const gauntlet = gameId === "game-gauntlet";
   return (
     <View className="training-sheet training-result">
@@ -154,6 +147,17 @@ export function TrainingResult({
         ))}
       </View>
       {!!mistakes?.length && <Mistakes entries={mistakes} />}
+      {!!mistakes?.length && (
+        <View
+          className="training-box training-line"
+          onClick={() =>
+            void Taro.navigateTo({ url: "/pages/training-records/index?book=" + gameId })
+          }
+        >
+          <Text className="training-heading">错题本</Text>
+          <Text className="training-link">针对性重练 ›</Text>
+        </View>
+      )}
       <View className="training-primary" onClick={onRestart}>
         <Text>{gauntlet ? "再闯一次" : "再来一局"}</Text>
       </View>
@@ -175,5 +179,32 @@ export function TrainingResult({
       </View>
       {children}
     </View>
+  );
+}
+
+export function ReviewShapes({ entry }: { entry: ReviewEntry }) {
+  return (
+    <>
+      {" "}
+      {entry.shapes && (
+        <View className="training-shapes">
+          {entry.shapes.map((cells, index) => (
+            <View key={index}>
+              <View className="training-mini">
+                {Array.from({ length: 16 }, (_, n) => (
+                  <View
+                    key={n}
+                    className={
+                      cells.some(([r, c]) => r * 4 + c === n) ? "training-filled" : "training-empty"
+                    }
+                  />
+                ))}
+              </View>
+              <Text>{index ? String.fromCharCode(64 + index) : "目标"}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+    </>
   );
 }

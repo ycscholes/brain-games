@@ -424,7 +424,7 @@ export default function TentsCamp() {
   };
 
   return (
-    <View className="tents-camp-page">
+    <View className="tents-camp-page training-play">
       {currentPuzzle ? (
         <View className="tents-play">
           <View className="status-row">

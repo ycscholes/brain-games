@@ -48,6 +48,7 @@ export default function RockPaperScissorsResult() {
       ? [
           {
             prompt: `对手出${names[state.currentHand]}，目标是${targets[state.targetOutcome]}`,
+            choices: Object.values(names),
             given: state.selectedHand ? names[state.selectedHand] : "超时",
             expected: names[requiredHand(state.currentHand, state.targetOutcome)],
           },
