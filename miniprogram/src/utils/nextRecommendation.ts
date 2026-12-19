@@ -79,10 +79,10 @@ export function recommendNextWeightedGame(
   return shuffledBag[cycleOffset];
 }
 
-export function readRecommendedGame() {
+export function readRecommendedGame(records = readTrainingRecords()) {
   return recommendNextWeightedGame(
-    readTrainingRecords(),
+    records,
     GAME_CATALOG,
-    readRecommendationSessionCount(),
+    readRecommendationSessionCount(records),
   );
 }

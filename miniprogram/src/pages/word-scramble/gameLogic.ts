@@ -1,3 +1,4 @@
+import { shuffle } from "../../utils/shuffle";
 import type { TrainingDifficulty } from "../../utils/trainingStorage";
 
 export type WordScrambleDifficulty = TrainingDifficulty;
@@ -46,6 +47,16 @@ const WORD_BANK: Record<WordScrambleDifficulty, WordScrambleEntry[]> = {
     { word: "峡谷", hint: "两侧陡峭的狭长山谷", category: "地理" },
     { word: "沙漏", hint: "用细沙流动计时的工具", category: "物品" },
     { word: "轮廓", hint: "物体外缘形成的形状", category: "视觉" },
+    { word: "风筝", hint: "借风飞上天，用线牵着", category: "玩具" },
+    { word: "潮汐", hint: "海水有规律地涨落", category: "自然" },
+    { word: "邮票", hint: "寄信时贴在信封上", category: "物品" },
+    { word: "年轮", hint: "树干横截面上一圈圈的纹路", category: "自然" },
+    { word: "车站", hint: "乘客等车和上下车的地方", category: "地点" },
+    { word: "书签", hint: "夹在书页中标记阅读位置", category: "物品" },
+    { word: "山峰", hint: "山的最高处", category: "地理" },
+    { word: "拱桥", hint: "桥洞像弯弯的月牙", category: "建筑" },
+    { word: "候鸟", hint: "随季节迁徙的鸟类", category: "动物" },
+    { word: "织布", hint: "用经纬线交错做成布", category: "活动" },
   ],
   hard: [
     { word: "观察力", hint: "快速发现细节和差异的能力", category: "能力" },
@@ -58,6 +69,16 @@ const WORD_BANK: Record<WordScrambleDifficulty, WordScrambleEntry[]> = {
     { word: "时间管理", hint: "安排任务先后、节奏和优先级", category: "能力" },
     { word: "注意力", hint: "持续把心理资源放在目标上", category: "能力" },
     { word: "路线规划", hint: "出发前设计经过地点和顺序", category: "生活" },
+    { word: "显微镜", hint: "放大观察微小物体的仪器", category: "物品" },
+    { word: "指南针", hint: "用磁针指示方向的工具", category: "物品" },
+    { word: "萤火虫", hint: "夜里腹部会发光的小昆虫", category: "动物" },
+    { word: "宇航员", hint: "乘坐飞船进入太空的人", category: "职业" },
+    { word: "潜水艇", hint: "能在水下航行的船", category: "交通" },
+    { word: "红绿灯", hint: "路口指挥通行的信号灯", category: "交通" },
+    { word: "太阳能", hint: "来自阳光的能量", category: "自然" },
+    { word: "海底世界", hint: "海面下鱼群和珊瑚生活的天地", category: "自然" },
+    { word: "温度计", hint: "测量冷热程度的工具", category: "物品" },
+    { word: "植物园", hint: "集中栽培和展示各种花草树木的地方", category: "地点" },
   ],
 };
 
@@ -80,15 +101,6 @@ const TIME_LIMIT_MS: Record<WordScrambleDifficulty, number[]> = {
 
 function clampQuestionIndex(questionIndex: number) {
   return Math.max(0, Math.min(WORD_SCRAMBLE_TOTAL_QUESTIONS - 1, questionIndex));
-}
-
-function shuffle<T>(items: T[]) {
-  const next = [...items];
-  for (let index = next.length - 1; index > 0; index -= 1) {
-    const randomIndex = Math.floor(Math.random() * (index + 1));
-    [next[index], next[randomIndex]] = [next[randomIndex], next[index]];
-  }
-  return next;
 }
 
 function createScrambledChars(word: string) {

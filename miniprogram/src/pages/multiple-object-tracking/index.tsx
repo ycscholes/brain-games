@@ -10,19 +10,11 @@ import {
   getBoardSize,
   INITIAL_TARGET_COUNT,
   MAX_TARGET_COUNT,
-  STORAGE_KEY_PREFIX,
   TRACKING_DURATION,
 } from "./gameLogic";
 import { createMultipleObjectTrackingRun } from "./run";
+import { readBestScore } from "./bestScore";
 import "./index.scss";
-
-function readBestScore(difficulty: TrainingDifficulty) {
-  const value = Number(
-    Taro.getStorageSync(`${STORAGE_KEY_PREFIX}_${difficulty}`) ||
-      (difficulty === "normal" ? Taro.getStorageSync(STORAGE_KEY_PREFIX) : 0),
-  );
-  return Number.isFinite(value) ? value : 0;
-}
 
 export default function MultipleObjectTrackingStart() {
   usePageShare("pages/multiple-object-tracking/index");

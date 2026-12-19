@@ -6,17 +6,16 @@ import { useUserDataChange } from "../../services/user-data/hooks/useUserDataCha
 import { initializeCloudSync } from "../../services/user-data/sync/userDataSyncService";
 import {
   readDashboardStats,
-  readTrainingSummary,
+  readTrainingRecords,
+  type TrainingRecord,
   type TrainingGameId,
 } from "../../utils/trainingStorage";
 import {
-  GAME_CATEGORIES,
+  ALL_GAME_ITEMS,
   GAME_GAUNTLET_ID,
   GAME_TITLE_MAP,
   HOME_GAME_ITEMS,
   getGameById,
-  getGameCategoryClass,
-  type GameCatalogItem,
 } from "../../config/gameCatalog";
 import { readRecommendedGame } from "../../utils/nextRecommendation";
 import { preloadGameAssets, type AssetPreloadProgress } from "../../utils/resourcePreloader";
@@ -27,6 +26,7 @@ import { MAX_HUNGER, PetData, PetStorageData } from "../../domain/pet/types";
 import PetSprite from "../pet/components/PetSprite";
 import type { PetSpriteMood } from "../../domain/pet/sprite";
 import OfficialAccountPublishFeed from "../../components/stickers/OfficialAccountPublishFeed";
+import { GameList } from "../../components/GameList";
 import "./index.scss";
 
 interface DashboardView {
@@ -35,17 +35,6 @@ interface DashboardView {
   streakDays: number;
   activeDaysLast7: number;
   totalAwardedPoints: number;
-}
-
-interface ScoreSummary {
-  best: number;
-  recent: number;
-  played: boolean;
-  totalSessions: number;
-}
-
-interface GameItem extends GameCatalogItem {
-  summary: ScoreSummary;
 }
 
 const HOME_ASSET_LOADING_TIMEOUT_MS = 3500;
@@ -111,7 +100,7 @@ export default function Index() {
   usePageShare("pages/index/index");
   useAmbientMusic(true);
 
-  const [games, setGames] = useState<GameItem[]>([]);
+  const [records, setRecords] = useState<TrainingRecord[]>([]);
   const [dashboard, setDashboard] = useState<DashboardView>({
     todaySessions: 0,
     totalSessions: 0,
@@ -148,33 +137,14 @@ export default function Index() {
       : readPetData();
     setPetData(nextPetData);
 
-    setDashboard(readDashboardStats());
-    const nextGames = HOME_GAME_ITEMS.map((game) => {
-      const summary = readTrainingSummary(game.id);
-      return {
-        ...game,
-        summary: {
-          best: summary.best,
-          recent: summary.recent,
-          played: summary.played,
-          totalSessions: summary.totalSessions,
-        },
-      };
-    });
-
-    setGames(nextGames);
-    setRecommendedGameId(readRecommendedGame());
+    const snapshot = readTrainingRecords();
+    setRecords(snapshot);
+    setDashboard(readDashboardStats(snapshot));
+    setRecommendedGameId(readRecommendedGame(snapshot));
   }, []);
 
-  const refreshDashboardDeferred = useCallback(() => {
-    refreshDashboard();
-    setTimeout(() => {
-      refreshDashboard({ syncPets: true });
-    }, 300);
-  }, [refreshDashboard]);
-
   useDidShow(() => {
-    refreshDashboardDeferred();
+    refreshDashboard({ syncPets: true });
   });
 
   useEffect(() => {
@@ -260,19 +230,6 @@ export default function Index() {
     : 0;
   const petHungerColor =
     petHungerPercent <= 20 ? "#dc2626" : petHungerPercent <= 40 ? "#f59e0b" : "#1f9d72";
-  const normalizedSearchQuery = searchQuery.trim().toLowerCase();
-  const visibleGames = normalizedSearchQuery
-    ? games.filter((game) => {
-        const categoryTitle = GAME_CATEGORIES.find((category) => category.id === game.category)?.title ?? "";
-        return `${game.title} ${game.badge} ${game.skill} ${game.duration} ${game.level} ${categoryTitle}`
-          .toLowerCase()
-          .includes(normalizedSearchQuery);
-      })
-    : games;
-  const groupedGames = GAME_CATEGORIES.map((category) => ({
-    ...category,
-    games: visibleGames.filter((game) => game.category === category.id),
-  })).filter((category) => category.games.length > 0);
   const recommendedGame = getGameById(recommendedGameId);
   const gauntletGame = getGameById(GAME_GAUNTLET_ID);
 
@@ -291,14 +248,15 @@ export default function Index() {
         <View className="top-bar">
           <View>
             <Text className="page-eyebrow">Brain Yard</Text>
-            <Text className="page-title">今日训练中枢</Text>
+            <Text className="page-title">今日训练</Text>
           </View>
           <View className="top-actions">
             <View
               className={`search-button ${searchOpen ? "search-button-active" : ""}`}
-              onClick={() => setSearchOpen((open) => !open)}
+              aria-label={searchOpen ? "关闭搜索" : "搜索全部游戏"}
+              onClick={() => { setSearchQuery(""); setSearchOpen((open) => !open); }}
             >
-              <Text className="search-icon">⌕</Text>
+              <Text className="search-icon">{searchOpen ? "×" : "⌕"}</Text>
             </View>
             <View className="profile-button" onClick={navigateToSettings}>
               <Text className="profile-icon">≡</Text>
@@ -311,7 +269,7 @@ export default function Index() {
             <Input
               className="game-search-input"
               value={searchQuery}
-              placeholder="搜索游戏"
+              placeholder="搜索全部游戏、能力或时长"
               confirmType="search"
               onInput={(event) => setSearchQuery(String(event.detail.value ?? ""))}
             />
@@ -323,137 +281,95 @@ export default function Index() {
           </View>
         )}
 
-        <View className="overview-card">
-          <View className="overview-head">
-            <View>
-              <Text className="overview-title">训练仪表盘</Text>
-              <Text className="overview-subtitle">
-                今天已训练 {dashboard.todaySessions} 次，最近 7 天活跃 {dashboard.activeDaysLast7} 天
-              </Text>
-            </View>
-            <View className="overview-badge">
-              <Text className="overview-badge-text">{dashboard.streakDays} 天连续</Text>
-            </View>
-          </View>
-
-          <View className="overview-grid">
-            <View className="overview-item overview-item-clickable" onClick={() => navigateTo("/pages/training-records/index")}>
-              <View className="overview-item-main">
-                <Text className="overview-value">{dashboard.totalSessions}</Text>
-                <Text className="overview-label">累计训练</Text>
-              </View>
-              <View className="overview-item-entry">
-                <Text className="overview-item-entry-text">查看</Text>
-              </View>
-            </View>
-            <View className="overview-item">
-              <Text className="overview-value">{dashboard.totalAwardedPoints}</Text>
-              <Text className="overview-label">累计奖励</Text>
-            </View>
-            <View className="overview-item">
-              <Text className="overview-value">{petData.balance}</Text>
-              <Text className="overview-label">当前积分</Text>
-            </View>
-            <View className="overview-item">
-              <Text className="overview-value">{aliveCount}</Text>
-              <Text className="overview-label">宠物陪伴中</Text>
-            </View>
-          </View>
-        </View>
-
-        <View className="focus-card">
-          <View className="section-header">
-            <View>
-              <Text className="section-title">下一练建议</Text>
-              <Text className="section-subtitle">
-                先从短时、低门槛项目开始，再逐步补齐进阶训练。
-              </Text>
-            </View>
-            <View className="all-games-button" onClick={() => navigateTo("/pages/all-games/index")}>
-              <Text className="all-games-button-text">全部游戏</Text>
-            </View>
-          </View>
-
-          <View className="focus-body">
-            <View className="focus-main">
-              <Text className="focus-name">{GAME_TITLE_MAP[recommendedGameId]}</Text>
-              <Text className="focus-copy">
-                推荐你先完成这一项，持续拉齐不同认知维度的训练记录。
-              </Text>
-            </View>
-            <View
-              className="focus-action"
-              onClick={() => navigateTo(recommendedGame?.url || "/pages/index/index")}
-            >
-              <Text className="focus-action-text">立即开始</Text>
-            </View>
-          </View>
-        </View>
-
-        <OfficialAccountPublishFeed />
-
-        {gauntletGame ? (
-          <View className="gauntlet-entry" onClick={() => navigateTo(gauntletGame.url)}>
-            <View className="gauntlet-entry-copy">
-              <Text className="gauntlet-entry-title">游戏大闯关</Text>
-              <Text className="gauntlet-entry-meta">随机 3 局 · 本轮难度预览 · 退出重新开始</Text>
-            </View>
-            <View className="gauntlet-entry-action">
-              <Text className="gauntlet-entry-action-text">进入</Text>
-            </View>
-          </View>
-        ) : null}
-
-        <View className="game-category-list">
-          {groupedGames.map((category) => (
-            <View key={category.id} className={`game-category-section ${getGameCategoryClass(category.id)}`}>
-              <View className="game-category-header">
-                <Text className="game-category-title">{category.title}</Text>
-                <Text className="game-category-count">{category.games.length} 项</Text>
+        {!searchOpen && (
+          <>
+            <View className="overview-card">
+              <View className="overview-head">
+                <View>
+                  <Text className="overview-title">训练概览</Text>
+                  <Text className="overview-subtitle">
+                    今天已训练 {dashboard.todaySessions} 次，最近 7 天活跃 {dashboard.activeDaysLast7} 天
+                  </Text>
+                </View>
+                <View className="overview-badge">
+                  <Text className="overview-badge-text">{dashboard.streakDays} 天连续</Text>
+                </View>
               </View>
 
-              <View className="game-list">
-                {category.games.map((game) => (
-                  <View
-                    key={game.id}
-                    className={`game-card ${game.cardClass}`}
-                    onClick={() => navigateTo(game.url)}
-                  >
-                    <View className="game-copy">
-                      <Text className="game-title">{game.title}</Text>
-                    </View>
-
-                    <View className="game-meta">
-                      <View className="game-badge-row">
-                        <Text className="game-badge">{game.badge}</Text>
-                        <Text className={`game-level game-level-${game.level === "进阶" ? "advanced" : game.level === "标准" ? "standard" : "easy"}`}>
-                          {game.level}
-                        </Text>
-                      </View>
-                      <Text className="game-detail-line">{game.duration} · {game.skill}</Text>
-                      <Text className="score-line">{`最高分：${game.summary.best}`}</Text>
-                      <Text className="score-line score-line-secondary">
-                        {game.summary.played
-                          ? `最近 ${game.summary.recent} · 共 ${game.summary.totalSessions} 次`
-                          : "还没有新的统一记录"}
-                      </Text>
-                    </View>
-
+              <View className="overview-grid">
+                <View className="overview-item overview-item-clickable" onClick={() => navigateTo("/pages/training-records/index")}>
+                  <View className="overview-item-main">
+                    <Text className="overview-value">{dashboard.totalSessions}</Text>
+                    <Text className="overview-label">训练记录</Text>
                   </View>
-                ))}
+                  <View className="overview-item-entry">
+                    <Text className="overview-item-entry-text">查看</Text>
+                  </View>
+                </View>
+                <View className="overview-item">
+                  <Text className="overview-value">{dashboard.totalAwardedPoints}</Text>
+                  <Text className="overview-label">记录奖励</Text>
+                </View>
+                <View className="overview-item">
+                  <Text className="overview-value">{petData.balance}</Text>
+                  <Text className="overview-label">当前积分</Text>
+                </View>
+                <View className="overview-item">
+                  <Text className="overview-value">{aliveCount}</Text>
+                  <Text className="overview-label">宠物陪伴中</Text>
+                </View>
               </View>
             </View>
-          ))}
-          {groupedGames.length === 0 && (
-            <View className="game-search-empty">
-              <Text className="game-search-empty-title">没有找到游戏</Text>
-              <Text className="game-search-empty-copy">换个关键词试试</Text>
+
+            <View className="focus-card">
+              <View className="section-header">
+                <View>
+                  <Text className="section-title">下一练建议</Text>
+                  <Text className="section-subtitle">
+                    也可以按难度挑选喜欢的游戏。
+                  </Text>
+                </View>
+                <View className="all-games-button" onClick={() => navigateTo("/pages/all-games/index")}>
+                  <Text className="all-games-button-text">全部游戏</Text>
+                </View>
+              </View>
+
+              <View className="focus-body">
+                <View className="focus-main">
+                  <Text className="focus-name">{GAME_TITLE_MAP[recommendedGameId]}</Text>
+                  <Text className="focus-copy">
+                    {recommendedGame?.duration} · {recommendedGame?.skill} · {recommendedGame?.level}
+                  </Text>
+                </View>
+                <View
+                  className="focus-action"
+                  onClick={() => navigateTo(recommendedGame?.url || "/pages/index/index")}
+                >
+                  <Text className="focus-action-text">立即开始</Text>
+                </View>
+              </View>
             </View>
-          )}
-        </View>
+
+            <OfficialAccountPublishFeed />
+
+            {gauntletGame ? (
+              <View className="gauntlet-entry" onClick={() => navigateTo(gauntletGame.url)}>
+                <View className="gauntlet-entry-copy">
+                  <Text className="gauntlet-entry-title">游戏大闯关</Text>
+                  <Text className="gauntlet-entry-meta">随机 3 局 · 本轮难度预览 · 退出重新开始</Text>
+                </View>
+                <View className="gauntlet-entry-action">
+                  <Text className="gauntlet-entry-action-text">进入</Text>
+                </View>
+              </View>
+            ) : null}
+
+          </>
+        )}
+        <GameList items={searchOpen ? ALL_GAME_ITEMS : HOME_GAME_ITEMS} records={records} query={searchQuery} />
       </View>
 
-      {isHomeAssetsReady && isFloatingPetReady ? (
+      {!searchOpen && isHomeAssetsReady && isFloatingPetReady ? (
         <View
           className={`floating-pet ${activePet ? "" : "floating-pet-empty"}`}
           onClick={navigateToPet}

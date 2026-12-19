@@ -100,7 +100,7 @@ export default function SettingsPage() {
         <View className="stat-grid">
           <View className="stat-item">
             <Text className="stat-value">{dashboard.totalSessions}</Text>
-            <Text className="stat-label">累计训练</Text>
+            <Text className="stat-label">训练记录</Text>
           </View>
           <View className="stat-item">
             <Text className="stat-value">{dashboard.todaySessions}</Text>

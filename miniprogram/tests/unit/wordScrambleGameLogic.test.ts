@@ -78,3 +78,10 @@ describe("word-scramble game logic", () => {
     });
   });
 });
+
+test("both word banks support eight distinct targets per session", () => {
+  for (const level of ["normal", "hard"] as const) {
+    const session = createWordScrambleSession(level);
+    expect(new Set(session.map(q => q.target.word)).size).toBe(WORD_SCRAMBLE_TOTAL_QUESTIONS);
+  }
+});

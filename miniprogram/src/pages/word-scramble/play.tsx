@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { View, Text } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { QuizStatus } from "../../components/QuizStatus";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { usePageShare } from "../../utils/share";
 import {
@@ -126,15 +127,17 @@ export default function WordScramblePlay() {
         answeredRef.current
       )
         return;
+      const answerMs = Date.now() - currentState.questionStartedAt;
+      const expired = timedOut || answerMs >= currentQuestion.timeLimitMs;
       answeredRef.current = true;
       clearTimers();
       const result = scoreWordScrambleQuestion({
-        selectedWord: timedOut ? "" : word,
+        selectedWord: expired ? "" : word,
         correctWord: currentQuestion.target.word,
-        answerMs: Date.now() - currentState.questionStartedAt,
+        answerMs,
         currentCombo: currentState.combo,
       });
-      if (!timedOut) {
+      if (!expired) {
         playTap();
         result.correct ? playCorrect() : playWrong();
       }
@@ -142,7 +145,7 @@ export default function WordScramblePlay() {
       const nextState: WordScrambleRunState = {
         ...currentState,
         phase: "feedback",
-        selectedWord: timedOut ? "超时" : word,
+        selectedWord: expired ? "超时" : word,
         lastResult: result,
         score: currentState.score + result.score,
         combo: nextCombo,
@@ -176,12 +179,12 @@ export default function WordScramblePlay() {
         currentIndex: questionIndex,
         selectedWord: "",
         selectedCharIds: [],
-        isHintVisible: false,
+        isHintVisible: question.hintDelayMs === 0,
         lastResult: null,
         questionStartedAt: Date.now(),
       };
       persist(nextState);
-      schedule(() => {
+      if (!nextState.isHintVisible) schedule(() => {
         const latest = stateRef.current;
         if (latest?.phase === "playing") persist({ ...latest, isHintVisible: true });
       }, question.hintDelayMs);
@@ -193,9 +196,12 @@ export default function WordScramblePlay() {
   useEffect(() => {
     if (!initializedRef.current && run?.status === "active") {
       initializedRef.current = true;
-      beginQuestionRef.current(run.payload.state.currentIndex);
+      const state = run.payload.state;
+      const index = state.currentIndex + (state.phase === "feedback" ? 1 : 0);
+      if (index >= WORD_SCRAMBLE_TOTAL_QUESTIONS) finishGame(state);
+      else beginQuestionRef.current(index);
     }
-  }, [run]);
+  }, [finishGame, run]);
   useEffect(() => () => clearTimers(), [clearTimers]);
   const handleCharTap = useCallback(
     (choiceId: string) => {
@@ -216,12 +222,14 @@ export default function WordScramblePlay() {
       const nextWord = nextSelectedCharIds
         .map((id) => question.charChoices.find((choice) => choice.id === id)?.char || "")
         .join("");
-      const nextState = { ...currentState, selectedCharIds: nextSelectedCharIds };
-      persist(nextState);
-      if (nextWord.length >= question.target.word.length)
-        schedule(() => submitAnswerRef.current(nextWord, question), 120);
+      if (nextWord.length === question.target.word.length) {
+        stateRef.current = { ...currentState, selectedCharIds: nextSelectedCharIds };
+        submitAnswerRef.current(nextWord, question);
+      } else {
+        persist({ ...currentState, selectedCharIds: nextSelectedCharIds });
+      }
     },
-    [persist, schedule],
+    [persist],
   );
   const undoChar = useCallback(() => {
     const current = stateRef.current;
@@ -261,22 +269,17 @@ export default function WordScramblePlay() {
   return (
     <View className="word-scramble-page">
       <View className="word-play">
-        <View className="status-row">
-          <View className="status-card">
-            <Text className="status-value">
-              {state.currentIndex + 1}/{WORD_SCRAMBLE_TOTAL_QUESTIONS}
-            </Text>
-            <Text className="status-label">题目</Text>
-          </View>
-          <View className="status-card">
-            <Text className="status-value">{state.score}</Text>
-            <Text className="status-label">得分</Text>
-          </View>
-          <View className="status-card">
-            <Text className="status-value">{state.combo}</Text>
-            <Text className="status-label">连击</Text>
-          </View>
-        </View>
+        <QuizStatus
+          key={state.currentIndex}
+          index={state.currentIndex}
+          total={WORD_SCRAMBLE_TOTAL_QUESTIONS}
+          score={state.score}
+          combo={state.combo}
+          limit={currentQuestion.timeLimitMs}
+          result={state.lastResult}
+          answer={currentQuestion.target.word}
+          timedOut={state.selectedWord === "超时"}
+        />
         <View className="scramble-card">
           <Text className="question-kicker">{currentQuestion.target.category}</Text>
           <View className="answer-rack">
@@ -290,7 +293,7 @@ export default function WordScramblePlay() {
             ))}
           </View>
           <Text className="hint-text">
-            {state.isHintVisible ? currentQuestion.target.hint : "提示蓄力中，先靠字形和类别判断"}
+            {state.isHintVisible ? currentQuestion.target.hint : "先看类别，稍后显示提示"}
           </Text>
           <View className="tool-row">
             <View className="tool-button" onClick={undoChar}>
@@ -312,18 +315,6 @@ export default function WordScramblePlay() {
             </View>
           ))}
         </View>
-        {state.phase === "feedback" ? (
-          <View
-            className={`feedback-card ${state.lastResult?.correct ? "feedback-correct" : "feedback-wrong"}`}
-          >
-            <Text className="feedback-title">
-              {state.lastResult?.correct ? "拼盘完成" : "正确词语"}
-            </Text>
-            <Text className="feedback-copy">
-              {currentQuestion.target.word} · 本题 +{state.lastResult?.score ?? 0}
-            </Text>
-          </View>
-        ) : null}
       </View>
     </View>
   );

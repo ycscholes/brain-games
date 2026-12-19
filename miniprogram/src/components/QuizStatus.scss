@@ -1,0 +1,47 @@
+.quiz-status {
+  padding: 18rpx 24rpx 12rpx;
+  background: #fff;
+  border-radius: 24rpx;
+  border: 2rpx solid #dce6ea;
+  color: #203847;
+  font-weight: 800;
+}
+
+.quiz-stats, .quiz-message {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 28rpx;
+}
+
+.quiz-message {
+  height: 48rpx;
+  justify-content: center;
+  gap: 18rpx;
+  font-size: 24rpx;
+  color: #475569;
+}
+
+.quiz-track {
+  flex: 1;
+  height: 12rpx;
+  border-radius: 12rpx;
+  overflow: hidden;
+  background: #e5edf0;
+}
+
+.quiz-time {
+  height: 100%;
+  background: #098076;
+  transform-origin: left;
+  animation: quiz-countdown linear forwards;
+}
+
+.quiz-hit { color: #08734f; }
+.quiz-miss { color: #b53820; }
+
+@keyframes quiz-countdown {
+  0% { transform: scaleX(1); }
+  75% { background: #098076; }
+  100% { transform: scaleX(0); background: #d75723; }
+}

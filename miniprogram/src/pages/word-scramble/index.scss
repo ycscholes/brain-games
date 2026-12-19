@@ -16,9 +16,9 @@ $page: #f0fdfa;
   color: $text;
 }
 
-.word-start,
-.word-play,
-.word-result {
+.word-scramble-page .word-start,
+.word-scramble-page .word-play,
+.word-scramble-page .word-result {
   min-height: 100vh;
   box-sizing: border-box;
   padding: 24px;
@@ -28,17 +28,16 @@ $page: #f0fdfa;
   gap: 18px;
 }
 
-.word-hero,
-.info-panel,
-.scramble-card,
-.feedback-card,
+.word-scramble-page .word-hero,
+.word-scramble-page .info-panel,
+.word-scramble-page .scramble-card,
 .word-scramble-result-page .result-card {
   border-radius: 24px;
   background: $card;
   box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
 }
 
-.word-hero {
+.word-scramble-page .word-hero {
   padding: 28px;
   background:
     radial-gradient(circle at 88% 10%, rgba(249, 115, 22, 0.18), transparent 36%),
@@ -46,8 +45,8 @@ $page: #f0fdfa;
   border: 2px solid rgba(15, 118, 110, 0.13);
 }
 
-.hero-kicker,
-.question-kicker {
+.word-scramble-page .hero-kicker,
+.word-scramble-page .question-kicker {
   display: block;
   font-size: 22px;
   color: $primary;
@@ -61,7 +60,7 @@ $page: #f0fdfa;
   font-weight: 800;
 }
 
-.hero-title {
+.word-scramble-page .hero-title {
   display: block;
   margin-top: 8px;
   font-size: 48px;
@@ -70,7 +69,7 @@ $page: #f0fdfa;
   line-height: 1.1;
 }
 
-.hero-copy {
+.word-scramble-page .hero-copy {
   display: block;
   margin-top: 12px;
   font-size: 26px;
@@ -78,7 +77,7 @@ $page: #f0fdfa;
   color: $muted;
 }
 
-.best-pill {
+.word-scramble-page .best-pill {
   margin-top: 22px;
   width: fit-content;
   padding: 12px 20px;
@@ -89,23 +88,23 @@ $page: #f0fdfa;
   gap: 12px;
 }
 
-.best-label {
+.word-scramble-page .best-label {
   font-size: 22px;
   color: $muted;
   font-weight: 700;
 }
 
-.best-value {
+.word-scramble-page .best-value {
   font-size: 32px;
   color: $primary-dark;
   font-weight: 900;
 }
 
-.info-panel {
+.word-scramble-page .info-panel {
   padding: 22px;
 }
 
-.section-title {
+.word-scramble-page .section-title {
   display: block;
   font-size: 30px;
   font-weight: 850;
@@ -113,7 +112,7 @@ $page: #f0fdfa;
   margin-bottom: 12px;
 }
 
-.rule-line {
+.word-scramble-page .rule-line {
   display: block;
   font-size: 24px;
   line-height: 1.55;
@@ -121,9 +120,7 @@ $page: #f0fdfa;
   font-weight: 600;
 }
 
-.difficulty-grid,
-.option-grid,
-.status-row {
+.word-scramble-page .difficulty-grid {
   display: grid;
   gap: 14px;
 }
@@ -134,18 +131,11 @@ $page: #f0fdfa;
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.difficulty-grid,
-.option-grid {
+.word-scramble-page .difficulty-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.status-row {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.difficulty-card,
-.status-card,
-.option-card,
+.word-scramble-page .difficulty-card,
 .word-scramble-result-page .result-item {
   border-radius: 18px;
   background: #ffffff;
@@ -154,13 +144,12 @@ $page: #f0fdfa;
   box-sizing: border-box;
 }
 
-.difficulty-card-active {
+.word-scramble-page .difficulty-card-active {
   border-color: rgba(15, 118, 110, 0.55);
   background: #ccfbf1;
 }
 
-.difficulty-name,
-.status-value,
+.word-scramble-page .difficulty-name,
 .word-scramble-result-page .result-item-value {
   display: block;
   color: $primary-dark;
@@ -169,8 +158,7 @@ $page: #f0fdfa;
   text-align: center;
 }
 
-.difficulty-copy,
-.status-label,
+.word-scramble-page .difficulty-copy,
 .word-scramble-result-page .result-item-label {
   display: block;
   margin-top: 6px;
@@ -181,8 +169,8 @@ $page: #f0fdfa;
   line-height: 1.35;
 }
 
-.primary-button,
-.secondary-button {
+.word-scramble-page .primary-button,
+.word-scramble-page .secondary-button {
   min-height: 84px;
   border-radius: 22px;
   display: flex;
@@ -190,30 +178,30 @@ $page: #f0fdfa;
   justify-content: center;
 }
 
-.primary-button {
+.word-scramble-page .primary-button {
   background: linear-gradient(135deg, $primary 0%, $primary-dark 100%);
   box-shadow: 0 12px 28px rgba(15, 118, 110, 0.24);
 }
 
-.secondary-button {
+.word-scramble-page .secondary-button {
   background: #ccfbf1;
 }
 
-.primary-button-text,
-.secondary-button-text {
+.word-scramble-page .primary-button-text,
+.word-scramble-page .secondary-button-text {
   font-size: 28px;
   font-weight: 900;
 }
 
-.primary-button-text {
+.word-scramble-page .primary-button-text {
   color: #ffffff;
 }
 
-.secondary-button-text {
+.word-scramble-page .secondary-button-text {
   color: $primary-dark;
 }
 
-.scramble-card {
+.word-scramble-page .scramble-card {
   padding: 24px;
   text-align: center;
   background:
@@ -221,7 +209,7 @@ $page: #f0fdfa;
   border: 2px solid rgba(15, 118, 110, 0.12);
 }
 
-.answer-rack {
+.word-scramble-page .answer-rack {
   margin: 20px 0;
   display: flex;
   justify-content: center;
@@ -229,7 +217,7 @@ $page: #f0fdfa;
   gap: 12px;
 }
 
-.answer-slot {
+.word-scramble-page .answer-slot {
   width: 76px;
   height: 76px;
   border-radius: 18px;
@@ -240,35 +228,35 @@ $page: #f0fdfa;
   justify-content: center;
 }
 
-.answer-slot-filled {
+.word-scramble-page .answer-slot-filled {
   background: linear-gradient(180deg, #ffffff 0%, #ccfbf1 100%);
   border-style: solid;
 }
 
-.answer-slot-text {
+.word-scramble-page .answer-slot-text {
   font-size: 38px;
   color: $primary-dark;
   font-weight: 900;
 }
 
-.hint-text {
+.word-scramble-page .hint-text {
   display: block;
   color: $muted;
-  font-size: 25px;
+  font-size: 28px;
   font-weight: 700;
   line-height: 1.45;
   min-height: 70px;
 }
 
-.tool-row {
+.word-scramble-page .tool-row {
   margin-top: 18px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
-.tool-button {
-  min-height: 64px;
+.word-scramble-page .tool-button {
+  min-height: 88px;
   border-radius: 18px;
   background: #f1f5f9;
   border: 2px solid rgba(15, 118, 110, 0.12);
@@ -277,19 +265,19 @@ $page: #f0fdfa;
   justify-content: center;
 }
 
-.tool-button-text {
+.word-scramble-page .tool-button-text {
   color: $primary-dark;
   font-size: 24px;
   font-weight: 850;
 }
 
-.char-bank {
+.word-scramble-page .char-bank {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
 }
 
-.char-tile {
+.word-scramble-page .char-tile {
   min-height: 92px;
   border-radius: 20px;
   background: linear-gradient(180deg, #fff7ed 0%, #fed7aa 100%);
@@ -300,71 +288,20 @@ $page: #f0fdfa;
   box-shadow: 0 8px 16px rgba(154, 52, 18, 0.1);
 }
 
-.char-tile-used {
+.word-scramble-page .char-tile-used {
   opacity: 0.34;
   transform: scale(0.96);
 }
 
-.char-tile-answer {
+.word-scramble-page .char-tile-answer {
   border-color: rgba(15, 118, 110, 0.5);
   background: linear-gradient(180deg, #ecfeff 0%, #99f6e4 100%);
 }
 
-.char-text {
+.word-scramble-page .char-text {
   color: #9a3412;
   font-size: 36px;
   font-weight: 900;
-}
-
-.option-text {
-  color: $text;
-  font-size: 30px;
-  font-weight: 850;
-  text-align: center;
-}
-
-.option-card-correct {
-  border-color: rgba(22, 163, 74, 0.6);
-  background: #dcfce7;
-}
-
-.option-card-wrong {
-  border-color: rgba(220, 38, 38, 0.55);
-  background: #fee2e2;
-}
-
-.feedback-card {
-  padding: 20px;
-  border: 2px solid transparent;
-}
-
-.feedback-correct {
-  border-color: rgba(22, 163, 74, 0.45);
-  background: #f0fdf4;
-}
-
-.feedback-wrong {
-  border-color: rgba(220, 38, 38, 0.42);
-  background: #fef2f2;
-}
-
-.feedback-title,
-.feedback-copy {
-  display: block;
-  text-align: center;
-}
-
-.feedback-title {
-  font-size: 30px;
-  font-weight: 900;
-  color: $text;
-}
-
-.feedback-copy {
-  margin-top: 8px;
-  font-size: 24px;
-  color: $muted;
-  font-weight: 700;
 }
 
 .word-scramble-result-page .word-result {

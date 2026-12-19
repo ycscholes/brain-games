@@ -1,3 +1,4 @@
+import { shuffle } from "../../utils/shuffle";
 import type { TrainingDifficulty } from "../../utils/trainingStorage";
 
 export type SpatialRotationDifficulty = TrainingDifficulty;
@@ -31,12 +32,14 @@ const TIME_LIMIT_MS: Record<SpatialRotationDifficulty, number[]> = {
   hard: [6000, 5800, 5600, 5400, 5200, 5000, 4800, 4600],
 };
 
+// Each family and its mirror have distinct rotation orbits.
 const BASE_SHAPES: SpatialRotationCell[][] = [
   [[0, 0], [1, 0], [2, 0], [2, 1], [3, 1]],
   [[0, 1], [1, 1], [1, 2], [2, 0], [2, 1]],
+  [[0, 0], [1, 0], [2, 0], [3, 0], [3, 1]],
+  [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0]],
+  [[0, 0], [1, 0], [1, 1], [2, 0], [3, 0]],
   [[0, 0], [0, 1], [1, 1], [2, 1], [2, 2]],
-  [[0, 2], [1, 0], [1, 1], [1, 2], [2, 0]],
-  [[0, 0], [1, 0], [1, 1], [1, 2], [2, 2]],
 ];
 
 function clampPuzzleIndex(puzzleIndex: number) {
@@ -79,10 +82,6 @@ export function getSpatialRotationTimeLimitMs(
   return TIME_LIMIT_MS[difficulty][clampPuzzleIndex(puzzleIndex)];
 }
 
-function getBaseShape(puzzleIndex: number) {
-  return BASE_SHAPES[puzzleIndex % BASE_SHAPES.length];
-}
-
 function createOption(id: string, cells: SpatialRotationCell[]): SpatialRotationOption {
   return { id, cells: normalizeCells(cells) };
 }
@@ -90,24 +89,20 @@ function createOption(id: string, cells: SpatialRotationCell[]): SpatialRotation
 export function createSpatialRotationPuzzle(
   difficulty: SpatialRotationDifficulty,
   puzzleIndex: number,
+  family = clampPuzzleIndex(puzzleIndex) % BASE_SHAPES.length,
 ): SpatialRotationPuzzle {
   const safePuzzleIndex = clampPuzzleIndex(puzzleIndex);
-  const baseShape = getBaseShape(safePuzzleIndex);
-  const answerTurns = (safePuzzleIndex % 3) + 1;
+  const baseShape = rotateCells(BASE_SHAPES[family], Math.floor(Math.random() * 4));
+  const answerTurns = 1 + Math.floor(Math.random() * 3);
   const answerOption = createOption("match", rotateCells(baseShape, answerTurns));
-  const mirrored = mirrorCells(baseShape);
-  const decoyShape = getBaseShape(safePuzzleIndex + (difficulty === "hard" ? 2 : 1));
-  const options = [
+  const offset = 1 + Math.floor(Math.random() * (BASE_SHAPES.length - 1));
+  const decoyShape = BASE_SHAPES[(family + offset) % BASE_SHAPES.length];
+  const shuffledOptions = shuffle([
     answerOption,
-    createOption("mirror", rotateCells(mirrored, answerTurns + 1)),
+    createOption("mirror", rotateCells(mirrorCells(baseShape), answerTurns + 1)),
     createOption("neighbor", rotateCells(decoyShape, answerTurns + 2)),
     createOption("flipped-neighbor", rotateCells(mirrorCells(decoyShape), answerTurns + 3)),
-  ];
-  const rotation = (safePuzzleIndex + (difficulty === "hard" ? 2 : 1)) % options.length;
-  const shuffledOptions = [
-    ...options.slice(rotation),
-    ...options.slice(0, rotation),
-  ];
+  ]);
 
   return {
     id: `spatial-rotation-${difficulty}-${safePuzzleIndex + 1}`,
@@ -119,8 +114,9 @@ export function createSpatialRotationPuzzle(
 }
 
 export function createSpatialRotationSession(difficulty: SpatialRotationDifficulty) {
+  const families = shuffle(BASE_SHAPES.map((_, index) => index));
   return Array.from({ length: SPATIAL_ROTATION_TOTAL_PUZZLES }, (_, index) =>
-    createSpatialRotationPuzzle(difficulty, index),
+    createSpatialRotationPuzzle(difficulty, index, families[index % families.length]),
   );
 }
 

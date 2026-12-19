@@ -58,3 +58,25 @@ describe("color-trap game logic", () => {
     });
   });
 });
+
+test("different draws vary stimuli and answer positions without changing rules or limits", () => {
+  const random = jest.spyOn(Math, "random");
+  try {
+    for (const level of ["normal", "hard"] as const) {
+      random.mockReturnValue(0);
+      const first = createColorTrapSession(level);
+      random.mockReturnValue(0.6);
+      const second = createColorTrapSession(level);
+      const positions = (questions: typeof first) => questions.map(q => q.options.findIndex(o => o.id === q.answer));
+      expect(positions(first)).not.toEqual(positions(second));
+      second.forEach((q, i) => {
+        expect(q.wordColor.id).not.toBe(q.inkColor.id);
+        expect(q.answer).toBe(q.rule === "ink" ? q.inkColor.id : q.wordColor.id);
+        expect(q.rule).toBe(first[i].rule);
+        expect(q.timeLimitMs).toBe(first[i].timeLimitMs);
+      });
+    }
+  } finally {
+    random.mockRestore();
+  }
+});

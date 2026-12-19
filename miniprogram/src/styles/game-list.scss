@@ -13,7 +13,7 @@
 
 .game-search-input {
   flex: 1;
-  min-height: 54px;
+  min-height: 72px;
   padding: 0 16px;
   border-radius: 16px;
   background: var(--surface-muted);
@@ -24,7 +24,7 @@
 }
 
 .game-search-clear {
-  min-height: 54px;
+  min-height: 72px;
   padding: 0 18px;
   border-radius: 16px;
   background: rgba(249, 115, 22, 0.12);
@@ -426,13 +426,12 @@
 .game-detail-line {
   display: block;
   max-width: 100%;
-  overflow: hidden;
+
   color: var(--text-secondary);
   font-size: 26px;
   line-height: 1.35;
   font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .card-memory .game-badge {
@@ -545,4 +544,28 @@
   color: var(--text-muted);
   font-size: 26px;
   font-weight: 500;
+}
+
+.game-invite {
+  color: var(--game-category-accent-deep);
+  font-weight: 700;
+}
+
+.game-list-single {
+  grid-template-columns: minmax(0, 1fr);
+
+  .game-card {
+    min-height: 0;
+  }
+
+  .game-meta {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 12px 22px;
+  }
+
+  .game-detail-line, .score-line-secondary {
+    justify-self: end;
+  }
 }

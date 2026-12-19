@@ -80,7 +80,7 @@ export default function ColorTrapStart() {
             <Text className="section-title">难度</Text>
             <View className="summary-grid">
               {renderDifficultyCard("normal", "规则交替 · 节奏舒缓")}
-              {renderDifficultyCard("hard", "更多颜色干扰 · 限时更紧")}
+              {renderDifficultyCard("hard", "连续看字色 · 限时更紧")}
             </View>
           </View>
         )}

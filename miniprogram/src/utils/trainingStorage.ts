@@ -380,14 +380,14 @@ export function recordTrainingSession(record: Omit<TrainingRecord, "id" | "playe
   return nextRecord;
 }
 
-export function readRecommendationSessionCount() {
+export function readRecommendationSessionCount(records = readTrainingRecords()) {
   const settings = readAppSettings();
-  return Math.max(settings.recommendationSessionCount, readTrainingRecords().length);
+  return Math.max(settings.recommendationSessionCount, records.length);
 }
 
-export function readTrainingSummary(gameId: TrainingGameId): TrainingSummary {
+export function readTrainingSummary(gameId: TrainingGameId, snapshot = readTrainingRecords()): TrainingSummary {
   const gameIds = getEquivalentTrainingGameIds(gameId);
-  const records = readTrainingRecords().filter((item) => gameIds.includes(item.gameId));
+  const records = snapshot.filter((item) => gameIds.includes(item.gameId));
   const latest = records[0] ?? null;
   const best = records.reduce((max, item) => Math.max(max, item.score), 0);
   const legacy = readLegacySummary(gameId);
@@ -401,31 +401,27 @@ export function readTrainingSummary(gameId: TrainingGameId): TrainingSummary {
   };
 }
 
-export function readDashboardStats(): DashboardStats {
-  const records = readTrainingRecords();
-  const todayLabel = getTodayDateLabel(Date.now());
-  const uniqueDays = Array.from(
-    new Set(records.map((item) => getTodayDateLabel(new Date(item.playedAt).getTime()))),
-  );
-
+export function readDashboardStats(records = readTrainingRecords()): DashboardStats {
+  const today = new Date();
+  const todayLabel = getTodayDateLabel(today.getTime());
+  const days = records.map((item) => getTodayDateLabel(new Date(item.playedAt).getTime()));
+  const uniqueDays = new Set(days);
+  const cursor = new Date(today);
   let streakDays = 0;
-  const streakCursor = new Date();
-
-  while (uniqueDays.includes(getTodayDateLabel(streakCursor.getTime()))) {
+  while (uniqueDays.has(getTodayDateLabel(cursor.getTime()))) {
     streakDays += 1;
-    streakCursor.setDate(streakCursor.getDate() - 1);
+    cursor.setDate(cursor.getDate() - 1);
   }
 
-  const recent7DayBoundary = Date.now() - 6 * 24 * 60 * 60 * 1000;
-  const activeDaysLast7 = new Set(
-    records
-      .filter((item) => new Date(item.playedAt).getTime() >= recent7DayBoundary)
-      .map((item) => getTodayDateLabel(new Date(item.playedAt).getTime())),
-  ).size;
+  let activeDaysLast7 = 0;
+  for (let offset = 0; offset < 7; offset++) {
+    cursor.setTime(today.getTime());
+    cursor.setDate(today.getDate() - offset);
+    if (uniqueDays.has(getTodayDateLabel(cursor.getTime()))) activeDaysLast7++;
+  }
 
   return {
-    todaySessions: records.filter((item) => getTodayDateLabel(new Date(item.playedAt).getTime()) === todayLabel)
-      .length,
+    todaySessions: days.filter((day) => day === todayLabel).length,
     totalSessions: records.length,
     streakDays,
     activeDaysLast7,

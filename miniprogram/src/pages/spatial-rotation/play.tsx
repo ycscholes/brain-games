@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { QuizStatus } from "../../components/QuizStatus";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { usePageShare } from "../../utils/share";
 import {
@@ -162,15 +163,17 @@ export default function SpatialRotationPlay() {
         answeredRef.current
       )
         return;
+      const answerMs = Date.now() - currentState.puzzleStartedAt;
+      const expired = timedOut || answerMs >= currentPuzzle.timeLimitMs;
       answeredRef.current = true;
       clearTimers();
       const result = scoreSpatialRotationPuzzle({
-        selectedOptionId: timedOut ? "" : (option?.id ?? ""),
+        selectedOptionId: expired ? "" : (option?.id ?? ""),
         answerOptionId: currentPuzzle.answerOptionId,
-        answerMs: Date.now() - currentState.puzzleStartedAt,
+        answerMs,
         currentCombo: currentState.combo,
       });
-      if (!timedOut) {
+      if (!expired) {
         playTap();
         result.correct ? playCorrect() : playWrong();
       }
@@ -178,7 +181,7 @@ export default function SpatialRotationPlay() {
       const nextState: SpatialRotationRunState = {
         ...currentState,
         phase: "feedback",
-        selectedOptionId: timedOut ? "" : (option?.id ?? ""),
+        selectedOptionId: expired ? "" : (option?.id ?? ""),
         lastResult: result,
         score: currentState.score + result.score,
         combo: nextCombo,
@@ -224,9 +227,12 @@ export default function SpatialRotationPlay() {
   useEffect(() => {
     if (!initializedRef.current && run?.status === "active") {
       initializedRef.current = true;
-      beginPuzzleRef.current(run.payload.state.currentIndex);
+      const state = run.payload.state;
+      const index = state.currentIndex + (state.phase === "feedback" ? 1 : 0);
+      if (index >= SPATIAL_ROTATION_TOTAL_PUZZLES) finishGame(state);
+      else beginPuzzleRef.current(index);
     }
-  }, [run]);
+  }, [finishGame, run]);
   useEffect(() => () => clearTimers(), [clearTimers]);
 
   const handleUnload = useCallback(() => {
@@ -250,22 +256,17 @@ export default function SpatialRotationPlay() {
   return (
     <View className="spatial-rotation-page">
       <View className="rotation-play">
-        <View className="status-row">
-          <View className="status-card">
-            <Text className="status-value">
-              {state.currentIndex + 1}/{SPATIAL_ROTATION_TOTAL_PUZZLES}
-            </Text>
-            <Text className="status-label">题目</Text>
-          </View>
-          <View className="status-card">
-            <Text className="status-value">{state.score}</Text>
-            <Text className="status-label">得分</Text>
-          </View>
-          <View className="status-card">
-            <Text className="status-value">{state.combo}</Text>
-            <Text className="status-label">连击</Text>
-          </View>
-        </View>
+        <QuizStatus
+          key={state.currentIndex}
+          index={state.currentIndex}
+          total={SPATIAL_ROTATION_TOTAL_PUZZLES}
+          score={state.score}
+          combo={state.combo}
+          limit={currentPuzzle.timeLimitMs}
+          result={state.lastResult}
+          answer={String.fromCharCode(65 + currentPuzzle.options.findIndex((option) => option.id === currentPuzzle.answerOptionId))}
+          timedOut={!state.selectedOptionId}
+        />
         <View className="target-card">
           <Text className="question-kicker">目标图形</Text>
           {renderShape(currentPuzzle.targetCells)}
@@ -283,21 +284,11 @@ export default function SpatialRotationPlay() {
                 onClick={() => submitAnswer(option)}
               >
                 {renderShape(option.cells)}
-                <Text className="option-label">{String.fromCharCode(65 + index)}</Text>
+                <Text className="option-label">{String.fromCharCode(65 + index)}{isAnswer ? " ✓" : isSelected ? " ×" : ""}</Text>
               </View>
             );
           })}
         </View>
-        {state.phase === "feedback" ? (
-          <View
-            className={`feedback-card ${state.lastResult?.correct ? "feedback-correct" : "feedback-wrong"}`}
-          >
-            <Text className="feedback-title">
-              {state.lastResult?.correct ? "辨认正确" : "正确答案已标出"}
-            </Text>
-            <Text className="feedback-copy">本题 +{state.lastResult?.score ?? 0}</Text>
-          </View>
-        ) : null}
       </View>
     </View>
   );

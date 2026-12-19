@@ -1,3 +1,4 @@
+import { shuffle } from "../../utils/shuffle";
 import type { TrainingDifficulty } from "../../utils/trainingStorage";
 
 export type ColorTrapDifficulty = TrainingDifficulty;
@@ -45,18 +46,6 @@ function clampQuestionIndex(questionIndex: number) {
   return Math.max(0, Math.min(COLOR_TRAP_TOTAL_QUESTIONS - 1, questionIndex));
 }
 
-function getColor(offset: number) {
-  return COLOR_TRAP_COLORS[offset % COLOR_TRAP_COLORS.length];
-}
-
-function shuffleOptions(questionIndex: number) {
-  const rotation = questionIndex % COLOR_TRAP_COLORS.length;
-  return [
-    ...COLOR_TRAP_COLORS.slice(rotation),
-    ...COLOR_TRAP_COLORS.slice(0, rotation),
-  ];
-}
-
 export function getColorTrapTimeLimitMs(
   difficulty: ColorTrapDifficulty,
   questionIndex: number,
@@ -69,11 +58,7 @@ export function createColorTrapQuestion(
   questionIndex: number,
 ): ColorTrapQuestion {
   const safeQuestionIndex = clampQuestionIndex(questionIndex);
-  const wordColor = getColor(safeQuestionIndex + (difficulty === "hard" ? 1 : 0));
-  const inkColor = getColor(safeQuestionIndex * 2 + 1);
-  const safeInkColor = inkColor.id === wordColor.id
-    ? getColor(safeQuestionIndex + 2)
-    : inkColor;
+  const [wordColor, inkColor] = shuffle(COLOR_TRAP_COLORS);
   const rule: ColorTrapRule = difficulty === "hard"
     ? (safeQuestionIndex % 3 === 0 ? "word" : "ink")
     : (safeQuestionIndex % 2 === 0 ? "ink" : "word");
@@ -81,18 +66,23 @@ export function createColorTrapQuestion(
   return {
     id: `color-trap-${difficulty}-${safeQuestionIndex + 1}`,
     wordColor,
-    inkColor: safeInkColor,
+    inkColor,
     rule,
-    answer: rule === "word" ? wordColor.id : safeInkColor.id,
-    options: shuffleOptions(safeQuestionIndex),
+    answer: rule === "word" ? wordColor.id : inkColor.id,
+    options: shuffle(COLOR_TRAP_COLORS),
     timeLimitMs: getColorTrapTimeLimitMs(difficulty, safeQuestionIndex),
   };
 }
 
 export function createColorTrapSession(difficulty: ColorTrapDifficulty) {
-  return Array.from({ length: COLOR_TRAP_TOTAL_QUESTIONS }, (_, index) =>
-    createColorTrapQuestion(difficulty, index),
-  );
+  const slots = shuffle([0, 1, 2, 3, 0, 1, 2, 3]);
+  return slots.map((slot, index) => {
+    const question = createColorTrapQuestion(difficulty, index);
+    const { options, answer } = question;
+    const from = options.findIndex((option) => option.id === answer);
+    [options[from], options[slot]] = [options[slot], options[from]];
+    return question;
+  });
 }
 
 export function scoreColorTrapQuestion(params: {

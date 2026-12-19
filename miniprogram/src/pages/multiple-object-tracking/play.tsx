@@ -30,6 +30,7 @@ import {
   type MultipleObjectTrackingRun,
   type MultipleObjectTrackingRunPayload,
 } from "./run";
+import { readBestScore } from "./bestScore";
 import "./index.scss";
 
 const requestFrame = (callback: (time: number) => void): number => {
@@ -51,6 +52,7 @@ export default function MultipleObjectTrackingPlay() {
   const [run, setRun] = useState<MultipleObjectTrackingRun | null>(() =>
     readMultipleObjectTrackingRun(runId),
   );
+  const [best, setBest] = useState(() => run ? readBestScore(run.payload.difficulty) : 0);
   const routeRun = run;
   const runRef = useRef(run);
   const circlesRef = useRef<MovingCircle[]>(run?.payload.circles ?? []);
@@ -136,7 +138,7 @@ export default function MultipleObjectTrackingPlay() {
         persist({
           phase: "tracking",
           phaseStartedAt: Date.now(),
-          roundMessage: "所有圆圈将持续移动 5 秒，请保持专注",
+          roundMessage: `持续追踪 ${TRACKING_DURATION[current.payload.difficulty] / 1000} 秒，记住目标`,
         });
       }
       phaseRef.current = "tracking";
@@ -288,15 +290,12 @@ export default function MultipleObjectTrackingPlay() {
       const nextScore = current.payload.score + 1;
       const nextTargetCount = Math.min(MAX_TARGET_COUNT, current.payload.targetCount + 1);
       const nextSpeed = Number((current.payload.speed + SPEED_STEP).toFixed(2));
-      const storedBest =
-        Number(
-          Taro.getStorageSync(`${STORAGE_KEY_PREFIX}_${current.payload.difficulty}`) ||
-            (current.payload.difficulty === "normal" ? Taro.getStorageSync(STORAGE_KEY_PREFIX) : 0),
-        ) || 0;
+      const storedBest = readBestScore(current.payload.difficulty);
       const isNewBest = !isGameGauntletRun() && nextScore > storedBest;
       if (isNewBest) {
         Taro.setStorageSync(`${STORAGE_KEY_PREFIX}_${current.payload.difficulty}`, nextScore);
       }
+      setBest(Math.max(storedBest, isNewBest ? nextScore : 0));
       persist({ isNewBest: current.payload.isNewBest || isNewBest });
       startRound(nextTargetCount, nextSpeed, nextScore);
       return;
@@ -337,7 +336,7 @@ export default function MultipleObjectTrackingPlay() {
           </View>
           <View className="status-card">
             <Text className="status-value">
-              {Number(Taro.getStorageSync(`${STORAGE_KEY_PREFIX}_${payload.difficulty}`) || 0) || 0}
+              {best}
             </Text>
             <Text className="status-label">最佳分数</Text>
           </View>

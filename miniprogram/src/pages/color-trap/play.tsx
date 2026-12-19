@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { QuizStatus } from "../../components/QuizStatus";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { usePageShare } from "../../utils/share";
 import {
@@ -132,22 +133,24 @@ export default function ColorTrapPlay() {
         answeredRef.current
       )
         return;
+      const answerMs = Date.now() - currentState.questionStartedAt;
+      const expired = timedOut || answerMs >= currentQuestion.timeLimitMs;
       answeredRef.current = true;
       clearTimers();
       const result = scoreColorTrapQuestion({
-        selectedColorId: timedOut ? "" : colorId,
+        selectedColorId: expired ? "" : colorId,
         correctColorId: currentQuestion.answer,
-        answerMs: Date.now() - currentState.questionStartedAt,
+        answerMs,
         currentCombo: currentState.combo,
       });
-      if (!timedOut) {
+      if (!expired) {
         playTap();
         result.correct ? playCorrect() : playWrong();
       }
       const nextState: ColorTrapRunState = {
         ...currentState,
         phase: "feedback",
-        selectedColorId: timedOut ? "" : colorId,
+        selectedColorId: expired ? "" : colorId,
         lastResult: result,
         score: currentState.score + result.score,
         combo: result.correct ? currentState.combo + 1 : 0,
@@ -194,9 +197,12 @@ export default function ColorTrapPlay() {
   useEffect(() => {
     if (!initializedRef.current && run?.status === "active") {
       initializedRef.current = true;
-      beginQuestionRef.current(run.payload.state.currentIndex);
+      const state = run.payload.state;
+      const index = state.currentIndex + (state.phase === "feedback" ? 1 : 0);
+      if (index >= COLOR_TRAP_TOTAL_QUESTIONS) finishGame(state);
+      else beginQuestionRef.current(index);
     }
-  }, [run]);
+  }, [finishGame, run]);
 
   useEffect(() => () => clearTimers(), [clearTimers]);
 
@@ -221,22 +227,17 @@ export default function ColorTrapPlay() {
   return (
     <View className="color-trap-page">
       <View className="trap-play">
-        <View className="status-row">
-          <View className="status-card">
-            <Text className="status-value">
-              {state.currentIndex + 1}/{COLOR_TRAP_TOTAL_QUESTIONS}
-            </Text>
-            <Text className="status-label">题目</Text>
-          </View>
-          <View className="status-card">
-            <Text className="status-value">{state.score}</Text>
-            <Text className="status-label">得分</Text>
-          </View>
-          <View className="status-card">
-            <Text className="status-value">{state.combo}</Text>
-            <Text className="status-label">连击</Text>
-          </View>
-        </View>
+        <QuizStatus
+          key={state.currentIndex}
+          index={state.currentIndex}
+          total={COLOR_TRAP_TOTAL_QUESTIONS}
+          score={state.score}
+          combo={state.combo}
+          limit={currentQuestion.timeLimitMs}
+          result={state.lastResult}
+          answer={currentQuestion.options.find((option) => option.id === currentQuestion.answer)?.label + "色"}
+          timedOut={!state.selectedColorId}
+        />
         <View className="stimulus-card">
           <Text className="question-kicker">
             {currentQuestion.rule === "ink" ? "选择字体颜色" : "选择文字含义"}
@@ -261,27 +262,11 @@ export default function ColorTrapPlay() {
                 onClick={() => submitAnswer(option.id)}
               >
                 <View className="option-swatch" style={{ backgroundColor: option.hex }} />
-                <Text className="option-text">{option.label}</Text>
+                <Text className="option-text">{option.label}{isAnswer ? " ✓" : isSelected ? " ×" : ""}</Text>
               </View>
             );
           })}
         </View>
-        {state.phase === "feedback" ? (
-          <View
-            className={`feedback-card ${state.lastResult?.correct ? "feedback-correct" : "feedback-wrong"}`}
-          >
-            <Text className="feedback-title">
-              {state.lastResult?.correct ? "判断正确" : "正确答案"}
-            </Text>
-            <Text className="feedback-copy">
-              {
-                currentQuestion.options.find((option) => option.id === currentQuestion.answer)
-                  ?.label
-              }
-              色 · 本题 +{state.lastResult?.score ?? 0}
-            </Text>
-          </View>
-        ) : null}
       </View>
     </View>
   );

@@ -451,3 +451,20 @@ export const GAME_TITLE_MAP: Record<TrainingGameId, string> = {
 export function getGameById(gameId: TrainingGameId) {
   return GAME_CATALOG.find((game) => game.id === gameId) ?? null;
 }
+
+function normalizeSearch(value: string) {
+  return value.toLowerCase().replace(/[\s-]+/g, "");
+}
+
+export function groupGames(items: GameCatalogItem[], query: string, level?: GameLevel) {
+  const terms = query.trim().split(/\s+/).map(normalizeSearch);
+  return GAME_CATEGORIES.map((category) => ({
+    ...category,
+    games: items.filter((game) => {
+      if (game.category !== category.id || (level && game.level !== level)) return false;
+      const fields = [game.title, game.badge, game.skill, game.duration, game.level, category.title]
+        .map(normalizeSearch);
+      return terms.every((term) => fields.some((field) => field.includes(term)));
+    }),
+  })).filter((category) => category.games.length > 0);
+}

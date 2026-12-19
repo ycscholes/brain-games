@@ -22,6 +22,8 @@ import {
 } from "../../src/pages/multiple-object-tracking/run";
 import { settleGame } from "../../src/services/gameSettlementService";
 
+import { readBestScore } from "../../src/pages/multiple-object-tracking/bestScore";
+
 const mockSettleGame = settleGame as jest.Mock;
 
 describe("multiple-object-tracking run", () => {
@@ -29,6 +31,16 @@ describe("multiple-object-tracking run", () => {
     mockStorage.clear();
     jest.clearAllMocks();
     mockSettleGame.mockReturnValue({ awardedPoints: 9, gauntletHandled: false, record: {} });
+  });
+
+  test("only normal difficulty falls back to the legacy tracking score", () => {
+    mockStorage.set("mot_best", "12");
+    expect(readBestScore("normal")).toBe(12);
+    expect(readBestScore("hard")).toBe(0);
+    mockStorage.set("mot_best_normal", "18");
+    expect(readBestScore("normal")).toBe(18);
+    mockStorage.set("mot_best_hard", "invalid");
+    expect(readBestScore("hard")).toBe(0);
   });
 
   test("persists the active board and progress for restoration", () => {

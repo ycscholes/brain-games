@@ -3,7 +3,7 @@ import { View, Text } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { MAX_POINTS_PER_SESSION, type TrainingDifficulty } from "../../utils/trainingStorage";
-import { isGameGauntletRun, readGameGauntletModePreset } from "../../utils/gameGauntlet";
+import { isGameGauntletRun } from "../../utils/gameGauntlet";
 import { usePageShare } from "../../utils/share";
 import { playTap } from "../../services/audio/audioFeedbackService";
 import {
@@ -16,6 +16,7 @@ import {
   settleRockPaperScissorsCompletion,
   updateRockPaperScissorsRun,
 } from "./run";
+import { remainingSeconds, requiredHand } from "./gameLogic";
 import "./index.scss";
 
 type GameState = "playing";
@@ -32,13 +33,10 @@ const DIFFICULTY_CONFIG = {
 
 const DIFFICULTY_POINTS: Record<number, number> = { 1: 2, 2: 3, 3: 3, 4: 4 };
 
-const HAND_CONFIG: Record<
-  HandType,
-  { emoji: string; name: string; beats: HandType; losesTo: HandType }
-> = {
-  rock: { emoji: "✊", name: "石头", beats: "scissors", losesTo: "paper" },
-  paper: { emoji: "✋", name: "布", beats: "rock", losesTo: "scissors" },
-  scissors: { emoji: "✌️", name: "剪刀", beats: "paper", losesTo: "rock" },
+const HAND_CONFIG: Record<HandType, { emoji: string; name: string }> = {
+  rock: { emoji: "✊", name: "石头" },
+  paper: { emoji: "✋", name: "布" },
+  scissors: { emoji: "✌️", name: "剪刀" },
 };
 
 const OUTCOME_CONFIG: Record<
@@ -52,14 +50,11 @@ const OUTCOME_CONFIG: Record<
 
 export default function RockPaperScissors() {
   usePageShare("pages/rock-paper-scissors/index");
-  const gauntletPreset = readGameGauntletModePreset();
-  const presetDifficulty =
-    gauntletPreset?.mode === "3" || gauntletPreset?.difficulty === "hard" ? 3 : 1;
   const runId =
     typeof getCurrentInstance().router?.params?.runId === "string"
       ? (getCurrentInstance().router?.params?.runId ?? "")
       : "";
-  const routeRun = readRockPaperScissorsRun(runId);
+  const [routeRun] = useState(() => readRockPaperScissorsRun(runId));
   const allowSettledRef = useRef(false);
 
   useEffect(() => {
@@ -73,7 +68,7 @@ export default function RockPaperScissors() {
   const [score, setScore] = useState(() => persistedState?.score ?? 0);
   const [streak, setStreak] = useState(() => persistedState?.streak ?? 0);
   const [bestStreak, setBestStreak] = useState(() => persistedState?.bestStreak ?? 0);
-  const difficulty: Difficulty = routeRun?.payload.level ?? presetDifficulty;
+  const difficulty: Difficulty = routeRun?.payload.level ?? 1;
   const [timeLeft, setTimeLeft] = useState(
     () => persistedState?.timeLeft ?? DIFFICULTY_CONFIG[difficulty].time,
   );
@@ -99,9 +94,7 @@ export default function RockPaperScissors() {
   const scoreRef = useRef(persistedState?.score ?? 0);
   const streakRef = useRef(persistedState?.streak ?? 0);
   const bestStreakRef = useRef(persistedState?.bestStreak ?? 0);
-  const restoredTransientRef = useRef(persistedState?.feedback !== "none");
-  const generateQuestionRef = useRef<(() => void) | null>(null);
-  const handleGameOverRef = useRef<(() => void) | null>(null);
+  const answeredRef = useRef(false);
 
   useEffect(() => {
     scoreRef.current = score;
@@ -172,6 +165,7 @@ export default function RockPaperScissors() {
     const randomOutcome = outcomes[Math.floor(Math.random() * outcomes.length)];
     questionStartedAtRef.current = Date.now();
 
+    answeredRef.current = false;
     setCurrentHand(randomHand);
     setTargetOutcome(randomOutcome);
     setFeedback("none");
@@ -188,18 +182,6 @@ export default function RockPaperScissors() {
       bestStreakRef.current,
     );
   }, [difficulty, persistRunState]);
-
-  const checkAnswer = (playerHand: HandType): boolean => {
-    if (!currentHand || !targetOutcome) return false;
-
-    let result: OutcomeType;
-
-    if (playerHand === currentHand) result = "draw";
-    else if (HAND_CONFIG[playerHand].beats === currentHand) result = "win";
-    else result = "lose";
-
-    return result === targetOutcome;
-  };
 
   const startGame = useCallback(() => {
     playTap();
@@ -232,7 +214,6 @@ export default function RockPaperScissors() {
     setTargetOutcome(persistedState.targetOutcome);
     setSelectedHand(persistedState.selectedHand);
     setFeedback(persistedState.feedback);
-    restoredTransientRef.current = persistedState.feedback !== "none";
     setTimeLeft(
       Math.max(
         0,
@@ -277,7 +258,7 @@ export default function RockPaperScissors() {
             score: finalScore,
             awardedPoints: 0,
             durationSeconds,
-            correctCount: Math.floor(finalScore / (DIFFICULTY_POINTS[difficulty] || 2)),
+            correctCount: bestStreakRef.current,
             bestStreak: bestStreakRef.current,
             isNewBest,
           },
@@ -292,28 +273,11 @@ export default function RockPaperScissors() {
   }, [difficulty, getRewardDifficulty, runId, updateHighScore]);
 
   useEffect(() => {
-    generateQuestionRef.current = generateQuestion;
-  }, [generateQuestion]);
-
-  useEffect(() => {
-    handleGameOverRef.current = handleGameOver;
-  }, [handleGameOver]);
-
-  useEffect(() => {
-    if (!restoredTransientRef.current || feedback === "none") return undefined;
-    restoredTransientRef.current = false;
-    const timer = setTimeout(
-      () => {
-        if (feedback === "wrong") {
-          handleGameOverRef.current?.();
-          return;
-        }
-        generateQuestionRef.current?.();
-      },
-      feedback === "wrong" ? 520 : 420,
-    );
+    if (feedback === "none") return;
+    const timer =
+      feedback === "wrong" ? setTimeout(handleGameOver, 1100) : setTimeout(generateQuestion, 420);
     return () => clearTimeout(timer);
-  }, [feedback]);
+  }, [feedback, generateQuestion, handleGameOver]);
 
   const handleRouteBack = useCallback(() => {
     if (!runId || !routeRun || routeRun.status !== "active") return;
@@ -329,10 +293,21 @@ export default function RockPaperScissors() {
   useUnload(handleRouteBack);
 
   const handleSelect = (hand: HandType) => {
-    if (gameState !== "playing" || feedback !== "none") return;
+    if (!currentHand || !targetOutcome || feedback !== "none" || answeredRef.current) return;
+    answeredRef.current = true;
+    if (
+      !remainingSeconds(
+        questionStartedAtRef.current,
+        DIFFICULTY_CONFIG[difficulty].time,
+        Date.now(),
+      )
+    ) {
+      handleGameOver();
+      return;
+    }
 
     setSelectedHand(hand);
-    const isCorrect = checkAnswer(hand);
+    const isCorrect = hand === requiredHand(currentHand, targetOutcome);
 
     if (isCorrect) {
       const nextStreak = streak + 1;
@@ -361,10 +336,6 @@ export default function RockPaperScissors() {
         Taro.setStorageSync("rps_streak", nextStreak);
       }
 
-      setTimeout(() => {
-        setTimeLeft(DIFFICULTY_CONFIG[difficulty].time);
-        generateQuestion();
-      }, 420);
       return;
     }
 
@@ -384,31 +355,26 @@ export default function RockPaperScissors() {
     if (!isGameGauntletRun()) {
       Taro.setStorageSync("rps_streak", 0);
     }
-
-    setTimeout(() => {
-      handleGameOver();
-    }, 520);
   };
 
   useEffect(() => {
-    if (gameState === "playing" && feedback === "none") {
-      timerRef.current = setInterval(() => {
-        setTimeLeft((t) => {
-          if (t <= 0.1) {
-            handleGameOver();
-            return 0;
-          }
-          return t - 0.1;
-        });
-      }, 100);
-    } else if (timerRef.current) {
-      clearInterval(timerRef.current);
-    }
-
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [gameState, feedback, handleGameOver]);
+    if (feedback !== "none" || routeRun?.status !== "active") return;
+    const timer = setInterval(() => {
+      if (answeredRef.current) return;
+      const left = remainingSeconds(
+        questionStartedAtRef.current,
+        DIFFICULTY_CONFIG[difficulty].time,
+        Date.now(),
+      );
+      setTimeLeft(left);
+      if (left === 0) {
+        answeredRef.current = true;
+        handleGameOver();
+      }
+    }, 100);
+    timerRef.current = timer;
+    return () => clearInterval(timer);
+  }, [difficulty, feedback, handleGameOver, routeRun]);
 
   const progressPercent = Math.max(0, (timeLeft / DIFFICULTY_CONFIG[difficulty].time) * 100);
   const urgencyClass = timeLeft <= 1.5 ? "is-critical" : timeLeft <= 2.5 ? "is-warning" : "";
@@ -426,7 +392,9 @@ export default function RockPaperScissors() {
               <View className="top-bar-icon-rps top-bar-icon-eye-rps">
                 <Text className="top-bar-icon-text-rps">👁️</Text>
               </View>
-              <Text className="top-bar-text-rps">题目 {Math.floor(score / 10) + 1}</Text>
+              <Text className="top-bar-text-rps">
+                题目 {bestStreak + (feedback === "correct" ? 0 : 1)}
+              </Text>
             </View>
             <View className="top-bar-item-rps">
               <View className="top-bar-icon-rps top-bar-icon-trophy-rps">
@@ -442,7 +410,7 @@ export default function RockPaperScissors() {
                 {feedback === "correct"
                   ? "回答正确"
                   : feedback === "wrong"
-                    ? "回答错误"
+                    ? `应出${HAND_CONFIG[requiredHand(currentHand, targetOutcome)].name}`
                     : "请选择正确手势"}
               </Text>
             </View>

@@ -369,3 +369,17 @@ describe("trainingStorage", () => {
     });
   });
 });
+
+test("dashboard includes the whole sixth day back and excludes future dates", () => {
+  jest.useFakeTimers().setSystemTime(new Date(2026, 3, 7, 20));
+  try {
+    const snapshot = [1, 0, 8].map((day) => ({
+      id: String(day), gameId: "rps" as const, score: 1, awardedPoints: 1,
+      outcome: "completed" as const, playedAt: new Date(2026, 3, day, 8).toISOString(),
+    }));
+    expect(readDashboardStats(snapshot).activeDaysLast7).toBe(1);
+    expect(readTrainingSummary("rock-paper-scissors", snapshot).totalSessions).toBe(3);
+  } finally {
+    jest.useRealTimers();
+  }
+});

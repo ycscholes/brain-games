@@ -70,15 +70,15 @@ export default function SpatialRotationStart() {
         <View className="rules-card">
           <Text className="section-title">游戏规则</Text>
           <Text className="rule-item">1. 每局 8 题，目标图形可以旋转但不能镜像。</Text>
-          <Text className="rule-item">2. 选择和目标完全相同的一项。</Text>
+          <Text className="rule-item">2. 想象把图形转个方向，选出能重合的一项。</Text>
           <Text className="rule-item">3. 快速答对和连续答对会获得额外得分。</Text>
         </View>
         {!isGauntletPreset && (
           <View className="summary-card">
             <Text className="section-title">难度</Text>
             <View className="summary-grid">
-              {renderDifficultyCard("normal", "时间宽松 · 干扰较少")}
-              {renderDifficultyCard("hard", "节奏更快 · 镜像干扰更强")}
+              {renderDifficultyCard("normal", "每题 7.2 至 5.8 秒")}
+              {renderDifficultyCard("hard", "每题 6 至 4.6 秒")}
             </View>
           </View>
         )}

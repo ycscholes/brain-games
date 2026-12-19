@@ -41,8 +41,9 @@ export default function TrainingRecords() {
   const [dashboard, setDashboard] = useState({ totalSessions: 0, totalAwardedPoints: 0 });
 
   useDidShow(() => {
-    setRecords(readTrainingRecords());
-    setDashboard(readDashboardStats());
+    const snapshot = readTrainingRecords();
+    setRecords(snapshot);
+    setDashboard(readDashboardStats(snapshot));
   });
 
   const goBack = () => {
@@ -61,11 +62,11 @@ export default function TrainingRecords() {
       <View className="records-summary">
         <View className="summary-item">
           <Text className="summary-value">{dashboard.totalSessions}</Text>
-          <Text className="summary-label">累计训练</Text>
+          <Text className="summary-label">训练记录</Text>
         </View>
         <View className="summary-item">
           <Text className="summary-value">{dashboard.totalAwardedPoints}</Text>
-          <Text className="summary-label">累计积分</Text>
+          <Text className="summary-label">记录内积分</Text>
         </View>
       </View>
 

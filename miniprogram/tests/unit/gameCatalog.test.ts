@@ -7,6 +7,7 @@ import {
   HOME_GAME_ITEMS,
   HOT_GAME_IDS,
   getGameCategoryClass,
+  groupGames,
 } from "../../src/config/gameCatalog";
 
 describe("gameCatalog", () => {
@@ -150,4 +151,14 @@ describe("gameCatalog", () => {
         expect(game.gauntletModeWeight).toBe(1);
       });
   });
+});
+
+test("catalog search combines topics, spacing and levels across the whole catalog", () => {
+  const ids = (query: string) => groupGames(ALL_GAME_ITEMS, query).flatMap(group => group.games.map(game => game.id));
+  expect(ids("  ")).toHaveLength(ALL_GAME_ITEMS.length);
+  expect(ids("24点")).toEqual(["twenty-four"]);
+  expect(ids("nback")).toEqual(["memory-challenge"]);
+  expect(ids("语言 标准")).toEqual(["word-scramble"]);
+  expect(groupGames(ALL_GAME_ITEMS, "识谱", "轻松")).toEqual([]);
+  expect(ids("识谱")).toEqual(["music-theory"]);
 });
