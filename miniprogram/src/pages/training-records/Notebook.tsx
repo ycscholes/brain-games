@@ -2,6 +2,7 @@ import { Input, Text, View, Image } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useEffect, useState } from "react";
 import { GAME_TITLE_MAP, getGameById } from "../../config/gameCatalog";
+import { day, due, review } from "../../domain/training/plan";
 import { ReviewShapes } from "../../components/TrainingSurface";
 import { matches, practiceMode, type Card, type Book } from "../../domain/training/notebook";
 import { readBook, saveBook, reportBookError } from "../../utils/notebook";
@@ -9,7 +10,8 @@ import { readBook, saveBook, reportBookError } from "../../utils/notebook";
 export default function Notebook({ initial }: { initial: string }) {
   const [book, setBook] = useState<Book>({ cards: [], runs: [] });
   const [game, setGame] = useState(initial);
-  const [done, setDone] = useState(false);
+  const [tab, setTab] = useState("due");
+  const done = tab === "done";
   const [active, setActive] = useState<Card | null>(null);
   const [answer, setAnswer] = useState("");
   const [hidden, setHidden] = useState(false);
@@ -33,27 +35,48 @@ export default function Notebook({ initial }: { initial: string }) {
     setLoaded(true);
   }, []);
   const group = book.cards.filter((c) => game === "all" || game === c.gameId);
-  const pending = group.filter((c) => !c.mastered).sort((a, b) => b.count - a.count);
-  const list = done ? group.filter((c) => c.mastered) : pending;
+  const today = day(new Date());
+  const pending = group.filter((c) => due(c, today)).sort((a, b) => b.count - a.count);
+  const future = group
+    .filter((c) => !c.mastered && !due(c, today))
+    .sort((a, b) => a.due!.localeCompare(b.due!));
+  const mastered = group.filter((c) => c.mastered);
+  const list = done ? mastered : tab === "later" ? future : pending;
   function open(card: Card | null) {
     setActive(card);
     setAnswer("");
     setChecked(false);
     setHidden(false);
   }
-  function update(card: Card, remove = false) {
+  function update(card: Card, action: "pass" | "reset" | "remove" | "miss" = "pass") {
     const cards = book.cards.filter((c) => c !== card);
-    if (!remove) cards.unshift({ ...card, mastered: !card.mastered });
+    const revised = review(card, action === "pass");
+    if (action !== "remove") cards.unshift(revised);
     const next = { ...book, cards };
     try {
       saveBook(next);
       setBook(next);
+      if (action === "miss") {
+        setActive(revised);
+        return;
+      }
+      if (action === "pass")
+        void Taro.showToast({
+          title: revised.mastered ? "已掌握" : `下次复习 ${revised.due}`,
+          icon: "none",
+        });
+      if (action === "reset") setTab("due");
       open(null);
     } catch {
       reportBookError();
     }
   }
   if (active) {
+    const check = () => {
+      if (!answer.trim() || checked) return;
+      if (!matches(active, answer)) update(active, "miss");
+      setChecked(true);
+    };
     const mode = practiceMode(active.gameId, active.choices);
     const recall = mode === "recall" && !hidden;
     const correct = checked && matches(active, answer);
@@ -104,10 +127,10 @@ export default function Notebook({ initial }: { initial: string }) {
                     active.gameId === "number-order" ? "按顺序输入，用空格分隔" : "输入答案"
                   }
                   onInput={(e) => setAnswer(e.detail.value)}
-                  onConfirm={() => answer.trim() && setChecked(true)}
+                  onConfirm={check}
                 />
               )}
-              <View className="training-primary" onClick={() => answer.trim() && setChecked(true)}>
+              <View className="training-primary" onClick={check}>
                 核对答案
               </View>
             </>
@@ -134,9 +157,11 @@ export default function Notebook({ initial }: { initial: string }) {
                 重新作答
               </View>
             )}
-            {(correct || mode === "review") && !active.mastered && (
+            {(correct || mode === "review") && due(active, today) && (
               <View className="training-primary" onClick={() => update(active)}>
-                标记已掌握
+                {review(active, true).mastered
+                  ? "标记已掌握"
+                  : `完成复习 · 下次 ${review(active, true).due}`}
               </View>
             )}
           </>
@@ -151,7 +176,9 @@ export default function Notebook({ initial }: { initial: string }) {
   }
   return (
     <View className="book-card">
-      <Text className="training-note">本机保存 150 道 · 易错优先 · 重练不计分</Text>
+      <Text className="training-note">
+        复习间隔为 1、3、7、14 天。答错从今天重新开始，提前练习不提前升级。
+      </Text>
       <View className="book-filters">
         {["all", ...new Set(book.cards.map((c) => c.gameId))].map((id) => (
           <View
@@ -167,20 +194,38 @@ export default function Notebook({ initial }: { initial: string }) {
         ))}
       </View>
       <View className="training-line">
-        <View className={!done ? "book-selected" : "book-chip"} onClick={() => setDone(false)}>
-          待重练 {pending.length}
-        </View>
-        <View className={done ? "book-selected" : "book-chip"} onClick={() => setDone(true)}>
-          已掌握 {group.length - pending.length}
-        </View>
+        {[
+          ["due", "今日", pending.length],
+          ["later", "待复习", future.length],
+          ["done", "已掌握", mastered.length],
+        ].map(([id, label, n]) => (
+          <View
+            key={id}
+            className={tab === id ? "book-selected" : "book-chip"}
+            onClick={() => {
+              setTab(String(id));
+              setLimit(10);
+            }}
+          >
+            {label} {n}
+          </View>
+        ))}
       </View>
       {loaded && !list.length && (
-        <Text className="training-note">{done ? "掌握后会收录到这里" : "暂无待重练的题目"}</Text>
+        <Text className="training-note">
+          {done
+            ? "掌握后会收录到这里"
+            : tab === "later"
+              ? "暂无后续安排"
+              : future.length
+                ? `今日已完成 · 下次复习 ${future[0].due}`
+                : "今天没有待复习的题目"}
+        </Text>
       )}
       {list.slice(0, limit).map((c, i) => (
         <View key={i} className="training-box book-card">
           <Text className="training-note">
-            {GAME_TITLE_MAP[c.gameId]} · 错 {c.count} 次
+            {GAME_TITLE_MAP[c.gameId]} · 错 {c.count} 次 {tab === "later" ? ` · ${c.due}` : ""}
           </Text>
           <Text className="training-heading">{c.prompt}</Text>
           <View className="training-line">
@@ -188,7 +233,7 @@ export default function Notebook({ initial }: { initial: string }) {
               {practiceMode(c.gameId, c.choices) === "review" ? "查看复盘" : "重新作答"} ›
             </Text>
             {done && (
-              <Text className="training-link" onClick={() => update(c)}>
+              <Text className="training-link" onClick={() => update(c, "reset")}>
                 移回待练
               </Text>
             )}
@@ -199,7 +244,7 @@ export default function Notebook({ initial }: { initial: string }) {
                   title: "删除这道错题？",
                   content: c.prompt,
                   success: (r) => {
-                    if (r.confirm) update(c, true);
+                    if (r.confirm) update(c, "remove");
                   },
                 })
               }

@@ -17,6 +17,8 @@ import {
   HOME_GAME_ITEMS,
   getGameById,
 } from "../../config/gameCatalog";
+import { dailyPlan } from "../../domain/training/plan";
+import { readPlanCards } from "../../utils/notebook";
 import { readRecommendedGame } from "../../utils/nextRecommendation";
 import { preloadGameAssets, type AssetPreloadProgress } from "../../utils/resourcePreloader";
 import { usePageShare } from "../../utils/share";
@@ -108,6 +110,7 @@ export default function Index() {
     activeDaysLast7: 0,
     totalAwardedPoints: 0,
   });
+  const [plan, setPlan] = useState(() => dailyPlan([], []));
   const [recommendedGameId, setRecommendedGameId] = useState<TrainingGameId>("mental-math");
   const [petData, setPetData] = useState<PetStorageData>(() => readPetData());
   const [isFloatingPetReady, setIsFloatingPetReady] = useState(false);
@@ -140,6 +143,7 @@ export default function Index() {
     const snapshot = readTrainingRecords();
     setRecords(snapshot);
     setDashboard(readDashboardStats(snapshot));
+    setPlan(dailyPlan(snapshot, readPlanCards()));
     setRecommendedGameId(readRecommendedGame(snapshot));
   }, []);
 
@@ -324,9 +328,9 @@ export default function Index() {
             <View className="focus-card">
               <View className="section-header">
                 <View>
-                  <Text className="section-title">下一练建议</Text>
+                  <Text className="section-title">今日训练 · {Math.min(plan.completed, 2)}/2</Text>
                   <Text className="section-subtitle">
-                    也可以按难度挑选喜欢的游戏。
+                    {plan.picks.length ? "完成两款不同的单项游戏" : "今日目标已完成，可以休息啦"}
                   </Text>
                 </View>
                 <View className="all-games-button" onClick={() => navigateTo("/pages/all-games/index")}>
@@ -334,19 +338,25 @@ export default function Index() {
                 </View>
               </View>
 
-              <View className="focus-body">
-                <View className="focus-main">
-                  <Text className="focus-name">{GAME_TITLE_MAP[recommendedGameId]}</Text>
-                  <Text className="focus-copy">
-                    {recommendedGame?.duration} · {recommendedGame?.skill} · {recommendedGame?.level}
-                  </Text>
+              {plan.ready > 0 && (
+                <View className="daily-review" onClick={() => navigateTo("/pages/training-records/index?book=all")}>
+                  <Text>今日待复习 · {plan.ready} 道</Text><Text>去复习 ›</Text>
                 </View>
-                <View
-                  className="focus-action"
-                  onClick={() => navigateTo(recommendedGame?.url || "/pages/index/index")}
-                >
-                  <Text className="focus-action-text">立即开始</Text>
+              )}
+              {plan.picks.map(({ game, reason }) => (
+                <View key={game.id} className="daily-pick" onClick={() => navigateTo(game.url)}>
+                  <View>
+                    <Text className="focus-name">{game.title}</Text>
+                    <Text className="focus-copy">{game.skill} · {reason}</Text>
+                  </View>
+                  <Text className="daily-duration">{game.duration} ›</Text>
                 </View>
+              ))}
+              <View className="daily-footer">
+                <Text onClick={() => navigateTo("/pages/training-records/index")}>能力分析 ›</Text>
+                {(recommendedGameId === GAME_GAUNTLET_ID || !plan.picks.length) && recommendedGame && (
+                  <Text onClick={() => navigateTo(recommendedGame.url)}>加练 · {GAME_TITLE_MAP[recommendedGameId]} ›</Text>
+                )}
               </View>
             </View>
 

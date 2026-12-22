@@ -1,6 +1,8 @@
 import { View, Text } from "@tarojs/components";
 import Taro, { getCurrentInstance, useDidShow } from "@tarojs/taro";
 import { useState } from "react";
+import { dailyPlan } from "../../domain/training/plan";
+import { readPlanCards } from "../../utils/notebook";
 import Notebook from "./Notebook";
 import { GAME_TITLE_MAP } from "../../config/gameCatalog";
 import {
@@ -37,27 +39,30 @@ export default function TrainingRecords() {
   usePageShare("pages/training-records/index");
 
   const [book, setBook] = useState(() => getCurrentInstance().router?.params?.book || "");
+  const [areas, setAreas] = useState(() => dailyPlan([], []).areas);
   const [records, setRecords] = useState<TrainingRecord[]>([]);
   const [dashboard, setDashboard] = useState({ totalSessions: 0, totalAwardedPoints: 0 });
 
   useDidShow(() => {
     const snapshot = readTrainingRecords();
     setRecords(snapshot);
+    setAreas(dailyPlan(snapshot, readPlanCards()).areas);
     setDashboard(readDashboardStats(snapshot));
   });
 
   const goBack = () => {
+    if (book) {
+      setAreas(dailyPlan(records, readPlanCards()).areas);
+      setBook("");
+      return;
+    }
     Taro.navigateBack();
   };
 
   return (
     <View className="training-records-page">
       <View className="page-header">
-        <View
-          className="back-button"
-          onClick={() => (book ? setBook("") : goBack())}
-          aria-label="返回上一页"
-        >
+        <View className="back-button" onClick={goBack} aria-label="返回上一页">
           <Text className="back-icon">‹</Text>
         </View>
         <Text className="page-title">{book ? "错题本" : "训练记录"}</Text>
@@ -70,6 +75,46 @@ export default function TrainingRecords() {
           <View className="training-box training-line" onClick={() => setBook("all")}>
             <Text className="training-heading">错题本</Text>
             <Text className="training-link">查看与重练 ›</Text>
+          </View>
+          <View className="training-box book-card">
+            <Text className="training-heading">能力分析</Text>
+            <Text className="training-note">
+              {areas[0].repeat
+                ? `优先练习${areas[0].title}，有 ${areas[0].repeat} 道题反复答错。`
+                : areas[0].open
+                  ? "有待巩固的错题，暂未发现反复出错的题目。"
+                  : "暂无待巩固的错题。练习较少时，可以先尝试不同类型。"}
+            </Text>
+            {areas.map((area) => (
+              <View key={area.id}>
+                <View className="training-line">
+                  <Text className="training-heading">{area.title}</Text>
+                  <Text className="training-note">
+                    {area.sessions} 局 · 待巩固 {area.open} · 反复错 {area.repeat}
+                  </Text>
+                </View>
+                {area.focus && (
+                  <View
+                    className="area-focus"
+                    onClick={() => {
+                      const focus = area.focus;
+                      if (!focus) return;
+                      if (focus.ready) setBook(focus.id);
+                      else void Taro.navigateTo({ url: focus.url });
+                    }}
+                  >
+                    <Text>
+                      {area.focus.skill} · {area.focus.title}
+                    </Text>
+                    <Text>{area.focus.ready ? `复习 ${area.focus.ready} 道` : "同类练习"} ›</Text>
+                  </View>
+                )}
+              </View>
+            ))}
+            <Text className="training-note">
+              从最近 120 条记录中统计近 14
+              天完成的单项训练。待巩固为本机未掌握的错题，答错至少两次计入反复错。
+            </Text>
           </View>
           <View className="records-summary">
             <View className="summary-item">

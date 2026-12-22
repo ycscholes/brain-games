@@ -234,3 +234,16 @@
   height: 64rpx;
   font-size: 34rpx;
 }
+.area-focus {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin-top: 12rpx;
+  padding: 20rpx;
+  background: #e5f3ee;
+  color: #075e53;
+  font-size: 24rpx;
+  border-radius: 16rpx;
+  font-weight: 700;
+}

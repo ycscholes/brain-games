@@ -5,6 +5,8 @@ export interface Card extends ReviewEntry {
   gameId: TrainingGameId;
   count: number;
   mastered: boolean;
+  stage?: number;
+  due?: string;
 }
 export interface Book {
   cards: Card[];

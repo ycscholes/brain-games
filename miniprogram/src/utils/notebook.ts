@@ -15,3 +15,12 @@ export function saveBook(book: Book) {
 export function reportBookError() {
   void Taro.showToast({ title: "错题本读写失败，请检查本机存储", icon: "none" });
 }
+
+export function readPlanCards() {
+  try {
+    return readBook().cards;
+  } catch {
+    reportBookError();
+    return [];
+  }
+}

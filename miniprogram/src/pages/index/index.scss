@@ -821,3 +821,23 @@
     transform: translateY(-6px);
   }
 }
+
+.daily-review, .daily-pick, .daily-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  padding: 22rpx 0;
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #087467;
+}
+.daily-review {
+  padding: 22rpx;
+  border-radius: 20rpx;
+  background: #134e48;
+  color: #e1ff9a;
+}
+.daily-pick { border-bottom: 1rpx solid #dceae6; }
+.daily-duration { flex-shrink: 0; }
+.daily-footer { padding-bottom: 0; }
