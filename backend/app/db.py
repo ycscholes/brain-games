@@ -7,7 +7,7 @@ from sqlalchemy import Engine, create_engine, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 
-EXPECTED_SCHEMA_VERSION = "0003_latest_task_index"
+EXPECTED_SCHEMA_VERSION = "0004_account_pet_guards"
 
 
 class Base(DeclarativeBase):

@@ -23,8 +23,8 @@ from app.custom_pet_repository import (
     job_to_dto,
 )
 from app.db import Database
+from app.storage_references import storage_references
 from app.files import (
-    _decode_cloudbase_file_id,
     _encoded_object_relative_path,
     _find_storage_object,
     _resolve_storage_file,
@@ -538,45 +538,7 @@ def _delete_job_files(session_factory: Any, settings: Any, job_id: str, token: s
                 session.delete(image_version)
             session.flush()
 
-            version_columns = [
-                getattr(CustomPetImageVersion, file_column)
-                for file_column, _ in IMAGE_MOOD_COLUMNS.values()
-            ] + [
-                getattr(CustomPetImageVersion, storage_column)
-                for _, storage_column in IMAGE_MOOD_COLUMNS.values()
-            ]
-            remaining_mappings = session.execute(
-                select(*version_columns).order_by(CustomPetImageVersion.id)
-            ).all()
-            retained_file_refs = {
-                value for row in remaining_mappings
-                for value in row[:len(IMAGE_MOOD_COLUMNS)]
-                if isinstance(value, str) and value
-            }
-            retained_storage_ids = {
-                value for row in remaining_mappings
-                for value in row[len(IMAGE_MOOD_COLUMNS):]
-                if value is not None
-            }
-            retained_file_refs.update(
-                value for value in session.scalars(
-                    select(CustomPetAsset.source_file_id).where(CustomPetAsset.source_file_id.is_not(None))
-                ).all() if isinstance(value, str) and value
-            )
-            retained_file_refs.update(
-                value for value in session.scalars(
-                    select(CustomPetJob.source_file_id).where(
-                        CustomPetJob.job_id != job_id,
-                        CustomPetJob.source_file_id.is_not(None),
-                    )
-                ).all() if isinstance(value, str) and value
-            )
-            for file_ref in tuple(retained_file_refs):
-                try:
-                    retained_file_refs.add(_decode_cloudbase_file_id(file_ref))
-                except ValueError:
-                    continue
-
+            retained_file_refs, retained_storage_ids = storage_references(session, excluding_job=job_id)
             objects_to_delete = [
                 item for item in objects
                 if item.id not in retained_storage_ids

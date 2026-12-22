@@ -326,3 +326,40 @@ def test_extended_json_decoder_fails_closed_on_unknown_wrappers() -> None:
 
     with pytest.raises(CloudBaseExtendedJSONError, match="mixed with other fields"):
         decode_cloudbase_json({"$numberInt": "1", "other": "value"})
+
+
+def test_incremental_records_and_legacy_pet_roundtrip(client, login, engine):
+    from sqlalchemy import text
+
+    headers = auth(login, "alice")
+    data = snapshot(records=[{}, {}, {}], pets=[{}], balance=10)
+
+    def sync():
+        return client.post("/api/user-data", json={"snapshot": data}, headers=headers).status_code
+
+    assert sync() == 200
+    version = text("SELECT xmin::text FROM training_records WHERE record_id='record-0'")
+    with engine.begin() as db:
+        original = db.scalar(version)
+        db.execute(text("UPDATE pets SET legacy_values=true, hunger=105, status='historic'"))
+    pet = data["petData"]["pets"][0]
+    pet.update(hunger=105, status="historic")
+    assert sync() == 200
+    for key, value in (("hunger", 106), ("level", 0), ("experience", -1), ("status", "unknown")):
+        old = pet[key]
+        pet[key] = value
+        assert sync() == 422
+        pet[key] = old
+    pet.update(hunger=100, status="alive")
+    records = data["trainingRecords"]
+    records.pop(1)
+    records[1]["score"] = 8
+    records.append(dict(records[0], id="new"))
+    assert sync() == 200
+    with engine.connect() as db:
+        assert db.scalar(version) == original
+        assert db.scalar(text("SELECT count(*) FROM points_ledger")) == 1
+        assert db.scalar(text("SELECT legacy_values FROM pets")) is False
+        assert db.execute(text("SELECT record_id,score FROM training_records ORDER BY position")).all() == [
+            ("record-0", 0), ("record-2", 8), ("new", 0)
+        ]

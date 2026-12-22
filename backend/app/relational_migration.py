@@ -46,7 +46,7 @@ from app.user_repository import load_user_snapshot
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 LEGACY_TABLES = ("cloud_documents", "cloud_storage_objects")
 BUSINESS_TABLES = (
-    "users", "user_settings", "pet_accounts", "training_records", "pets", "sticker_reward_claims",
+    "users", "user_settings", "pet_accounts", "points_ledger", "training_records", "pets", "sticker_reward_claims",
     "storage_objects", "custom_pet_jobs", "custom_pet_entitlements", "custom_pet_assets",
     "custom_pet_image_versions",
 )

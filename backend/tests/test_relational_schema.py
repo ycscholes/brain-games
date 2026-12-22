@@ -17,6 +17,7 @@ RELATIONAL_TABLES = {
     "users",
     "user_settings",
     "pet_accounts",
+    "points_ledger",
     "training_records",
     "pets",
     "sticker_reward_claims",
@@ -365,6 +366,7 @@ def test_snapshot_strings_beyond_prior_varchar_limits_persist(relational_engine)
                 name=pet_name,
                 skin=pet_skin,
                 status=pet_status,
+                legacy_values=True,  # Preserve arbitrary historical status strings.
                 hunger=Decimal("80"),
                 level=Decimal("1"),
                 experience=Decimal("0"),
@@ -750,4 +752,4 @@ def test_upgrade_from_applied_0001_allows_work_while_deletion_is_queued(engine) 
             updated_at=now,
         ))
     with engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0003_latest_task_index"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0004_account_pet_guards"

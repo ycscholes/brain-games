@@ -90,6 +90,24 @@ class PetAccount(Base):
     active_pet_id: Mapped[str | None] = mapped_column(Text)
 
 
+class PointsLedger(Base):
+    __tablename__ = "points_ledger"
+    __table_args__ = (
+        PrimaryKeyConstraint("id", name="pk_points_ledger"),
+        ForeignKeyConstraint(["user_id"], ["users.id"], name="fk_points_ledger_user", ondelete="CASCADE"),
+        Index("ix_points_ledger_user_id", "user_id", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity())
+    user_id: Mapped[int] = mapped_column(BigInteger)
+    kind: Mapped[str] = mapped_column(Text)
+    delta: Mapped[Decimal] = mapped_column(Numeric())
+    reserved_delta: Mapped[Decimal] = mapped_column(Numeric())
+    balance: Mapped[Decimal] = mapped_column(Numeric())
+    reserved_balance: Mapped[Decimal] = mapped_column(Numeric())
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.clock_timestamp())
+
+
 class TrainingRecord(Base):
     __tablename__ = "training_records"
     __table_args__ = (
@@ -148,6 +166,10 @@ class Pet(Base):
             "experience::text NOT IN ('NaN', 'Infinity', '-Infinity')",
             name="ck_pets_numeric_values_finite",
         ),
+        CheckConstraint(
+            "legacy_values OR (status IN ('alive','hungry','dead') AND hunger BETWEEN 0 AND 100 "
+            "AND level >= 1 AND experience >= 0)", name="ck_pets_ranges",
+        ),
         Index("ix_pets_user_status", "user_id", "status"),
     )
 
@@ -156,6 +178,7 @@ class Pet(Base):
     name: Mapped[str] = mapped_column(Text, nullable=False)
     skin: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(Text, nullable=False)
+    legacy_values: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     hunger: Mapped[Decimal] = mapped_column(Numeric(), nullable=False)
     level: Mapped[Decimal] = mapped_column(Numeric(), nullable=False)
     experience: Mapped[Decimal] = mapped_column(Numeric(), nullable=False)

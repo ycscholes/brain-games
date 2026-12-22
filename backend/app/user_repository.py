@@ -209,6 +209,16 @@ def _write_settings(session: Session, user: User, app_settings: dict[str, Any], 
     row.updated_at = _parse_datetime(app_settings.get("updatedAt"), updated_at)
 
 
+def invalid_pet_fields(pet: dict[str, Any]) -> list[str]:
+    valid = {
+        "status": pet["status"] in ("alive", "hungry", "dead"),
+        "hunger": 0 <= pet["hunger"] <= 100,
+        "level": pet["level"] >= 1,
+        "experience": pet["experience"] >= 0,
+    }
+    return [key for key, ok in valid.items() if not ok]
+
+
 def write_user_snapshot(session: Session, openid: str, snapshot: dict[str, Any]) -> dict[str, Any]:
     """Replace the owner's normalized product snapshot inside the caller's transaction."""
     user = lock_user(session, openid)
@@ -236,11 +246,17 @@ def write_user_snapshot(session: Session, openid: str, snapshot: dict[str, Any])
     account.last_check_time = _parse_datetime(pet_data["lastCheckTime"]) if pet_data.get("lastCheckTime") else None
     account.active_pet_id = pet_data.get("activePetId")
 
-    session.execute(delete(TrainingRecord).where(TrainingRecord.user_id == user.id))
-    session.add_all([
-        TrainingRecord(
-            user_id=user.id,
-            record_id=record["id"],
+    existing_records = {
+        row.record_id: row for row in session.scalars(
+            select(TrainingRecord).where(TrainingRecord.user_id == user.id)
+        )
+    }
+    for index, record in enumerate(snapshot["trainingRecords"]):
+        row = existing_records.pop(record["id"], None)
+        if row is None:
+            row = TrainingRecord(user_id=user.id, record_id=record["id"])
+            session.add(row)
+        values = dict(
             game_id=record["gameId"],
             mode=record.get("mode"),
             difficulty=record.get("difficulty"),
@@ -251,8 +267,11 @@ def write_user_snapshot(session: Session, openid: str, snapshot: dict[str, Any])
             played_at=_parse_datetime(record["playedAt"]),
             position=index,
         )
-        for index, record in enumerate(snapshot["trainingRecords"])
-    ])
+        for key, value in values.items():
+            if getattr(row, key) != value:
+                setattr(row, key, value)
+    for removed in existing_records.values():
+        session.delete(removed)
 
     incoming_pets = pet_data.get("pets", [])
     incoming_pet_ids = [pet["id"] for pet in incoming_pets]
@@ -273,6 +292,7 @@ def write_user_snapshot(session: Session, openid: str, snapshot: dict[str, Any])
             name=pet["name"],
             skin=pet["skin"],
             status=pet["status"],
+            legacy_values=bool(invalid_pet_fields(pet)),
             hunger=_decimal(pet["hunger"]),
             level=_decimal(pet["level"]),
             experience=_decimal(pet["experience"]),

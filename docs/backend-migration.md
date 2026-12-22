@@ -73,7 +73,7 @@ API 的 `GET /healthz` 会通过一次数据库查询检查服务可用性。H5 
 
 迁移在一个 PostgreSQL 事务中执行 Alembic DDL、关系数据导入、全部用户快照 DTO 语义比对、文件哈希检查、旧表归档和版本号更新。任何校验或归档步骤失败会回滚表结构、导入数据、归档移动及版本戳。成功后，旧表位于 `legacy_archive`；`verify` 从归档数据重新比较快照、任务、权益、素材、文件索引与磁盘对象。再次执行迁移会拒绝重跑。服务启动遇到未版本化旧库时会失败并要求显式迁移，不会静默建表或转换数据。
 
-关系库后续版本使用 Alembic 的版本链。先暂停写入并验证新的关系库与 `DATA_DIR/storage/` 备份，再从 `backend/` 执行 `.venv/bin/alembic upgrade head`；不要对已迁移库重跑 legacy `migrate`。当前 head 为 `0003_latest_task_index`。0003 将定制任务的用户创建时间索引替换为 (user_id, updated_at DESC, job_id DESC)。升级前检查外部报表是否依赖原来的 created_at 排序，并为建索引预留写入暂停时间。0002 的约束仍然适用：待删除任务不占用生成队列的部分唯一索引；处于非终态且结算标记为 `reserved` 的任务必须有正数预留额。这个正数检查是单行约束；Alembic 对已有关系库的独立升级不会运行 legacy 导入预检，也不能以 DDL 表达跨行义务总和。因此每次升级前还必须单独执行只读的按账户聚合审计：统计所有非终态 `reserved` 任务（包括 `backend_managed=false` 历史任务），确认预留额均为正、账户存在且总额不超过 held；任何违规都应先暂停升级并按业务授权处理。独立版本升级保留原业务行，启动校验要求数据库已到当前 head。空库 legacy 导入和直接备份恢复则在同一事务内应用完整版本链。
+关系库后续版本使用 Alembic 的版本链。先暂停写入并验证新的关系库与 `DATA_DIR/storage/` 备份，再从 `backend/` 执行 `.venv/bin/alembic upgrade head`；不要对已迁移库重跑 legacy `migrate`。当前 head 为 `0004_account_pet_guards`。0003 将定制任务的用户创建时间索引替换为 (user_id, updated_at DESC, job_id DESC)。升级前检查外部报表是否依赖原来的 created_at 排序，并为建索引预留写入暂停时间。0002 的约束仍然适用：待删除任务不占用生成队列的部分唯一索引；处于非终态且结算标记为 `reserved` 的任务必须有正数预留额。这个正数检查是单行约束；Alembic 对已有关系库的独立升级不会运行 legacy 导入预检，也不能以 DDL 表达跨行义务总和。因此每次升级前还必须单独执行只读的按账户聚合审计：统计所有非终态 `reserved` 任务（包括 `backend_managed=false` 历史任务），确认预留额均为正、账户存在且总额不超过 held；任何违规都应先暂停升级并按业务授权处理。独立版本升级保留原业务行，启动校验要求数据库已到当前 head。空库 legacy 导入和直接备份恢复则在同一事务内应用完整版本链。
 
 原 CloudBase 备份导入由 `app.restore` 直接映射到关系表，不会写入通用 JSON 文档表。仅支持的四个业务集合及可识别字段会被导入；未知集合、字段或不合法值会停止 dry-run/restore。目标数据库和存储目录必须为空。快照以 `openid` 作为业务身份；缺失或不同的外层 `_id` 仅作历史技术元数据，备份源文件保持不变，若从旧表迁移则完整保存在归档行中。延续有效的原始任务引用；悬空宠物引用保留在 `pet_id`，只有同一所有者的宠物确实存在时才填写 `resolved_pet_id`。文件引用按原始 file ID、Storage 路径或解码后的 `cloud://` 路径解析到 `storage_objects`，同时保留原始引用值。没有任务的历史素材图片使用独立、不可变的图片版本；只在任务候选与素材引用完全一致时共享任务版本。
 
@@ -290,3 +290,25 @@ DATABASE_URL="$ROLLBACK_DATABASE_URL" DATA_DIR="$ROLLBACK_DATA_DIR" \
 ```
 
 不要在恢复出的旧版文档表上启动新关系库运行时。旧客户端或旧服务回滚后仍须按对账结果处理切换后新增数据；此流程不会把新关系库数据自动反向写入旧数据源。
+
+## 0004 账户、宠物与文件维护
+
+沿用上面的停写、备份及预留审计步骤。在 backend 目录运行 `.venv/bin/alembic upgrade head`，再启动匹配的 API 和 worker。0004 需要建表和创建触发器权限。首次升级为每个账户记录期初余额，包括可用和预留部分。升级后以下对账查询应返回零行。
+
+```sql
+SELECT a.user_id FROM pet_accounts a
+LEFT JOIN points_ledger l ON l.user_id = a.user_id
+GROUP BY a.user_id, a.balance, a.reserved_balance
+HAVING sum(l.delta) IS DISTINCT FROM a.balance
+    OR sum(l.reserved_delta) IS DISTINCT FROM a.reserved_balance;
+```
+
+执行 `SELECT count(*) FROM pets WHERE legacy_values` 查看历史例外数量。保留旧状态、越界饥饿值、低于 1 的等级和负经验值。客户端只可原值回传或改到合法范围，修复后自动取消例外。旧备份导入沿用相同标记。训练记录仍按完整快照同步，按用户和记录 ID 更新，快照中缺少的记录在通过原防误删校验后移除。
+
+回退到 0003 会删除流水和例外标记，保留账户余额与宠物原值。回退前停写并备份整个库以保存流水，重新升级仅能重建期初值。旧版 CloudBase 快照也无法恢复逐笔流水。
+
+### 文件审计
+
+在 backend 目录运行 `.venv/bin/python -m app.storage_audit`。missing 表示映射缺文件，unmapped 表示文件缺映射，unreferenced 表示用户目录下未发现引用的映射，unsafe 表示异常路径。报告包含私有路径，请限制访问。映射异常及未引用映射仅报告，需结合备份复核。
+
+暂停 API 和 worker 并确认数据库与 DATA_DIR 配对后，可运行 `.venv/bin/python -m app.storage_audit --quarantine`。只隔离已删除任务 source 或 candidates 下超过七天、无映射且无已知引用的普通文件。每次生成独立的 DATA_DIR/quarantine-* 目录，保留原相对路径。恢复时停写，将隔离目录内的 storage 子树按原路径移回 DATA_DIR，遇到同名文件先核对，禁止覆盖。文件移动不随数据库事务回滚，若中断请检查隔离目录并重新审计。隔离仍占磁盘空间，确认备份和保留期后由运维清理。

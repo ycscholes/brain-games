@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_current_openid
 from app.db import get_db_session
-from app.user_repository import load_user_snapshot, lock_user, write_user_snapshot
+from app.user_repository import invalid_pet_fields, load_user_snapshot, lock_user, write_user_snapshot
 
 
 SNAPSHOT_COLLECTION = "xiaoyuyuan_user_snapshots"
@@ -349,6 +349,13 @@ def sync_snapshot(
             incoming_pet_data["balance"] = existing_pet_data.get("balance", 0)
             incoming_pet_data["reservedBalance"] = existing_pet_data.get("reservedBalance", 0)
         next_snapshot["petData"] = incoming_pet_data
+
+    # Legacy values may round-trip, but clients cannot introduce or worsen them.
+    prior = {p["id"]: p for p in (existing_snapshot or {}).get("petData", {}).get("pets", [])}
+    for pet in next_snapshot["petData"].get("pets", []):
+        for key in invalid_pet_fields(pet):
+            if prior.get(pet["id"], {}).get(key) != pet[key]:
+                raise HTTPException(status_code=422, detail=f"invalid pet {key}")
 
     next_snapshot.update({"openid": openid, "source": "cloud", "createdAt": created_at, "updatedAt": updated_at})
     saved = write_user_snapshot(session, openid, next_snapshot)

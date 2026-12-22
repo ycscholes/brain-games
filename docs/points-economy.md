@@ -277,3 +277,9 @@ export const HOURS_AFTER_ZERO_BEFORE_DEATH = 24;
 
 **最后更新**：2026-07-07
 **版本**：v1.10
+
+## 后端账户流水（0004）
+
+PostgreSQL 的 points_ledger 由 pet_accounts 触发器在同一事务内追加。opening 记录首次入账或升级期初，delta 与 reserved_delta 分别记录可用和预留变动，balance 与 reserved_balance 为变动后余额。按用户和 id 顺序对账。余额未变不追加，回滚时一起撤销。用户删除时级联清理。
+
+credit、debit、reserve、release、settle、adjustment 按两种余额的净变化分类。多局离线训练、消费和奖励可能合并成一次同步，无法由净额还原每次游戏的收入或消费。游戏奖励计算仍走原共享积分管线。

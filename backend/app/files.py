@@ -28,6 +28,7 @@ from app.storage_paths import (
     encoded_object_relative_path as _encoded_object_relative_path,
     safe_storage_path as _safe_storage_path,
 )
+from app.storage_references import storage_references
 from app.user_repository import lock_user
 
 
@@ -299,6 +300,9 @@ def delete_file(
             if job:
                 if job.status not in ("upload_intent", "uploaded", "cancelled", "failed", "deleted"):
                     raise HTTPException(status_code=409, detail="file is in use by an active task")
+            refs, ids = storage_references(session, excluding_job=job.job_id if job else None)
+            if item.id in ids or item.object_path in refs or item.legacy_file_id in refs:
+                raise HTTPException(status_code=409, detail="file is shared by another task or asset")
             stored_path = _resolve_storage_file(request.app.state.settings, item)
             session.delete(item)
             session.flush()
