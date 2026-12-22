@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "marketSourceId": "public",
+  "itemKind": "skill",
+  "marketItemId": "93f1344a-67ac-4b3e-841a-d570466e5e58",
+  "itemName": "alibabacloud-workbench-cli",
+  "displayName": "alibabacloud-workbench-cli",
+  "version": "1.2.0",
+  "packageKind": "skill"
+}
