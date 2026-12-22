@@ -827,7 +827,7 @@ def test_restore_imports_legacy_backup_as_relational_rows(engine, tmp_path: Path
         assert session.get(CustomPetJob, "job-1") is not None
         assert session.get(CustomPetAsset, "asset-without-job") is not None
     with engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0002_relational_storage_guards"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0003_latest_task_index"
     assert not inspect(engine).has_table("cloud_documents")
     assert (data_dir / "storage/objects/assets/history/idle.png").is_file()
     snapshot_doc = json.loads(
@@ -1189,6 +1189,6 @@ def test_empty_legacy_migration_applies_latest_revision(legacy_engine, tmp_path:
 
     assert result["ok"] is True
     with legacy_engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0002_relational_storage_guards"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0003_latest_task_index"
     assert inspect(legacy_engine).has_table("users")
     assert inspect(legacy_engine).has_table("cloud_documents", schema="legacy_archive")

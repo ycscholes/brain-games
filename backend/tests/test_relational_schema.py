@@ -750,4 +750,4 @@ def test_upgrade_from_applied_0001_allows_work_while_deletion_is_queued(engine) 
             updated_at=now,
         ))
     with engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0002_relational_storage_guards"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0003_latest_task_index"

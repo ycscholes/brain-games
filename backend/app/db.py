@@ -7,6 +7,9 @@ from sqlalchemy import Engine, create_engine, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 
+EXPECTED_SCHEMA_VERSION = "0003_latest_task_index"
+
+
 class Base(DeclarativeBase):
     pass
 
@@ -34,7 +37,7 @@ class Database:
             raise RuntimeError("database schema is not versioned; run the explicit relational migration")
         with self.engine.connect() as connection:
             version = connection.scalar(text("SELECT version_num FROM alembic_version LIMIT 1"))
-        if version != "0002_relational_storage_guards":
+        if version != EXPECTED_SCHEMA_VERSION:
             raise RuntimeError("database schema version is unsupported")
         tables = set(inspector.get_table_names(schema="public"))
         missing = set(Base.metadata.tables) - tables

@@ -274,7 +274,7 @@ class CustomPetJob(Base):
             "worker_lock_until",
             "created_at",
         ),
-        Index("ix_custom_pet_jobs_user_created", "user_id", text("created_at DESC")),
+        Index("ix_custom_pet_jobs_user_updated", "user_id", text("updated_at DESC"), text("job_id DESC")),
         Index(
             "uq_custom_pet_jobs_one_active_backend_per_user",
             "user_id",
