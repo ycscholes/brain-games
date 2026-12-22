@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cici的脑部锻炼 · 微信小程序</title>
+<meta name="description" content="从一道找规律小题开始，探索 Cici的脑部锻炼里的心算、记忆和空间推理小游戏。">
+<style>
+*{box-sizing:border-box}
+body{margin:auto;width:min(1120px,90%);color:#193e36;background:#faf8ee;font:16px/1.7 "PingFang SC","Microsoft YaHei",sans-serif}
+header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{padding:24px 0;border-bottom:1px solid #193e3633}
+strong{font-size:19px}
+i{display:inline-block;background:#ffd359;border:2px solid;border-radius:50%;width:36px;text-align:center;margin-right:9px;transform:rotate(-12deg)}
+a{color:inherit;text-underline-offset:5px}
+main{display:grid;grid-template-columns:1.15fr 1fr;gap:7%;align-items:center;padding:8% 0}
+h1{font-size:clamp(42px,5.5vw,76px);letter-spacing:-.05em;line-height:1.2;margin:0}
+em{font-style:normal;background:linear-gradient(transparent 73%,#ffd359 73% 94%,transparent 94%)}
+p{color:#49655e;margin:16px 0}
+details{margin-top:28px}
+summary,button{cursor:pointer;font:inherit;font-weight:bold}
+summary{width:fit-content;background:#193e36;color:white;padding:12px 22px;border-radius:32px}
+article{background:#c8ead9;border:2px solid;border-radius:26px;padding:9%;box-shadow:6px 7px #193e36;transform:rotate(2deg)}
+small{font:bold 13px monospace;letter-spacing:.08em}
+h2{margin:12px 0;font-size:clamp(22px,2vw,30px)}
+ol{display:flex;gap:2%;padding:0;list-style:none}
+li,button{flex:1;border:2px solid;border-radius:12px;background:#fffdf6;text-align:center;color:inherit;padding:8px 0;font-size:22px}
+li{font:bold clamp(19px,2.3vw,32px)/1.7 monospace}
+li:last-child,button:hover,button:focus-visible{background:#ffd359}
+output{display:block;min-height:3.4em;margin-top:16px}
+section{display:grid;grid-template-columns:repeat(3,1fr);gap:5%;border-block:1px solid #193e3633;padding:24px 0}
+footer{font-size:14px;padding:24px 0}
+@media(max-width:760px){
+main,section{grid-template-columns:1fr;gap:24px}
+main{padding:42px 0}
+article{transform:none;padding:7%}
+section{gap:0}
+strong{font-size:16px}
+i{width:31px;margin-right:4px}
+header a{font-size:14px}
+}
+</style>
+<header><strong><i>C</i>Cici的脑部锻炼</strong><a href="#games">训练项目 ↓</a></header>
+<main>
+<div>
+<h1>动动脑，<br>从<em>一道题</em>开始。</h1>
+<p>猜数字的规律，记住闪过的顺序，想想下一步怎么走。<br>选一个喜欢的小游戏，按自己的节奏练一会儿。</p>
+<details><summary>在微信里怎么玩？</summary>
+<p>打开微信，搜索「Cici的脑部锻炼」，在小程序中查看训练项目。</p></details>
+</div>
+<article>
+<small>01 / 找规律</small>
+<h2>下一个数字是多少？</h2>
+<ol><li>2<li>5<li>9<li>14<li>?</ol>
+<nav aria-label="选择答案"><button>18</button><button>20</button><button>21</button></nav>
+<output>选一个数字，看看你找到了什么规律。</output>
+</article>
+</main>
+<section id="games" aria-label="训练项目">
+<div><h2>心算 · 24 点</h2><p>四个数，每个用一次。试试加减乘除，怎样才能算出 24？</p></div>
+<div><h2>记忆 · 数字广度</h2><p>看清一串数字，等它们消失后，再按顺序把它们输出来。</p></div>
+<div><h2>规划 · 车阵突围</h2><p>沿着车身方向挪动车辆，给目标车腾出一条通往出口的路。</p></div>
+</section>
+<footer><span>Cici的脑部锻炼</span><span>ycscholes.cn</span></footer>
+<script>
+const result = document.querySelector('output')
+for (const button of document.querySelectorAll('button')) {
+  button.onclick = () => {
+    result.textContent = button.textContent === '20'
+      ? '答对了！依次加 3、4、5，接下来加 6，所以是 20。'
+      : '再试试。前两步分别加了 3 和 4，第三步加了多少？'
+  }
+}
+</script>
+</html>
