@@ -2,73 +2,147 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Cici的脑部锻炼 · 微信小程序</title>
-<meta name="description" content="从一道找规律小题开始，探索 Cici的脑部锻炼里的心算、记忆和空间推理小游戏。">
+<title>Cici的脑部锻炼 · 奇趣记忆</title>
+<meta name="description" content="和小动物一起挑战奇趣记忆，微信扫码体验更多心算、记忆与空间推理训练。">
 <style>
 *{box-sizing:border-box}
-body{margin:auto;width:min(1120px,90%);color:#193e36;background:#faf8ee;font:16px/1.7 "PingFang SC","Microsoft YaHei",sans-serif}
-header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:12px}
-header{padding:24px 0;border-bottom:1px solid #193e3633}
+body{margin:auto;width:min(1120px,90%);color:#f5f7ff;background:radial-gradient(ellipse at 80% 40%,#382570,transparent 55%),radial-gradient(ellipse at 0 90%,#0c3545,transparent 45%),#0b0d21;min-height:100vh;font:16px/1.65 "PingFang SC","Microsoft YaHei",sans-serif}
+header,footer,nav,aside{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header,footer{padding:24px 0;border-bottom:1px solid #ffffff24}
 strong{font-size:19px}
-i{display:inline-block;background:#ffd359;border:2px solid;border-radius:50%;width:36px;text-align:center;margin-right:9px;transform:rotate(-12deg)}
+i{display:inline-block;background:#80ffda;color:#131635;border-radius:12px;width:36px;text-align:center;margin-right:9px;transform:rotate(-12deg)}
 a{color:inherit;text-underline-offset:5px}
-main{display:grid;grid-template-columns:1.15fr 1fr;gap:7%;align-items:center;padding:8% 0}
-h1{font-size:clamp(42px,5.5vw,76px);letter-spacing:-.05em;line-height:1.2;margin:0}
-em{font-style:normal;background:linear-gradient(transparent 73%,#ffd359 73% 94%,transparent 94%)}
-p{color:#49655e;margin:16px 0}
-details{margin-top:28px}
-summary,button{cursor:pointer;font:inherit;font-weight:bold}
-summary{width:fit-content;background:#193e36;color:white;padding:12px 22px;border-radius:32px}
-article{background:#c8ead9;border:2px solid;border-radius:26px;padding:9%;box-shadow:6px 7px #193e36;transform:rotate(2deg)}
-small{font:bold 13px monospace;letter-spacing:.08em}
-h2{margin:12px 0;font-size:clamp(22px,2vw,30px)}
-ol{display:flex;gap:2%;padding:0;list-style:none}
-li,button{flex:1;border:2px solid;border-radius:12px;background:#fffdf6;text-align:center;color:inherit;padding:8px 0;font-size:22px}
-li{font:bold clamp(19px,2.3vw,32px)/1.7 monospace}
-li:last-child,button:hover,button:focus-visible{background:#ffd359}
-output{display:block;min-height:3.4em;margin-top:16px}
-section{display:grid;grid-template-columns:repeat(3,1fr);gap:5%;border-block:1px solid #193e3633;padding:24px 0}
-footer{font-size:14px;padding:24px 0}
+main{display:grid;grid-template-columns:1fr 1fr;gap:7%;align-items:center;padding:6% 0}
+h1{font-size:clamp(44px,5.2vw,72px);letter-spacing:-.04em;line-height:1.22;margin:18px 0}
+em{font-style:normal;color:#80ffda}
+p,footer{color:#c0c4de}
+aside{margin-top:30px;justify-content:flex-start;gap:22px}
+aside img{width:148px;display:block;border-radius:14px}
+button{cursor:pointer;font:inherit;font-weight:bold;border:0;border-radius:16px;color:#0b1430;background:#80ffda;min-height:50px;transition:transform .2s}
+button:hover{transform:translateY(-3px)}
+article{text-align:center;background:linear-gradient(155deg,#282950ee,#101327);border:1px solid #a398ff70;border-radius:34px;padding:6%;box-shadow:0 28px 80px #06061b88}
+small{font:bold 13px monospace;letter-spacing:.1em;color:#80ffda}
+h2{margin:0;font-size:22px}
+figure{position:relative;display:grid;place-items:center;margin:24px auto;width:min(62%,240px);aspect-ratio:1;border-radius:50%;background:radial-gradient(#aa91ff88,#725cff33 68%,transparent 70%);box-shadow:0 0 45px #8664ff45}
+figure:before,figure:after{content:"";position:absolute;inset:21% -15%;border:1px solid #b4aaff88;border-radius:50%;transform:rotate(-26deg)}
+figure:after{inset:0;border:2px solid transparent;border-top-color:#80ffda;border-bottom-color:#bc99ff;animation:orbit 9s linear infinite}
+@keyframes orbit{to{transform:rotate(334deg)}}
+@media(prefers-reduced-motion:reduce){figure:after{animation:none}}
+figure img{width:92%;z-index:1;filter:drop-shadow(0 12px 12px #14094766)}
+output{display:block;margin-bottom:15px}
+#start{width:100%}
+#choices{display:flex;gap:8px}
+#choices button{flex:1;background:#ffffff12;border:1px solid #ffffff30;padding:4px}
+#choices img{width:100%;display:block}
+#choices button:hover{border-color:#80ffda}
+progress{display:block;width:100%;height:6px;accent-color:#80ffda;margin:14px 0}
+[hidden]{display:none!important}
+section{display:grid;grid-template-columns:repeat(3,1fr);gap:5%;border-block:1px solid #ffffff24;padding:28px 0}
+section small{display:block;margin-bottom:10px}
+footer{font-size:14px}
+dialog{padding:12px;border:none;border-radius:20px;text-align:center;width:min(92%,400px)}
+dialog::backdrop{background:#060619df}
+dialog img{width:100%}
+dialog button{width:100%}
 @media(max-width:760px){
 main,section{grid-template-columns:1fr;gap:24px}
-main{padding:42px 0}
-article{transform:none;padding:7%}
-section{gap:0}
+main{padding:32px 0}
+article{padding:6%}
+aside{margin-top:16px}
+aside img{width:100px}
 strong{font-size:16px}
-i{width:31px;margin-right:4px}
-header a{font-size:14px}
+header a,aside{font-size:14px}
+figure{max-width:175px}
+section{gap:10px}
 }
 </style>
-<header><strong><i>C</i>Cici的脑部锻炼</strong><a href="#games">训练项目 ↓</a></header>
+<header><strong><i>C</i>Cici的脑部锻炼</strong><a href="#demo">试玩奇趣记忆 ↓</a></header>
 <main>
 <div>
-<h1>动动脑，<br>从<em>一道题</em>开始。</h1>
-<p>猜数字的规律，记住闪过的顺序，想想下一步怎么走。<br>选一个喜欢的小游戏，按自己的节奏练一会儿。</p>
-<details><summary>在微信里怎么玩？</summary>
-<p>打开微信，搜索「Cici的脑部锻炼」，在小程序中查看训练项目。</p></details>
+<small>CICI / BRAIN TRAINING</small>
+<h1>下一只来了，<br>还记得<em>上一只</em>吗？</h1>
+<p>看清新出现的宠物，再从四个选项里找出上一只。<br>每题 6 秒，看看你能连续答对几次。</p>
+<aside><a href="assets/wechat.jpg" id="zoom"><img src="assets/wechat.jpg" alt="放大微信小程序二维码"></a>
+<div><strong>微信扫码，继续挑战</strong><p>点击放大二维码<br>在微信里长按识别</p></div></aside>
 </div>
-<article>
-<small>01 / 找规律</small>
-<h2>下一个数字是多少？</h2>
-<ol><li>2<li>5<li>9<li>14<li>?</ol>
-<nav aria-label="选择答案"><button>18</button><button>20</button><button>21</button></nav>
-<output>选一个数字，看看你找到了什么规律。</output>
+<article id="demo">
+<nav><h2>奇趣记忆</h2><small>1-BACK · <span id="count">0</span> 连对</small></nav>
+<figure><img id="pet" src="assets/v1/pets/panda-idle.png" alt="熊猫"></figure>
+<output>准备好了吗？先记住第一只宠物。</output>
+<button id="start" disabled>开始挑战 →</button>
+<progress max="6000" value="6000" hidden aria-label="答题剩余时间"></progress>
+<div id="choices" hidden></div>
 </article>
 </main>
-<section id="games" aria-label="训练项目">
-<div><h2>心算 · 24 点</h2><p>四个数，每个用一次。试试加减乘除，怎样才能算出 24？</p></div>
-<div><h2>记忆 · 数字广度</h2><p>看清一串数字，等它们消失后，再按顺序把它们输出来。</p></div>
-<div><h2>规划 · 车阵突围</h2><p>沿着车身方向挪动车辆，给目标车腾出一条通往出口的路。</p></div>
+<section>
+<div><small>01 / MEMORY</small><h2>奇趣记忆</h2><p>从记住上一只宠物，到回想四题前的图形，逐步增加记忆跨度。</p></div>
+<div><small>02 / MATH</small><h2>24 点</h2><p>四个数字各用一次，把加减乘除组合起来，算出 24。</p></div>
+<div><small>03 / LOGIC</small><h2>车阵突围</h2><p>沿着车身方向挪动车辆，给目标车腾出一条通往出口的路。</p></div>
 </section>
 <footer><span>Cici的脑部锻炼</span><span>ycscholes.cn</span></footer>
+<dialog><img src="assets/wechat.jpg" alt="Cici的脑部锻炼微信二维码"><form method="dialog"><button>关闭</button></form></dialog>
 <script>
-const result = document.querySelector('output')
-for (const button of document.querySelectorAll('button')) {
+const select = selector => document.querySelector(selector)
+const pet = select('#pet'), start = select('#start'), choices = select('#choices')
+const message = select('output'), bar = select('progress'), count = select('#count')
+const names = { panda:'熊猫', cat:'小猫', dog:'小狗', rabbit:'兔子' }
+const pets = Object.keys(names)
+const path = key => 'assets/v1/pets/' + key + '-idle.png'
+let current, answer, deadline, timer, streak
+select('#zoom').onclick = event => {
+  event.preventDefault()
+  select('dialog').showModal()
+}
+function show(key) {
+  current = key
+  pet.src = path(key)
+  pet.alt = names[key]
+}
+function finish(reason) {
+  clearInterval(timer)
+  choices.hidden = bar.hidden = true
+  start.hidden = false
+  start.textContent = '再来一局 →'
+  message.textContent = reason + '，上一只是' + names[answer] + '。本局连对 ' + streak + ' 次。'
+}
+function tick() {
+  bar.value = Math.max(0, deadline - performance.now())
+  if (!bar.value) finish('时间到')
+}
+function next() {
+  answer = current
+  show(pets[Math.floor(Math.random()*pets.length)])
+  message.textContent = '记住这只，选出上一只'
+  choices.hidden = bar.hidden = false
+  deadline = performance.now() + 6000
+  tick()
+  timer = setInterval(tick, 50)
+}
+for (const key of pets) {
+  const button = document.createElement('button')
+  const image = new Image()
+  image.src = path(key)
+  image.alt = names[key]
+  button.append(image)
+  choices.append(button)
   button.onclick = () => {
-    result.textContent = button.textContent === '20'
-      ? '答对了！依次加 3、4、5，接下来加 6，所以是 20。'
-      : '再试试。前两步分别加了 3 和 4，第三步加了多少？'
+    if (choices.hidden) return
+    clearInterval(timer)
+    if (performance.now() >= deadline) return finish('时间到')
+    if (key !== answer) return finish('答错了')
+    count.textContent = ++streak
+    next()
   }
+}
+Promise.all([...choices.querySelectorAll('img')].map(img => img.decode()))
+  .then(() => start.disabled = false)
+  .catch(() => message.textContent = '宠物图片加载失败，请刷新页面重试。')
+start.onclick = () => {
+  start.hidden = true
+  count.textContent = streak = 0
+  show(pets[Math.floor(Math.random()*pets.length)])
+  message.textContent = '记住这只宠物'
+  setTimeout(next, 1500)
 }
 </script>
 </html>
