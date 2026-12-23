@@ -804,3 +804,15 @@ $blue: #3864cc;
   color: #efae3e;
   font-size: 26px;
 }
+@media (max-height: 640px) {
+  .story-radio.flip-play .flip-console {
+    max-width: 47vh;
+  }
+  .story-memory.game-screen .options-grid .option-item {
+    height: 17vh;
+  }
+  .story-memory .options-grid .option-image {
+    width: 15vh;
+    height: 15vh;
+  }
+}
