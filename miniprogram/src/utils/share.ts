@@ -33,6 +33,7 @@ export const SHARE_PAGE_PATHS = [
   "pages/hidato/result",
   "pages/tents-camp/index",
   "pages/tents-camp/result",
+  "pages/flip-lights/index",
   "pages/sumplete-grid/index",
   "pages/traffic-escape/index",
   "pages/traffic-escape/result",
@@ -164,6 +165,7 @@ export const SHARE_PAGE_CONTENT: Record<SharePagePath, SharePageContent> = {
     title: "我完成了一局帐篷营地，来挑战我的分数",
     timelineTitle: "帐篷营地训练成绩",
   },
+  "pages/flip-lights/index": { title: "来翻灯电台，一起熄灭棋盘上的灯", timelineTitle: "翻灯电台" },
   "pages/sumplete-grid/index": {
     title: "来玩删数求和，练数字约束推理",
     timelineTitle: "删数求和数理训练",

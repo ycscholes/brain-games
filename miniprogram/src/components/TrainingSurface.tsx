@@ -95,6 +95,8 @@ interface ResultProps {
   record?: boolean;
   details: string[];
   mistakes?: ReviewEntry[];
+  restartLabel?: string;
+  onReplay?: () => void;
   onRestart: () => void;
   onBack?: () => void;
   onHome?: () => void;
@@ -108,6 +110,8 @@ export function TrainingResult({
   record,
   details,
   mistakes,
+  restartLabel,
+  onReplay,
   onRestart,
   onBack,
   onHome,
@@ -163,9 +167,14 @@ export function TrainingResult({
         </View>
       )}
       <View className="training-primary" onClick={onRestart}>
-        <Text>{gauntlet ? "再闯一次" : "再来一局"}</Text>
+        <Text>{restartLabel ?? (gauntlet ? "再闯一次" : "再来一局")}</Text>
       </View>
       <View className="training-line training-links">
+        {onReplay && (
+          <Text className="training-link" onClick={onReplay}>
+            重玩本关
+          </Text>
+        )}
         {!gauntlet && (
           <Text
             className="training-link"

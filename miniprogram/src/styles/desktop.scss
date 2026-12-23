@@ -399,3 +399,22 @@
     cursor: pointer;
   }
 }
+
+@media (min-width: 56.25em) {
+  #app .flip-play {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(48vw, 72vh, 24rem);
+    gap: 0.8rem 2rem;
+    align-content: center;
+    min-height: var(--room);
+    width: var(--panel);
+    max-width: none;
+    .flip-console {
+      grid-area: 1 / 2 / 4 / 3;
+      align-self: center;
+    }
+    .flip-hud { align-self: end; }
+    .flip-note { margin: 0; }
+    .flip-tools { align-self: start; }
+  }
+}

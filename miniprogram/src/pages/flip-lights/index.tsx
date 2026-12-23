@@ -1,0 +1,120 @@
+import { useState } from "react";
+import { Button, Text, View } from "@tarojs/components";
+import { useDidShow } from "@tarojs/taro";
+import { TrainingStart } from "../../components/TrainingSurface";
+import FlipLightsIcon from "../../components/FlipLightsIcon";
+import { goToGamePlay } from "../../utils/gameRoute";
+import { usePageShare } from "../../utils/share";
+import { FLIP_LIGHTS_LEVELS, FLIP_LIGHTS_TIERS } from "./gameLogic";
+import { createFlipLightsRun, readFlipLightsProgress } from "./run";
+import "./index.scss";
+
+export default function FlipLightsStart() {
+  usePageShare("pages/flip-lights/index");
+  const [progress, setProgress] = useState(readFlipLightsProgress);
+  const [tierIndex, setTierIndex] = useState(0);
+  const [selectedNumber, setSelectedNumber] = useState<number>();
+  const tier = FLIP_LIGHTS_TIERS[tierIndex];
+  const cleared = progress[tierIndex];
+  const latestNumber = Math.min(cleared + 1, tier.levels.length);
+  const selected = tier.levels[(selectedNumber ?? latestNumber) - 1];
+  const clearedTotal = progress.reduce((total, count) => total + count, 0);
+
+  useDidShow(() => {
+    const current = readFlipLightsProgress();
+    if (current[tierIndex] !== cleared) setSelectedNumber(undefined);
+    setProgress(current);
+  });
+
+  function start() {
+    const run = createFlipLightsRun(selected.id);
+    if (run) void goToGamePlay("flip-lights", run.runId);
+  }
+
+  return (
+    <TrainingStart
+      gameId="flip-lights"
+      subtitle={`熄灭所有灯　·　已通关 ${clearedTotal} / ${FLIP_LIGHTS_LEVELS.length}`}
+      action={`${selected.number <= cleared ? "重玩" : "开始"}${tier.label}第 ${selected.number} 关　·　目标 ${selected.target} 步`}
+      onStart={start}
+    >
+      <View className="training-box training-line">
+        <View className="flip-demo">
+          <FlipLightsIcon />
+        </View>
+        <View>
+          <Text className="training-heading">点一下，十字翻转</Text>
+          <Text className="training-rule">
+            自己和上下左右的灯会亮灭互换。暗灯也能点，斜角不变。
+          </Text>
+        </View>
+      </View>
+      <View className="training-box flip-picker">
+        <View className="flip-tiers">
+          {FLIP_LIGHTS_TIERS.map(({ label, columns, levels }, index) => {
+            const active = tierIndex === index;
+            return (
+              <Button
+                key={label}
+                className={active ? "flip-tier flip-tier-active" : "flip-tier"}
+                ariaLabel={`${label}，${columns} 乘 ${columns} 棋盘，已通关 ${progress[index]} / ${levels.length}${active ? "，已选择" : ""}`}
+                onClick={() => {
+                  if (active) return;
+                  setTierIndex(index);
+                  setSelectedNumber(undefined);
+                }}
+              >
+                <Text>{label}</Text>
+                <Text className="flip-tier-size">
+                  {columns} × {columns}
+                </Text>
+              </Button>
+            );
+          })}
+        </View>
+        <View className="flip-tier-panel">
+          <View className="flip-tier-progress">
+            <Text>关卡进度</Text>
+            <View className="flip-progress-track">
+              <View
+                className="flip-progress-fill"
+                style={{ width: `${(cleared / tier.levels.length) * 100}%` }}
+              />
+            </View>
+            <Text className="flip-progress-count">
+              {cleared} / {tier.levels.length}
+            </Text>
+          </View>
+          <View className="flip-levels">
+            {tier.levels.map(({ id, number, target }) => {
+              const locked = number > cleared + 1;
+              const completed = number <= cleared;
+              const active = selected.id === id;
+              const status = locked ? "未解锁" : completed ? "已通关" : "已解锁";
+              return (
+                <Button
+                  key={id}
+                  className={
+                    active
+                      ? "flip-level flip-level-selected"
+                      : locked
+                        ? "flip-level flip-locked"
+                        : "flip-level"
+                  }
+                  disabled={locked}
+                  ariaLabel={`第 ${number} 关，目标 ${target} 步，${status}${active ? "，已选择" : ""}`}
+                  onClick={() => setSelectedNumber(number)}
+                >
+                  <Text>{number}</Text>
+                  {locked && <View className="flip-level-lock" />}
+                  {completed && <View className="flip-level-check" />}
+                </Button>
+              );
+            })}
+          </View>
+        </View>
+        <Text className="training-rule">目标为最少步数，每多一步扣 3 分，超出仍可通关。</Text>
+      </View>
+    </TrainingStart>
+  );
+}

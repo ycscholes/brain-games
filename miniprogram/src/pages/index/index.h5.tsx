@@ -21,6 +21,7 @@ const marks: Record<string, string> = {
   "spatial-rotation": "↻",
   hidato: "1→",
   "tents-camp": "△",
+  "flip-lights": "☀",
   "sumplete-grid": "Σ",
   "traffic-escape": "⇶",
   "music-theory": "♫",

@@ -210,6 +210,7 @@ describe("trainingStorage", () => {
     mockStorage.set("training_records_v1", JSON.stringify([{ id: "1" }]));
     mockStorage.set("pet_data", JSON.stringify({ pets: [] }));
     mockStorage.set("mot_best", "4");
+    mockStorage.set("flip_lights_cleared_v1", "4");
     mockStorage.set("number_order_best_normal", "30");
     mockStorage.set("head_count_best_hard", "45");
     mockStorage.set("head_count_best_normal_slow", "35");
@@ -305,6 +306,7 @@ describe("trainingStorage", () => {
       expect(getAwardedPoints("hidato", 50, "hard")).toBe(60);
       expect(getAwardedPoints("tents-camp", 36, "normal")).toBe(36);
       expect(getAwardedPoints("tents-camp", 48, "hard")).toBe(60);
+      expect(getAwardedPoints("flip-lights", 50, "hard")).toBe(60);
       expect(getAwardedPoints("sumplete-grid", 36, "normal")).toBe(36);
       expect(getAwardedPoints("sumplete-grid", 50, "hard")).toBe(60);
       expect(getAwardedPoints("traffic-escape", 40, "normal")).toBe(40);

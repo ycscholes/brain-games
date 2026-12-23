@@ -1,0 +1,96 @@
+export function flip(board: string, columns: number, cell: number) {
+  const column = cell % columns;
+  const cells = board.split("");
+  const neighbors = [cell, cell - columns, cell + columns];
+  if (column > 0) neighbors.push(cell - 1);
+  if (column < columns - 1) neighbors.push(cell + 1);
+  for (const index of neighbors) {
+    if (index >= 0 && index < cells.length) {
+      cells[index] = cells[index] === "1" ? "0" : "1";
+    }
+  }
+  return cells.join("");
+}
+
+// Initial lights are stored in row-major order. The tests certify the shortest solution.
+const BOARDS = [
+  ["110100000", 1],
+  ["010111010", 1],
+  ["110000110", 2],
+  ["001110010", 2],
+  ["101001110", 3],
+  ["110100101", 3],
+  ["101010011", 4],
+  ["000111001", 4],
+  ["010010000", 5],
+  ["111110101", 5],
+  ["1110101000010000", 3],
+  ["1100100010101011", 3],
+  ["1100000010010101", 4],
+  ["1000011000101001", 4],
+  ["1111110101001111", 5],
+  ["1001111101000001", 5],
+  ["1101011110010111", 6],
+  ["0110111101101001", 6],
+  ["0010100110101111", 7],
+  ["0111110010111011", 7],
+  ["1010000010111011101110001", 5],
+  ["0100101011101000101001111", 6],
+  ["1001011000000110100011011", 6],
+  ["1011010001001011111010011", 7],
+  ["1101111101100111001011001", 8],
+  ["0000110101010010001000010", 8],
+  ["1011101011010111111101001", 9],
+  ["1101100001101111100010100", 10],
+  ["1001101100101000000100111", 11],
+  ["1010101000111100010111010", 12],
+] as const;
+
+const TIER_DEFINITIONS = [
+  { label: "初级", columns: 3, difficulty: "normal" },
+  { label: "中级", columns: 4, difficulty: "hard" },
+  { label: "高级", columns: 5, difficulty: "hard" },
+] as const;
+
+const LEVELS_PER_TIER = 10;
+
+export const FLIP_LIGHTS_LEVELS = BOARDS.map(([board, target], index) => ({
+  id: index + 1,
+  tierIndex: Math.floor(index / LEVELS_PER_TIER),
+  number: (index % LEVELS_PER_TIER) + 1,
+  columns: TIER_DEFINITIONS[Math.floor(index / LEVELS_PER_TIER)].columns,
+  board,
+  target,
+}));
+
+export const FLIP_LIGHTS_TIERS = TIER_DEFINITIONS.map((tier, index) => ({
+  ...tier,
+  levels: FLIP_LIGHTS_LEVELS.slice(index * LEVELS_PER_TIER, (index + 1) * LEVELS_PER_TIER),
+}));
+
+export function getFlipLightsLevel(id: number) {
+  return FLIP_LIGHTS_LEVELS[id - 1];
+}
+
+export function scoreRound(moves: number, target: number) {
+  return Math.max(10, 50 - Math.max(0, moves - target) * 3);
+}
+
+// After choosing the first row, only the switch directly below each remaining
+// light can clear it without disturbing an earlier row. At most 32 first rows.
+export function shortestSolution(board: string, columns: number) {
+  let best: number[] | undefined;
+  for (let mask = 0; mask < 2 ** columns; mask++) {
+    let state = board;
+    const path: number[] = [];
+    for (let cell = 0; cell < state.length; cell++) {
+      const press = cell < columns ? mask & (1 << cell) : state[cell - columns] === "1";
+      if (press) {
+        path.push(cell);
+        state = flip(state, columns, cell);
+      }
+    }
+    if (!state.includes("1") && (!best || path.length < best.length)) best = path;
+  }
+  return best;
+}

@@ -15,6 +15,7 @@ Cici的脑部锻炼是一个基于 Taro 和 React 的跨端脑力训练项目，
 | 旋影辨形 | 空间推理 | `/pages/spatial-rotation/index` | — |
 | 连数迷阵 | 逻辑路径 | `/pages/hidato/index` | — |
 | 帐篷营地 | 约束推理 | `/pages/tents-camp/index` | — |
+| 翻灯电台 | 步骤规划 | `/pages/flip-lights/index` | — |
 | 删数求和 | 约束推理 | `/pages/sumplete-grid/index` | — |
 | 车阵突围 | 空间规划 | `/pages/traffic-escape/index` | — |
 | 音符小探险 | 乐理识谱 | `/pages/music-theory/index` | — |
