@@ -48,7 +48,8 @@ function resolveEnvValue(key: string): string {
 // https://taro-docs.jd.com/docs/next/config#defineconfig-辅助函数
 export default defineConfig<"webpack5">(async (merge) => {
   const productionBuild = process.env.NODE_ENV !== "development";
-  const apiBaseUrl = resolveEnvValue("TARO_API_BASE_URL");
+  const webRelease = productionBuild && process.env.TARO_ENV === "h5";
+  const apiBaseUrl = webRelease ? "" : resolveEnvValue("TARO_API_BASE_URL");
   const assetBaseUrl = resolveEnvValue("TARO_ASSET_BASE_URL");
   const devIdentity = resolveDevelopmentIdentity(
     resolveEnvValue("TARO_DEV_IDENTITY"),
@@ -66,7 +67,7 @@ export default defineConfig<"webpack5">(async (merge) => {
       828: 1.81 / 2,
     },
     sourceRoot: "src",
-    outputRoot: "dist",
+    outputRoot: process.env.TARO_ENV === "h5" ? "dist-web/games" : "dist",
     plugins: ["@tarojs/plugin-html"],
     // // 配置全局 Scss 变量
     // sass: {
@@ -134,7 +135,8 @@ export default defineConfig<"webpack5">(async (merge) => {
       },
     },
     h5: {
-      publicPath: "/",
+      publicPath: "/games/",
+      router: { mode: "hash" },
       staticDirectory: "static",
       output: {
         filename: "js/[name].[hash:8].js",

@@ -1,6 +1,6 @@
 # Cici的脑部锻炼
 
-Cici的脑部锻炼是一个基于 Taro 和 React 的微信小程序脑力训练项目。项目通过短时小游戏训练计算、工作记忆、抑制控制、视觉追踪、规律推理和空间推理，并用统一的训练记录与宠物积分系统连接长期使用体验。
+Cici的脑部锻炼是一个基于 Taro 和 React 的跨端脑力训练项目，支持微信小程序、桌面浏览器和手机浏览器。项目通过短时小游戏训练计算、工作记忆、抑制控制、视觉追踪、规律推理和空间推理，并用统一的训练记录与宠物积分系统连接长期使用体验。
 
 ## 游戏清单
 
@@ -107,7 +107,11 @@ npm run verify          # 快速测试、类型、lint、素材、音频、密�
 npm run assets:check    # 校验 CloudBase 远程图片备份
 ```
 
-小程序和 H5 的生产构建都使用`miniprogram/dist/` 输出目录，请顺序运行，不要并发构建。旧 CloudBase 部署脚本保留为迁移前版本的历史材料；新客户端运行不依赖 `wx.cloud`。
+小程序输出到 `miniprogram/dist/`。网页生产构建输出到 `miniprogram/dist-web/games/`，将该目录发布到 HTTPS 站点的 `/games/`，保留目录层级。官网 `website/index.html` 已链接到游戏大厅。使用哈希路由，刷新子页面时服务器只需提供 `/games/index.html` 及其静态资源。
+
+网页大厅位于 `miniprogram/src/pages/index/index.h5.tsx`，与小程序共用游戏目录、对局和结算逻辑。生产网页使用浏览器本地存储，按来源隔离，未启用微信登录、跨端同步或自动背景音乐。素材从同源 `/assets/` 加载，版本见 `miniprogram/config/remote-assets.json`。本地预览时以 `miniprogram/dist-web/` 为网站根目录，将宠物、车辆图集和音效分别映射到 `/assets/v1/pets/`、`/assets/games/traffic-escape/v8/`、`/assets/audio/v1/`。发布时仅上传 `games/`，沿用源站现有素材。
+
+旧 CloudBase 部署脚本保留为迁移前版本的历史材料；新客户端运行不依赖 `wx.cloud`。
 
 宠物素材使用 `miniprogram/config/remote-assets.json` 中的版本化目录。替换图片时应提升版本号并上传到新目录，不要覆盖线上同一路径文件，以避免 CDN 和客户端继续使用旧缓存。
 

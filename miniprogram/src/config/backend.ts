@@ -55,6 +55,9 @@ export const API_CONFIG = resolveBackendConfig(
 );
 
 export function getAssetUrl(path: string): string {
+  if (process.env.TARO_ENV === "h5" && API_CONFIG.productionBuild) {
+    return new URL("/" + path.replace(/^\/+/, ""), window.location.origin).href;
+  }
   if (!API_CONFIG.assetBaseUrl) {
     return "";
   }

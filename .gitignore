@@ -42,3 +42,4 @@ backend/**/*.py[cod]
 .agents/
 .trae/skills/
 miniprogram/.trae/skills/
+/miniprogram/dist-web/

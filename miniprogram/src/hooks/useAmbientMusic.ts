@@ -2,7 +2,8 @@ import { useDidHide, useDidShow } from "@tarojs/taro";
 import { useEffect, useRef } from "react";
 import { startAmbient, stopAmbient } from "../services/audio/audioFeedbackService";
 
-export function useAmbientMusic(enabled: boolean) {
+export function useAmbientMusic(requested: boolean) {
+  const enabled = requested && process.env.TARO_ENV !== "h5";
   const enabledRef = useRef(enabled);
   enabledRef.current = enabled;
 

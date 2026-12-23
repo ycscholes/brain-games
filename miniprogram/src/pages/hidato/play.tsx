@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { boardLength } from "../../utils/boardLength";
 import { addMistake, coordinate } from "../../domain/training/review";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { type TrainingDifficulty } from "../../utils/trainingStorage";
@@ -371,7 +372,7 @@ export default function HidatoPage() {
               className={`hidato-board hidato-board-${difficulty}`}
               style={{
                 gridTemplateColumns: `repeat(${puzzle.cols}, 1fr)`,
-                gridTemplateRows: `repeat(${puzzle.rows}, ${difficulty === "hard" ? 88 : 92}rpx)`,
+                gridTemplateRows: `repeat(${puzzle.rows}, ${boardLength(difficulty === "hard" ? 88 : 92)})`,
               }}
             >
               <View className="hidato-line-layer">

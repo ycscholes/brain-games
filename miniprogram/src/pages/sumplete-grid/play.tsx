@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { View, Text } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { boardLength } from "../../utils/boardLength";
 import { addMistake } from "../../domain/training/review";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { usePageShare } from "../../utils/share";
@@ -219,8 +220,8 @@ export default function SumpleteGridPlay() {
           <View
             className={`sumplete-board sumplete-board-${payload.puzzle.size}`}
             style={{
-              gridTemplateColumns: `repeat(${payload.puzzle.size}, 1fr) 74rpx`,
-              gridTemplateRows: `repeat(${payload.puzzle.size}, 1fr) 74rpx`,
+              gridTemplateColumns: `repeat(${payload.puzzle.size}, 1fr) ${boardLength(74)}`,
+              gridTemplateRows: `repeat(${payload.puzzle.size}, 1fr) ${boardLength(74)}`,
             }}
           >
             {payload.cells.map((cell) => (

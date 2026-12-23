@@ -6,6 +6,7 @@ import { getTrainingDifficultyLabel, type TrainingDifficulty } from "../../utils
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
 import { usePageShare } from "../../utils/share";
 import { buildGameRouteQuery, readGameRouteParams } from "../../utils/gameRoute";
+import { HIDATO_CONFIG } from "./gameLogic";
 import { createHidatoRun } from "./run";
 
 function readBest(difficulty: TrainingDifficulty) {
@@ -41,7 +42,8 @@ export default function HidatoStart() {
     >
       <Text className="training-option">{getTrainingDifficultyLabel(value)}</Text>
       <Text className="training-caption">
-        {value === "normal" ? "5 × 5 · 25 格" : "6 × 6 · 更多干扰"}
+        {HIDATO_CONFIG[value].rows} × {HIDATO_CONFIG[value].cols} ·{" "}
+        {HIDATO_CONFIG[value].rows * HIDATO_CONFIG[value].cols} 格
       </Text>
     </View>
   );

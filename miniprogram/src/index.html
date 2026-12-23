@@ -1,17 +1,40 @@
 <!DOCTYPE html>
-<html>
+<html lang="zh-CN">
 <head>
   <meta content="text/html; charset=utf-8" http-equiv="Content-Type">
-  <meta content="width=device-width,initial-scale=1,user-scalable=no" name="viewport">
+  <meta content="width=device-width,initial-scale=1" name="viewport">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-touch-fullscreen" content="yes">
   <meta name="format-detection" content="telephone=no,address=no">
   <meta name="apple-mobile-web-app-status-bar-style" content="white">
   <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" >
+    <link rel="icon" href="/assets/v1/pets/panda-idle.png">
+    <style>
+      html { --lobby-size:clamp(14px,1.4vw,17px); font-size:clamp(16px,5.333333vw,23px)!important }
+      body { margin:0; background:#10152c!important }
+      #app .taro_page { box-sizing:border-box; left:0; right:0; margin:auto; max-width:540px }
+      #app .taro_page[id^="/pages/index/index"] { max-width:none; background:#10152c }
+      .training-dock { max-width:540px; margin:auto; box-sizing:border-box }
+      #app taro-view-core, #app taro-text-core { box-sizing:border-box }
+      #app taro-view-core { -webkit-tap-highlight-color:transparent; touch-action:manipulation }
+      #app .taro_page taro-view-core[hover-class], .training-primary, .training-choice,
+      .training-option, .training-toggle, [class*="answer"], [class*="cell"] { cursor:pointer }
+      #return-home { position:fixed; z-index:100; top:18px; left:20px; color:#9cfade;
+        text-decoration:none; font:bold 15px sans-serif; padding:12px; border-radius:16px; background:#212a48 }
+      #app .taro_page_shade { visibility:hidden }
+      #app .taro_page { overflow-x:hidden }
+      .option-item, .secondary-button, .training-link { cursor:pointer }
+      body:has(.taro_page_show:not(.taro_page_shade)[id^="/pages/index/index"]) #return-home { display:none }
+      @media(max-width:850px) {
+        #return-home { top:0; left:0; right:0; height:36px; padding:0 14px; line-height:36px; border-radius:0; font-size:14px }
+        #app .taro_page:not([id^="/pages/index/index"]) { top:36px; height:calc(100% - 36px) }
+      }
+    </style>
     <title>Cici的脑部锻炼</title>
   <script><%= htmlWebpackPlugin.options.script %></script>
 </head>
 <body>
+  <a href="/games/" id="return-home">‹ 游戏大厅</a>
   <div id="app"></div>
 </body>
 </html>
