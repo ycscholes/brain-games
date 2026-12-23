@@ -29,6 +29,12 @@
         #return-home { top:0; left:0; right:0; height:36px; padding:0 14px; line-height:36px; border-radius:0; font-size:14px }
         #app .taro_page:not([id^="/pages/index/index"]) { top:36px; height:calc(100% - 36px) }
       }
+      @media (min-width: 900px) {
+        html {
+          --lobby-size: clamp(16px, 1.23vw, 21px);
+          font-size: clamp(22px, min(1.9vw, 3.1vh), 30px) !important;
+        }
+      }
     </style>
     <title>Cici的脑部锻炼</title>
   <script><%= htmlWebpackPlugin.options.script %></script>

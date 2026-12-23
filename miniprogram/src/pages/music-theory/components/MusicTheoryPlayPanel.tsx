@@ -21,6 +21,7 @@ export interface MusicTheoryPlayPanelProps {
   placementReaction: "success" | "error" | null;
   onAnswer: (optionIndex: number) => void;
   onNextQuiz: () => void;
+  onSlotClick: (slotId: string) => void;
   onStaffClick: (event: StaffTouchEvent) => void;
   onNoteClick: (note: string) => void;
   onNoteTouchStart: (note: string, event: StaffTouchEvent) => void;
@@ -42,6 +43,7 @@ export default function MusicTheoryPlayPanel({
   placementReaction,
   onAnswer,
   onNextQuiz,
+  onSlotClick,
   onStaffClick,
   onNoteClick,
   onNoteTouchStart,
@@ -90,18 +92,43 @@ export default function MusicTheoryPlayPanel({
       {phase === "staff-placement" && currentLevel ? (
         <View className={`music-card staff-card ${placementReaction ?? ""}`}>
           <Text className="question">放 {currentLevel.targetNote}</Text>
-          <View className="staff" onClick={onStaffClick} onTouchEnd={onStaffClick}>
+          <View
+            className="staff"
+            onClick={onStaffClick}
+            onTouchEnd={process.env.TARO_ENV === "h5" ? undefined : onStaffClick}
+          >
             <Text className="clef">𝄞</Text>
             {[0, 1, 2, 3, 4].map((line) => (
-              <View key={line} className="staff-line" style={{ top: `${40 + line * 16}px` }} />
-            ))}
-            {staffSlots.map((slot) => (
               <View
-                key={slot.id}
-                className={`staff-target ${chosenNote && slot.id === currentLevel.targetSlotId ? "highlight" : ""}`}
-                style={{ top: `${slot.y - 80}px` }}
+                key={line}
+                className="staff-line"
+                style={{
+                  top:
+                    process.env.TARO_ENV === "h5"
+                      ? `${((40 + line * 16) / 230) * 100}%`
+                      : `${40 + line * 16}px`,
+                }}
               />
             ))}
+            {staffSlots.map((slot) =>
+              process.env.TARO_ENV === "h5" ? (
+                <View
+                  key={slot.id}
+                  className={`web-slot ${chosenNote && slot.id === currentLevel.targetSlotId ? "highlight" : ""}`}
+                  style={{ top: `${slot.y}px` }}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onSlotClick(slot.id);
+                  }}
+                />
+              ) : (
+                <View
+                  key={slot.id}
+                  className={`staff-target ${chosenNote && slot.id === currentLevel.targetSlotId ? "highlight" : ""}`}
+                  style={{ top: `${slot.y - 80}px` }}
+                />
+              ),
+            )}
             {dragPoint && chosenNote ? (
               <Text
                 className="drag-ghost"

@@ -126,7 +126,7 @@ export default function MusicTheoryPlay() {
     }
     setStaffBounds(null);
     let cancelled = false;
-    const timer = setTimeout(() => {
+    const measure = () => {
       Taro.createSelectorQuery()
         .select(".staff")
         .boundingClientRect((rect) => {
@@ -144,9 +144,12 @@ export default function MusicTheoryPlay() {
           });
         })
         .exec();
-    }, 0);
+    };
+    const timer = setTimeout(measure, 0);
+    if (process.env.TARO_ENV === "h5") window.addEventListener("resize", measure);
     return () => {
       cancelled = true;
+      if (process.env.TARO_ENV === "h5") window.removeEventListener("resize", measure);
       clearTimeout(timer);
     };
   }, [routeRun, state]);
@@ -352,6 +355,7 @@ export default function MusicTheoryPlay() {
         placementReaction={placementReaction}
         onAnswer={answerQuiz}
         onNextQuiz={nextQuiz}
+        onSlotClick={place}
         onStaffClick={handleStaffClick}
         onNoteClick={(note) => {
           playTap();

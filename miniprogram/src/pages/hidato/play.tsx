@@ -133,7 +133,7 @@ export default function HidatoPage() {
   useEffect(() => {
     if (phase !== "playing" || !puzzle) return undefined;
 
-    const timer = setTimeout(() => {
+    const measure = () => {
       Taro.createSelectorQuery()
         .select(".hidato-board")
         .boundingClientRect((rect) => {
@@ -141,9 +141,14 @@ export default function HidatoPage() {
           setBoardBounds({ width: rect.width, height: rect.height });
         })
         .exec();
-    }, 0);
+    };
+    const timer = setTimeout(measure, 0);
+    if (process.env.TARO_ENV === "h5") window.addEventListener("resize", measure);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      if (process.env.TARO_ENV === "h5") window.removeEventListener("resize", measure);
+    };
   }, [difficulty, phase, puzzle]);
 
   const finishGame = useCallback(
