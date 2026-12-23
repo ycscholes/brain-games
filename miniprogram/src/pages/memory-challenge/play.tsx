@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { View } from "@tarojs/components";
+import { Image, View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { resolvePetSpriteUrl } from "../../config/remoteAssets";
@@ -91,17 +91,39 @@ function readHighScore(mode: MemoryChallengeMode, n: MemoryChallengeN): HighScor
   }
 }
 
-function preloadImage(url: string) {
-  return new Promise<boolean>((resolve) => {
-    Taro.getImageInfo({
-      src: url,
-      success: () => resolve(true),
-      fail: () => resolve(false),
+type ImageProbe = { id: number; url: string; finish: (ok: boolean) => void };
+
+function useImageProbes() {
+  const [probes, setProbes] = useState<ImageProbe[]>([]);
+  const nextId = useRef(0);
+  const pending = useRef(new Map<number, () => void>());
+  useEffect(() => {
+    const requests = pending.current;
+    return () => {
+      requests.forEach((cancel) => cancel());
+      requests.clear();
+    };
+  }, []);
+
+  const preloadImage = useCallback((url: string) => new Promise<boolean>((resolve, reject) => {
+    const id = ++nextId.current;
+    const finish = (ok: boolean) => {
+      if (!pending.current.delete(id)) return;
+      clearTimeout(timer);
+      setProbes((items) => items.filter((item) => item.id !== id));
+      resolve(ok);
+    };
+    const timer = setTimeout(() => finish(false), 8000);
+    pending.current.set(id, () => {
+      clearTimeout(timer);
+      reject(new Error("Page unloaded"));
     });
-  });
+    setProbes((items) => [...items, { id, url, finish }]);
+  }), []);
+  return { probes, preloadImage };
 }
 
-async function resolvePetItems(): Promise<MemoryChallengeItem[]> {
+async function resolvePetItems(preloadImage: (url: string) => Promise<boolean>): Promise<MemoryChallengeItem[]> {
   const petData = syncPetData({ markChanged: false });
   const pets = buildPetDisplayPool(petData);
   return loadPetMemoryItemsFromAssets(
@@ -208,6 +230,8 @@ export default function MemoryChallenge() {
   const [selectedId, setSelectedId] = useState<string | null>(
     () => persistedState?.selectedId ?? null,
   );
+  const { probes, preloadImage } = useImageProbes();
+  const [petLoadFailed, setPetLoadFailed] = useState(false);
   const [isLoadingPets, setIsLoadingPets] = useState(false);
   const [petItems, setPetItems] = useState<MemoryChallengeItem[]>([]);
 
@@ -429,18 +453,15 @@ export default function MemoryChallenge() {
 
     setIsLoadingPets(true);
     try {
-      const resolvedItems = petItems.length > 0 ? petItems : await resolvePetItems();
+      const resolvedItems = petItems.length > 0 ? petItems : await resolvePetItems(preloadImage);
       setPetItems(resolvedItems);
       beginSession(mode, memoryN, resolvedItems);
     } catch {
-      Taro.showToast({
-        title: "宠物图片加载失败，请重试",
-        icon: "none",
-      });
+      setPetLoadFailed(true);
     } finally {
       setIsLoadingPets(false);
     }
-  }, [beginSession, isLoadingPets, memoryN, mode, petItems]);
+  }, [beginSession, isLoadingPets, memoryN, mode, petItems, preloadImage]);
 
   const restoreGame = useCallback(async () => {
     if (!persistedState) {
@@ -452,7 +473,7 @@ export default function MemoryChallenge() {
     setIsLoadingPets(mode === "pet");
     try {
       const resolvedItems =
-        mode === "pet" ? (petItems.length > 0 ? petItems : await resolvePetItems()) : [];
+        mode === "pet" ? (petItems.length > 0 ? petItems : await resolvePetItems(preloadImage)) : [];
       if (mode === "pet") setPetItems(resolvedItems);
       const pool = mode === "shape" ? SHAPE_ITEMS : mode === "pet" ? resolvedItems : [];
       const restoredHistory = persistedState.history
@@ -531,10 +552,7 @@ export default function MemoryChallenge() {
         schedule(showNextItem, MEMORIZE_ITEM_MS);
       }
     } catch {
-      Taro.showToast({
-        title: "宠物图片加载失败，请重试",
-        icon: "none",
-      });
+      setPetLoadFailed(true);
     } finally {
       setIsLoadingPets(false);
     }
@@ -544,6 +562,7 @@ export default function MemoryChallenge() {
     mode,
     persistedState,
     petItems,
+    preloadImage,
     persistRunState,
     schedule,
     startGame,
@@ -681,7 +700,7 @@ export default function MemoryChallenge() {
   }, [feedback, gameState, handleGameOver, nextRound]);
 
   useEffect(() => {
-    if (gameState !== "playing" || feedback !== "none") {
+    if ((mode === "pet" && !petItems.length) || gameState !== "playing" || feedback !== "none") {
       if (timerRef.current) {
         clearInterval(timerRef.current);
         timerRef.current = null;
@@ -705,7 +724,7 @@ export default function MemoryChallenge() {
         timerRef.current = null;
       }
     };
-  }, [feedback, gameState, handleGameOver]);
+  }, [feedback, gameState, handleGameOver, mode, petItems]);
 
   const handleSelect = useCallback(
     (id: string) => {
@@ -786,7 +805,25 @@ export default function MemoryChallenge() {
 
   return (
     <View className="game-container training-play">
-      {(gameState === "memorize" || gameState === "playing") && currentItem && (
+      {probes.map(({ id, url, finish }) => (
+        <Image
+          key={id}
+          style={{ position: "absolute", width: "1px", height: "1px", opacity: 0 }}
+          src={url}
+          lazyLoad={false}
+          onLoad={() => finish(true)}
+          onError={() => finish(false)}
+        />
+      ))}
+      {isLoadingPets && <View>正在加载宠物图片…</View>}
+      {petLoadFailed && !isLoadingPets && (
+        <View onClick={() => {
+          setPetLoadFailed(false);
+          void restoreGame();
+        }}
+        >宠物图片加载失败，点击重试</View>
+      )}
+      {!petLoadFailed && !isLoadingPets && (gameState === "memorize" || gameState === "playing") && currentItem && (
         <MemoryChallengePlayPanel
           gameState={gameState}
           modeIcon={MODE_CONFIG[activeModeRef.current].icon}

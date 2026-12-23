@@ -12,6 +12,7 @@ declare module "*.sass";
 declare module "*.styl";
 
 declare const __TARO_API_BASE_URL__: string;
+declare const __PET_FALLBACK_URL__: string;
 declare const __TARO_ASSET_BASE_URL__: string;
 declare const __TARO_DEV_IDENTITY__: string;
 declare const __TARO_PRODUCTION_BUILD__: boolean;

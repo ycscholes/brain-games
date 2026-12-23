@@ -81,3 +81,27 @@ describe("HTTP remote assets", () => {
     });
   });
 });
+
+test("retries public pet sprites on the HTTPS mirror and can switch back", async () => {
+  jest.resetModules();
+  process.env.TARO_ASSET_BASE_URL = "https://primary.example.test";
+  const runtime = globalThis as { __PET_FALLBACK_URL__?: string };
+  runtime.__PET_FALLBACK_URL__ = "https://mirror.example.test/";
+  try {
+    const { resolvePetSpriteUrl, resolveCachedPetSpriteUrl, resolveCachedFoodIconUrl } =
+      await import("../../src/config/remoteAssets");
+    const primary = "https://primary.example.test/assets/v1/pets/cat-idle.png";
+    const mirror = "https://mirror.example.test/assets/v1/pets/cat-idle.png";
+    expect(resolveCachedPetSpriteUrl("cat", "idle")).toBe(primary);
+    await expect(resolvePetSpriteUrl("cat", "idle", {
+      forceRefresh: true, failedUrl: primary,
+    })).resolves.toBe(mirror);
+    expect(resolveCachedPetSpriteUrl("cat", "idle")).toBe(mirror);
+    expect(resolveCachedFoodIconUrl("apple")).toContain("https://primary.example.test/");
+    await expect(resolvePetSpriteUrl("cat", "idle", {
+      forceRefresh: true, failedUrl: mirror,
+    })).resolves.toBe(primary);
+  } finally {
+    delete runtime.__PET_FALLBACK_URL__;
+  }
+});

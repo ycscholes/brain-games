@@ -23,6 +23,7 @@ export interface MemoryChallengeOption {
 
 type PetImageResolveOptions = {
   forceRefresh?: boolean;
+  failedUrl?: string;
 };
 
 const ROUND_POINTS: Record<MemoryChallengeN, number> = {
@@ -59,7 +60,12 @@ async function mapWithConcurrency<T, Result>(
     while (nextIndex < values.length) {
       const index = nextIndex;
       nextIndex += 1;
-      results[index] = await mapValue(values[index]);
+      try {
+        results[index] = await mapValue(values[index]);
+      } catch (error) {
+        nextIndex = values.length;
+        throw error;
+      }
     }
   };
 
@@ -81,7 +87,7 @@ async function resolvePreloadedPetImage(
     return imageSrc;
   }
 
-  const refreshedImageSrc = await resolveImage({ forceRefresh: true });
+  const refreshedImageSrc = await resolveImage({ forceRefresh: true, failedUrl: imageSrc });
   return refreshedImageSrc && await preloadImage(refreshedImageSrc) ? refreshedImageSrc : "";
 }
 

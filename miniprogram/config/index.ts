@@ -75,6 +75,9 @@ export default defineConfig<"webpack5">(async (merge) => {
     // },
     defineConstants: {
       __TARO_API_BASE_URL__: JSON.stringify(apiBaseUrl),
+      __PET_FALLBACK_URL__: JSON.stringify(
+        process.env.TARO_ENV === "weapp" ? resolveEnvValue("TARO_PET_FALLBACK_URL") : "",
+      ),
       __TARO_ASSET_BASE_URL__: JSON.stringify(assetBaseUrl),
       __TARO_DEV_IDENTITY__: JSON.stringify(devIdentity),
       __TARO_PRODUCTION_BUILD__: JSON.stringify(productionBuild),

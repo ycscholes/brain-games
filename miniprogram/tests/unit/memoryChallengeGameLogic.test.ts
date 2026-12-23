@@ -154,7 +154,7 @@ describe("memory challenge game logic", () => {
     )).resolves.toMatchObject([{ imageSrc: "fresh.png" }]);
 
     expect(resolveImage).toHaveBeenNthCalledWith(1, "cat", "idle", undefined);
-    expect(resolveImage).toHaveBeenNthCalledWith(2, "cat", "idle", { forceRefresh: true });
+    expect(resolveImage).toHaveBeenNthCalledWith(2, "cat", "idle", { forceRefresh: true, failedUrl: "stale.png" });
   });
 
   test("builds unique pet items for every loaded skin and mood", async () => {

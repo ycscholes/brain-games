@@ -96,19 +96,28 @@ export type RemoteAssetPreloadProgress = RemoteAssetPreloadResult & {
 
 type ResolveRemoteAssetOptions = {
   forceRefresh?: boolean;
+  failedUrl?: string;
 };
 
 function resolveAsset(path: string): string {
   return getAssetUrl(path);
 }
 
+const petFallback = typeof __PET_FALLBACK_URL__ === "undefined"
+  ? ""
+  : __PET_FALLBACK_URL__.trim().replace(/\/+$/, "");
+let preferMirror = false;
+
 export async function resolvePetSpriteUrl(
   skin: PetSkin,
   mood: PetSpriteMood,
   options?: ResolveRemoteAssetOptions,
 ): Promise<string> {
-  void options;
-  return resolveAsset(PET_SPRITE_PATHS[skin][mood]);
+  const path = PET_SPRITE_PATHS[skin][mood];
+  if (options?.forceRefresh && /^https:\/\//i.test(petFallback)) {
+    preferMirror = options.failedUrl !== petFallback + "/" + path;
+  }
+  return resolveCachedPetSpriteUrl(skin, mood);
 }
 
 export async function resolveAudioAssetUrl(
@@ -127,7 +136,8 @@ export async function resolveTrafficVehicleAtlasUrl(
 }
 
 export function resolveCachedPetSpriteUrl(skin: PetSkin, mood: PetSpriteMood): string {
-  return resolveAsset(PET_SPRITE_PATHS[skin][mood]);
+  const path = PET_SPRITE_PATHS[skin][mood];
+  return preferMirror ? petFallback + "/" + path : resolveAsset(path);
 }
 
 export function resolveCachedFoodIconUrl(foodId: string): string {
