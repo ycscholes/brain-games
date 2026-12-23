@@ -57,16 +57,16 @@ export default function FlipLightsPlay() {
       </View>
       <View className="flip-console art-radio">
         <View className="flip-stats">
-          <View>
+          <View className="dial">
             剩余亮灯
             <Text key={remaining} className="flip-value">
               {remaining}
             </Text>
           </View>
-          <View>
+          <View className="dial">
             目标步数<Text className="flip-value">{level.target}</Text>
           </View>
-          <View>
+          <View className="dial">
             已用步数<Text className="flip-value">{moves}</Text>
           </View>
         </View>
@@ -95,7 +95,7 @@ export default function FlipLightsPlay() {
           ? `试试第 ${Math.floor(hint / level.columns) + 1} 行第 ${(hint % level.columns) + 1} 列的绿框灯格`
           : moves >= level.target
             ? "超过目标也能通关，试试从上往下逐行熄灯"
-            : "点亮灯或暗灯，自己和上下左右一起翻转"}
+            : "点击灯格，翻转自己和上下左右"}
       </Text>
       {compact && !legacy && (
         <View className="flip-tools">
@@ -104,21 +104,21 @@ export default function FlipLightsPlay() {
             disabled={!history?.length}
             onClick={() => applyTool("undo")}
           >
-            撤销
+            ↶ 撤销
           </Button>
           <Button
             className={!moves ? "flip-disabled" : ""}
             disabled={!moves}
             onClick={() => applyTool("reset")}
           >
-            重置
+            ↻ 重置
           </Button>
           <Button
             className={hint !== undefined ? "flip-disabled" : ""}
             disabled={hint !== undefined}
             onClick={() => applyTool("hint")}
           >
-            {hint !== undefined ? "提示已用" : "提示 · 1 次"}
+            {hint !== undefined ? "提示已用" : "💡 提示 · 1 次"}
           </Button>
         </View>
       )}

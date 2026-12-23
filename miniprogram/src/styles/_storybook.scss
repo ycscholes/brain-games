@@ -331,7 +331,7 @@ $blue: #3864cc;
     gap: 10px;
     background: none;
     box-shadow: none;
-    margin-bottom: 5vh;
+    margin-bottom: 3vh;
   }
   .cube,
   .question-text,
@@ -361,6 +361,9 @@ $blue: #3864cc;
   .question-text {
     font-size: 44px;
   }
+  .operator {
+    font-size: 82px;
+  }
   .cube.mystery {
     background: #ffd05c;
   }
@@ -370,7 +373,7 @@ $blue: #3864cc;
   }
   .options-grid .option-item {
     aspect-ratio: auto;
-    height: min(19vh, 242px);
+    height: min(20vh, 270px);
     border: 0;
     border-radius: 42px;
     box-shadow:
@@ -478,11 +481,13 @@ $blue: #3864cc;
     margin: 0;
     padding: 0;
     background: none;
-    font-size: 22px;
+    font-size: 24px;
     line-height: 1.15;
     font-weight: 800;
     color: $ink;
-    > view {
+    .dial {
+      flex: 1;
+      min-width: 0;
       background: #ffe8b6;
       border: 2px solid #bf884a;
       border-radius: 12px;
@@ -490,17 +495,18 @@ $blue: #3864cc;
     }
   }
   .flip-value {
-    background: #251d1c;
     color: #ffdb71;
     text-shadow: 0 0 10px #ff8b11;
     border-radius: 8px;
-    font-size: 38px;
+    font-size: 42px;
+    background: linear-gradient(90deg, #543522, #20191b 18%, #34241f 85%, #573625);
+    border: 3px solid #bc813b;
     animation: toy-pop 0.18s;
   }
   .flip-board {
     position: absolute;
     width: 74%;
-    top: 25.7%;
+    top: 25.4%;
     left: 13%;
     gap: 6px;
   }
@@ -513,7 +519,7 @@ $blue: #3864cc;
     box-shadow: 0 0 0 6px #75ffd2;
   }
   .flip-cell .flip-lamp {
-    width: 86%;
+    width: 91%;
     background-size: cover;
     border: 0;
     box-shadow: 0 4px 8px #0008;
@@ -526,7 +532,9 @@ $blue: #3864cc;
     transform: scale(1.03);
   }
   .flip-note {
-    margin: 24px 0;
+    font-weight: 700;
+    font-size: 28px;
+    margin: 30px 0;
     color: $ink;
   }
   .flip-tools button {
@@ -540,7 +548,7 @@ $blue: #3864cc;
     color: $ink;
   }
   .flip-tools button.flip-disabled {
-    opacity: 0.55;
+    opacity: 0.7;
   }
 }
 @keyframes toy-pop {
@@ -618,10 +626,13 @@ $blue: #3864cc;
     row-gap: 48px;
   }
   .option-text {
-    font-size: 76px;
+    font-size: 68px;
+    &.short-answer {
+      font-size: 96px;
+    }
   }
   .cube {
-    font-size: 78px;
+    font-size: 104px;
   }
 }
 .story-memory.game-screen .shape-display {
@@ -814,5 +825,122 @@ $blue: #3864cc;
   .story-memory .options-grid .option-image {
     width: 15vh;
     height: 15vh;
+  }
+}
+
+.story-memory .album-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+@media (max-width: 56.24em) {
+  .training-play .story-math.game-screen,
+  .training-play .story-memory.game-screen {
+    .top-bar-text,
+    .top-bar-stage-text,
+    .top-bar-icon-text {
+      font-size: 34px;
+    }
+    .top-bar-icon {
+      width: 42px;
+      margin-right: 10px;
+    }
+    .top-bar-item {
+      gap: 6px;
+    }
+  }
+  .training-play.training-play .story-memory.game-screen {
+    .main-card {
+      width: 100%;
+      padding: 0;
+      border: none;
+      background: transparent;
+      box-shadow: none;
+      margin-bottom: 24px;
+    }
+    .main-card:before {
+      content: none;
+    }
+    .status-badge-text {
+      font-size: 38px;
+    }
+    .album-frame {
+      width: 80%;
+      position: relative;
+      margin: 18px 0 36px;
+      background: #fffbf1;
+      border: 6px double #d7c6ed;
+      border-radius: 32px;
+      box-shadow:
+        20px 8px 0 #f4d9ea,
+        -20px 12px 0 #e4d3fc,
+        0 18px 24px #53339730;
+    }
+    .album-frame:before,
+    .album-frame:after {
+      position: absolute;
+      content: "✦";
+      font-size: 34px;
+      color: #f5af35;
+      top: 4%;
+      left: 4%;
+      text-shadow: 0 min(21vh, 310px) #f5af35;
+    }
+    .album-frame:after {
+      left: auto;
+      right: 4%;
+    }
+    .shape-display {
+      height: min(26vh, 380px);
+    }
+    .album-frame .shape-image:not(.calculation-text) {
+      width: min(26vh, 380px);
+      height: min(26vh, 380px);
+    }
+    .progress-bar {
+      width: 62%;
+      height: 20px;
+      left: 9%;
+      bottom: 10px;
+      background: #dcc9f2;
+    }
+    .progress-bar-fill {
+      background: #9466dd;
+    }
+    .countdown {
+      margin-right: 9%;
+      line-height: 40px;
+    }
+    .option-item {
+      height: min(21vh, 302px);
+    }
+    .option-image {
+      width: min(19vh, 275px);
+      height: min(19vh, 275px);
+    }
+  }
+}
+@media (max-height: 640px) {
+  .training-play.training-play .story-memory.game-screen {
+    .shape-display,
+    .album-frame .shape-image:not(.calculation-text) {
+      width: 22vh;
+      height: 22vh;
+    }
+    .option-item {
+      height: 17vh;
+    }
+    .option-image {
+      width: 15vh;
+      height: 15vh;
+    }
+    .album-frame:before,
+    .album-frame:after {
+      text-shadow: 0 17vh #f5af35;
+    }
+  }
+  .story-math.game-screen .options-grid .option-item {
+    height: 18vh;
   }
 }

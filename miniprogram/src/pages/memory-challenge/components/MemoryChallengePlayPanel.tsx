@@ -44,7 +44,10 @@ export default function MemoryChallengePlayPanel({
       <View className="top-bar">
         <View className="top-bar-item">
           <Text className="top-bar-icon-text">{modeIcon}</Text>
-          <Text className="top-bar-text">题目 {round}</Text>
+          <Text className="top-bar-text">
+            {" "}
+            {modeIcon === "🐾" ? "宠物 · " : ""}第 {round} 题
+          </Text>
         </View>
         <View className="top-bar-item">
           <Text className="top-bar-icon-text">⭐</Text>
@@ -58,15 +61,17 @@ export default function MemoryChallengePlayPanel({
         >
           <Text className="status-badge-text">{statusText}</Text>
         </View>
-        <View key={currentItem.id} className="shape-display">
-          {renderItemContent(currentItem, "shape-image")}
+        <View className="album-frame">
+          <View key={currentItem.id} className="shape-display">
+            {renderItemContent(currentItem, "shape-image")}
+          </View>
         </View>
 
         {gameState === "playing" && (
           <>
             <View className="countdown">
               <Text className={`countdown-text ${timeLeft < 3 ? "countdown-urgent" : ""}`}>
-                {timeLeft.toFixed(1)}
+                {timeLeft.toFixed(1)} 秒
               </Text>
             </View>
             <View className="progress-bar">

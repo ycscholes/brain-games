@@ -41,7 +41,8 @@ export default function MentalMathPlayPanel({
       <View className="top-bar">
         <View className="top-bar-stage">
           <Text className="top-bar-stage-text">
-            {stageTitle} · {stageShortName}
+            {stageTitle}
+            {stageTitle.includes("自定义") ? " · " + stageShortName : ""}
           </Text>
         </View>
         {gameMode === "timed" && (
@@ -49,7 +50,7 @@ export default function MentalMathPlayPanel({
             <View className="top-bar-icon top-bar-icon-clock">
               <Text className="top-bar-icon-text">⏱️</Text>
             </View>
-            <Text className="top-bar-text">{Math.ceil(timeLeft)}s</Text>
+            <Text className="top-bar-text">{Math.ceil(timeLeft)} 秒</Text>
           </View>
         )}
         <View className="top-bar-item">
@@ -104,7 +105,11 @@ export default function MentalMathPlayPanel({
             className={`art-grain ${getOptionClass(option)}`}
             onClick={() => onSelect(option)}
           >
-            <Text className="option-text">{option}</Text>
+            <Text
+              className={String(option).length > 4 ? "option-text" : "option-text short-answer"}
+            >
+              {option}
+            </Text>
           </View>
         ))}
       </View>

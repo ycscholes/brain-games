@@ -799,9 +799,11 @@ export default function MemoryChallenge() {
   const statusText =
     gameState === "memorize"
       ? `请记住第 ${memorizeIndex + 1}/${memoryN} 题`
-      : mode === "calculation"
-        ? `请选择前 ${memoryN} 题的答案`
-        : `请选择前 ${memoryN} 题的内容`;
+      : mode === "pet" && memoryN === 1
+        ? "上一题出现的是哪只宠物？"
+        : mode === "calculation"
+          ? `请选择前 ${memoryN} 题的答案`
+          : `请选择前 ${memoryN} 题的内容`;
 
   return (
     <View className="game-container training-play">
