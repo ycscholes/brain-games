@@ -444,6 +444,7 @@ export default function TentsCamp() {
             </View>
           </View>
 
+          <Text className="camp-title">每棵树旁搭一顶帐篷</Text>
           <View className="board-panel">
             <View className="corner-count" />
             <View
@@ -499,10 +500,10 @@ export default function TentsCamp() {
 
           <View className="tents-actions">
             <Text className="tents-progress">
-              已放置 {selectedTents.length}/{currentPuzzle.tents.length}
+              ⛺ 已放置 {selectedTents.length}/{currentPuzzle.tents.length}
             </Text>
             <View className="primary-button compact-button" onClick={submitPuzzle}>
-              <Text className="primary-button-text">提交营地</Text>
+              <Text className="primary-button-text">✓ 提交营地</Text>
             </View>
           </View>
 

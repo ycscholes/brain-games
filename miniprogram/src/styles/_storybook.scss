@@ -205,7 +205,7 @@ $blue: #3864cc;
   --wash: #d8ece7;
   --toy: #286463;
 }
-@each $game in mental-math, memory-challenge, flip-lights {
+@each $game in mental-math, memory-challenge, flip-lights, tents-camp, bird-count, netwalk, traffic-escape {
   .training-sheet.story-#{$game} {
     background: $paper;
     color: $ink;

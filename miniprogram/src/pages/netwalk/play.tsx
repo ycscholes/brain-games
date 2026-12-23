@@ -60,9 +60,7 @@ export default function Netwalk() {
   );
   const [hintCount, setHintCount] = useState(persistedState?.hintCount ?? 0);
   const [elapsedSeconds, setElapsedSeconds] = useState(persistedState?.elapsedSeconds ?? 0);
-  const [feedback, setFeedback] = useState(
-    persistedState?.feedback ?? "旋转线路，让每个终端接回琥珀服务器。",
-  );
+  const [feedback, setFeedback] = useState(persistedState?.feedback ?? "让所有线路亮起绿光。");
   const startedAtRef = useRef(persistedState?.clockStartedAt ?? routeRun?.payload.startedAt ?? 0);
   const completedRef = useRef(false);
   const autoStartedRef = useRef(false);
@@ -156,13 +154,13 @@ export default function Netwalk() {
     setNetworkState(nextNetworkState);
     setHintCount(0);
     setElapsedSeconds(0);
-    setFeedback("点击任意蓝色节点顺时针旋转，接口需要两边同时对齐。");
+    setFeedback("对齐相邻接口，让所有线路亮起绿光。");
     persistRunState(
       nextPuzzle,
       nextNetworkState,
       0,
       0,
-      "点击任意蓝色节点顺时针旋转，接口需要两边同时对齐。",
+      "对齐相邻接口，让所有线路亮起绿光。",
     );
   }, [difficulty, persistRunState]);
 
@@ -290,7 +288,7 @@ export default function Netwalk() {
           <View className={`netwalk-arm netwalk-arm-${direction}`} key={direction} />
         ))}
         <View className="netwalk-node-core">
-          <Text className="netwalk-node-mark">{tile.isServer ? "S" : "·"}</Text>
+          <Text className="netwalk-node-mark">{tile.isServer ? "⚡" : ""}</Text>
         </View>
       </View>
     );
@@ -300,31 +298,34 @@ export default function Netwalk() {
     <View className="netwalk-page training-play">
       {puzzle && networkState ? (
         <View className="netwalk-play">
-          <View className="netwalk-hud">
-            <View>
-              <Text className="netwalk-hud-label">耗时</Text>
-              <Text className="netwalk-hud-value">{elapsedSeconds}s</Text>
-            </View>
-            <View className="netwalk-hud-divider" />
-            <View>
-              <Text className="netwalk-hud-label">旋转</Text>
-              <Text className="netwalk-hud-value">{networkState.moveCount} 次</Text>
-            </View>
-            <View className="netwalk-hud-divider" />
-            <View>
-              <Text className="netwalk-hud-label">提示</Text>
-              <Text className="netwalk-hud-value">{hintCount}</Text>
-            </View>
-          </View>
-
           <View className="netwalk-feedback-card">
             <Text className="netwalk-feedback-title">
-              已接通 {connectedTileIds.size}/{puzzle.size * puzzle.size} 个节点
+              旋转线路 · 已接通 {connectedTileIds.size}/{puzzle.size * puzzle.size} 个节点
             </Text>
             <Text className="netwalk-feedback-copy">{feedback}</Text>
           </View>
 
           <View className="netwalk-board-shell">
+            {" "}
+            <View className="netwalk-hud">
+              <View>
+                <Text className="netwalk-hud-label">耗时</Text>
+                <Text className="netwalk-hud-value">
+                  {String(Math.floor(elapsedSeconds / 60)).padStart(2, "0")}:
+                  {String(elapsedSeconds % 60).padStart(2, "0")}
+                </Text>
+              </View>
+              <View className="netwalk-hud-divider" />
+              <View>
+                <Text className="netwalk-hud-label">旋转</Text>
+                <Text className="netwalk-hud-value">{networkState.moveCount} 次</Text>
+              </View>
+              <View className="netwalk-hud-divider" />
+              <View>
+                <Text className="netwalk-hud-label">提示</Text>
+                <Text className="netwalk-hud-value">{hintCount}</Text>
+              </View>
+            </View>
             <View className="netwalk-board" style={boardStyle}>
               {networkState.tiles.map(renderTile)}
             </View>
@@ -332,10 +333,10 @@ export default function Netwalk() {
           </View>
 
           <View className="netwalk-controls-card">
-            <Text className="netwalk-controls-title">卡住时可先点提示</Text>
+            <Text className="netwalk-controls-title">点击蓝色节点，顺时针旋转 90°</Text>
             <Text className="netwalk-controls-copy">提示会替你旋转一步，并扣除 5 游戏分。</Text>
             <View className="netwalk-secondary-button" onClick={useHint}>
-              <Text className="netwalk-secondary-button-text">给我一步提示（−5 分）</Text>
+              <Text className="netwalk-secondary-button-text">💡 提示一步（−5 分）</Text>
             </View>
           </View>
         </View>

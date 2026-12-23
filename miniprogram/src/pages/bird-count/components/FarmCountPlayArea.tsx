@@ -145,7 +145,7 @@ export default function FarmCountPlayArea({
     : null;
 
   return (
-    <View className="farm-play">
+    <View className={`farm-play pasture-${phase}`}>
       <View className="status-row">
         <View className="status-card">
           <Text className="status-value">
@@ -277,7 +277,7 @@ export default function FarmCountPlayArea({
               <Text className="target-meta">
                 {phase === "loading"
                   ? `资源检查 ${loadProgress.loaded}/${loadProgress.total || "..."}`
-                  : `目标：${speedTargetPetName}`}
+                  : "宠物速数"}
               </Text>
             </View>
           </View>
@@ -351,6 +351,15 @@ export default function FarmCountPlayArea({
         </View>
       ) : null}
 
+      {phase === "watching" && speedQuestion && (
+        <View className="watch-note">
+          看清楚，在心里数一数
+          <View
+            className="watch-time"
+            style={{ animationDuration: `${speedQuestion.scrollMs}ms` }}
+          />
+        </View>
+      )}
       {phase === "answering" || phase === "feedback" ? (
         <View className="option-grid">
           {currentOptions.map((option) => {

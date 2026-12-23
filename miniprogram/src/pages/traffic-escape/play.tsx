@@ -248,13 +248,16 @@ export default function TrafficEscapePlay() {
           <Text className="traffic-feedback-title">
             {selectedVehicle
               ? `${selectedVehicle.isTarget ? "红车" : "已选车辆"} · 可向${selectedVehicle.orientation === "vertical" ? "上 / 下" : "左 / 右"}调度`
-              : "选择一辆车开始"}
+              : "让红车开到右侧出口"}
           </Text>
           <Text className="traffic-feedback-copy">{feedback}</Text>
         </View>
         <View className="traffic-board-shell">
-          <View className="traffic-exit-sign">
-            <Text className="traffic-exit-sign-text">EXIT →</Text>
+          <View
+            className="traffic-exit-sign"
+            style={{ top: `${(100 * (payload.puzzle.exitRow + 0.5)) / payload.puzzle.size}%` }}
+          >
+            <Text className="traffic-exit-sign-text">➜</Text>
           </View>
           <View
             className="traffic-board"
@@ -283,7 +286,7 @@ export default function TrafficEscapePlay() {
               else setFeedback("出口已经打开，试着把红车驶向右侧。");
             }}
           >
-            <Text className="traffic-secondary-button-text">给我一步提示（−4 分）</Text>
+            <Text className="traffic-secondary-button-text">💡 提示一步（−4 分）</Text>
           </View>
         </View>
       </View>
