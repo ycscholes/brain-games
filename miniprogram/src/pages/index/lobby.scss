@@ -245,3 +245,55 @@
     }
   }
 }
+
+.lobby .lobby-hero.art-meadow {
+  background-size: cover;
+  background-position: center 65%;
+  .lobby-copy {
+    color: #142849;
+    background: linear-gradient(90deg, #fff9eef5, transparent 75%);
+  }
+  .lobby-label,
+  .lobby-title {
+    color: #193255;
+  }
+}
+.lobby {
+  --mint: #ffce69;
+  .lobby-brand,
+  .lobby-bar,
+  .lobby-tabs,
+  .tile,
+  .tile-meta,
+  .tile-detail,
+  .lobby-note {
+    color: #20314b;
+  }
+  .tile {
+    background: #fff;
+    box-shadow: 0 0.25em 0.8em #3927060e;
+  }
+  .tile-math {
+    background: #ddf0ff;
+  }
+  .tile-memory {
+    background: #f1e7ff;
+  }
+  .tile-reasoning {
+    background: #e0f5ec;
+  }
+  .tile-challenge {
+    background: #ffebba;
+  }
+  .tile:hover,
+  .lobby-tabs taro-button-core:not(.selected):hover {
+    background: #ffefce;
+  }
+  .tile-mark {
+    display: none;
+  }
+  .orbit:before,
+  .orbit:after {
+    display: none;
+  }
+}

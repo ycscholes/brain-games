@@ -38,14 +38,16 @@ export default function MemoryChallengePlayPanel({
   onSelect,
 }: MemoryChallengePlayPanelProps) {
   return (
-    <View className="game-screen">
+    <View
+      className={`game-screen story-memory ${modeIcon === "🐾" ? "album" : modeIcon === "➕" ? "sums" : "shapes"}`}
+    >
       <View className="top-bar">
         <View className="top-bar-item">
           <Text className="top-bar-icon-text">{modeIcon}</Text>
           <Text className="top-bar-text">题目 {round}</Text>
         </View>
         <View className="top-bar-item">
-          <Text className="top-bar-icon-text">🏆</Text>
+          <Text className="top-bar-icon-text">⭐</Text>
           <Text className="top-bar-text">{score} 分</Text>
         </View>
       </View>
@@ -56,7 +58,9 @@ export default function MemoryChallengePlayPanel({
         >
           <Text className="status-badge-text">{statusText}</Text>
         </View>
-        <View className="shape-display">{renderItemContent(currentItem, "shape-image")}</View>
+        <View key={currentItem.id} className="shape-display">
+          {renderItemContent(currentItem, "shape-image")}
+        </View>
 
         {gameState === "playing" && (
           <>

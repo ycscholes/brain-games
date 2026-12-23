@@ -87,13 +87,15 @@ function ensureHomeAssetsPreloaded() {
       onProgress: publishHomeAssetProgress,
     }),
     waitForMs(HOME_ASSET_LOADING_MIN_MS),
-  ]).then(([progress]) => {
-    publishHomeAssetProgress(progress);
-    isHomeAssetPreloadComplete = true;
-    return progress;
-  }).finally(() => {
-    homeAssetPreloadPromise = null;
-  });
+  ])
+    .then(([progress]) => {
+      publishHomeAssetProgress(progress);
+      isHomeAssetPreloadComplete = true;
+      return progress;
+    })
+    .finally(() => {
+      homeAssetPreloadPromise = null;
+    });
 
   return homeAssetPreloadPromise;
 }
@@ -115,7 +117,8 @@ export default function Index() {
   const [petData, setPetData] = useState<PetStorageData>(() => readPetData());
   const [isFloatingPetReady, setIsFloatingPetReady] = useState(false);
   const [isHomeAssetsReady, setIsHomeAssetsReady] = useState(isHomeAssetPreloadComplete);
-  const [homeAssetProgress, setHomeAssetProgress] = useState<AssetPreloadProgress>(lastHomeAssetProgress);
+  const [homeAssetProgress, setHomeAssetProgress] =
+    useState<AssetPreloadProgress>(lastHomeAssetProgress);
   const [homePetMotion, setHomePetMotion] = useState<PetSpriteMood>("idle");
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -135,9 +138,7 @@ export default function Index() {
   };
 
   const refreshDashboard = useCallback((options?: { syncPets?: boolean }) => {
-    const nextPetData = options?.syncPets
-      ? syncPetData({ markChanged: false })
-      : readPetData();
+    const nextPetData = options?.syncPets ? syncPetData({ markChanged: false }) : readPetData();
     setPetData(nextPetData);
 
     const snapshot = readTrainingRecords();
@@ -195,7 +196,8 @@ export default function Index() {
 
   useUserDataChange(refreshDashboard);
 
-  const activePet: PetData | null = petData.pets.find((pet) => pet.id === petData.activePetId) ?? null;
+  const activePet: PetData | null =
+    petData.pets.find((pet) => pet.id === petData.activePetId) ?? null;
   const activePetId = activePet?.id;
   const activePetStatus = activePet?.status;
   const aliveCount = petData.pets.filter((pet) => pet.status !== "dead").length;
@@ -238,7 +240,7 @@ export default function Index() {
   const gauntletGame = getGameById(GAME_GAUNTLET_ID);
 
   return (
-    <View className="game-hub">
+    <View className="game-hub story-home">
       {!isHomeAssetsReady ? (
         <View className="home-resource-loading">
           <View className="home-resource-loading-mark" />
@@ -249,16 +251,49 @@ export default function Index() {
         </View>
       ) : null}
       <View className={`hub-shell ${isHomeAssetsReady ? "" : "hub-shell-loading"}`}>
-        <View className="top-bar">
+        <View className="top-bar art-meadow">
           <View>
-            <Text className="page-eyebrow">Brain Yard</Text>
+            <Text className="page-eyebrow">Cici</Text>
             <Text className="page-title">今日训练</Text>
+            <Text className="story-streak">🔥 连续 {dashboard.streakDays} 天</Text>
           </View>
+          {!searchOpen && isHomeAssetsReady && isFloatingPetReady ? (
+            <View
+              className={`floating-pet ${activePet ? "" : "floating-pet-empty"}`}
+              onClick={navigateToPet}
+              aria-label={activePet ? "宠物饱食度，点击进入宠物页面" : "点击进入宠物页面领养宠物"}
+            >
+              <View className="floating-pet-avatar">
+                <PetSprite
+                  skin={activePet?.skin ?? "rabbit"}
+                  assetRef={activePet?.assetRef}
+                  size="sm"
+                  mood={activePet ? homePetMotion : "idle"}
+                  status={activePet?.status}
+                />
+              </View>
+              <View className="floating-pet-info">
+                {activePet ? (
+                  <View className="floating-pet-hunger-track">
+                    <View
+                      className="floating-pet-hunger-fill"
+                      style={{ width: `${petHungerPercent}%`, backgroundColor: petHungerColor }}
+                    />
+                  </View>
+                ) : (
+                  <Text className="floating-pet-empty-text">领养</Text>
+                )}
+              </View>
+            </View>
+          ) : null}
           <View className="top-actions">
             <View
               className={`search-button ${searchOpen ? "search-button-active" : ""}`}
               aria-label={searchOpen ? "关闭搜索" : "搜索全部游戏"}
-              onClick={() => { setSearchQuery(""); setSearchOpen((open) => !open); }}
+              onClick={() => {
+                setSearchQuery("");
+                setSearchOpen((open) => !open);
+              }}
             >
               <Text className="search-icon">{searchOpen ? "×" : "⌕"}</Text>
             </View>
@@ -287,86 +322,96 @@ export default function Index() {
 
         {!searchOpen && (
           <>
-            <View className="overview-card">
-              <View className="overview-head">
+            <View className="story-data">
+              <View onClick={() => navigateTo("/pages/training-records/index")}>
+                <View className="stat-art art-book" />
                 <View>
-                  <Text className="overview-title">训练概览</Text>
-                  <Text className="overview-subtitle">
-                    今天已训练 {dashboard.todaySessions} 次，最近 7 天活跃 {dashboard.activeDaysLast7} 天
-                  </Text>
-                </View>
-                <View className="overview-badge">
-                  <Text className="overview-badge-text">{dashboard.streakDays} 天连续</Text>
+                  <Text>{dashboard.totalSessions}</Text>训练次数
                 </View>
               </View>
-
-              <View className="overview-grid">
-                <View className="overview-item overview-item-clickable" onClick={() => navigateTo("/pages/training-records/index")}>
-                  <View className="overview-item-main">
-                    <Text className="overview-value">{dashboard.totalSessions}</Text>
-                    <Text className="overview-label">训练记录</Text>
-                  </View>
-                  <View className="overview-item-entry">
-                    <Text className="overview-item-entry-text">查看</Text>
-                  </View>
+              <View onClick={navigateToPet}>
+                <View className="stat-art art-coin" />
+                <View>
+                  <Text>{petData.balance}</Text>当前积分
                 </View>
-                <View className="overview-item">
-                  <Text className="overview-value">{dashboard.totalAwardedPoints}</Text>
-                  <Text className="overview-label">记录奖励</Text>
-                </View>
-                <View className="overview-item">
-                  <Text className="overview-value">{petData.balance}</Text>
-                  <Text className="overview-label">当前积分</Text>
-                </View>
-                <View className="overview-item">
-                  <Text className="overview-value">{aliveCount}</Text>
-                  <Text className="overview-label">宠物陪伴中</Text>
+              </View>
+              <View onClick={navigateToPet}>
+                <View className="stat-art art-heart" />
+                <View>
+                  <Text>{aliveCount}</Text>陪伴宠物
                 </View>
               </View>
             </View>
-
             <View className="focus-card">
               <View className="section-header">
                 <View>
-                  <Text className="section-title">今日训练 · {Math.min(plan.completed, 2)}/2</Text>
+                  <Text className="section-title">今日任务 · {Math.min(plan.completed, 2)}/2</Text>
                   <Text className="section-subtitle">
                     {plan.picks.length ? "完成两款不同的单项游戏" : "今日目标已完成，可以休息啦"}
                   </Text>
                 </View>
-                <View className="all-games-button" onClick={() => navigateTo("/pages/all-games/index")}>
+                <View
+                  className="all-games-button"
+                  onClick={() => navigateTo("/pages/all-games/index")}
+                >
                   <Text className="all-games-button-text">全部游戏</Text>
                 </View>
               </View>
 
               {plan.ready > 0 && (
-                <View className="daily-review" onClick={() => navigateTo("/pages/training-records/index?book=all")}>
-                  <Text>今日待复习 · {plan.ready} 道</Text><Text>去复习 ›</Text>
+                <View
+                  className="daily-review"
+                  onClick={() => navigateTo("/pages/training-records/index?book=all")}
+                >
+                  <Text>今日待复习 · {plan.ready} 道</Text>
+                  <Text>去复习 ›</Text>
                 </View>
               )}
               {plan.picks.map(({ game, reason }) => (
-                <View key={game.id} className="daily-pick" onClick={() => navigateTo(game.url)}>
+                <View
+                  key={game.id}
+                  className={`daily-pick pick-${game.id}`}
+                  onClick={() => navigateTo(game.url)}
+                >
                   <View>
-                    <Text className="focus-name">{game.title}</Text>
-                    <Text className="focus-copy">{game.skill} · {reason}</Text>
+                    <View
+                      className={
+                        game.id === "mental-math"
+                          ? "pick-icon art-math"
+                          : game.id === "memory-challenge"
+                            ? "pick-icon art-cards"
+                            : `pick-icon art-icons toy-${game.id}`
+                      }
+                    />
+                    <View className="pick-info">
+                      <Text className="focus-name">{game.title}</Text>
+                      <Text className="focus-copy">
+                        {game.skill} · {game.duration} · {reason}
+                      </Text>
+                    </View>
                   </View>
-                  <Text className="daily-duration">{game.duration} ›</Text>
+                  <Text className="daily-duration">开始</Text>
                 </View>
               ))}
               <View className="daily-footer">
                 <Text onClick={() => navigateTo("/pages/training-records/index")}>能力分析 ›</Text>
-                {(recommendedGameId === GAME_GAUNTLET_ID || !plan.picks.length) && recommendedGame && (
-                  <Text onClick={() => navigateTo(recommendedGame.url)}>加练 · {GAME_TITLE_MAP[recommendedGameId]} ›</Text>
-                )}
+                {(recommendedGameId === GAME_GAUNTLET_ID || !plan.picks.length) &&
+                  recommendedGame && (
+                    <Text onClick={() => navigateTo(recommendedGame.url)}>
+                      加练 · {GAME_TITLE_MAP[recommendedGameId]} ›
+                    </Text>
+                  )}
               </View>
             </View>
 
-            <OfficialAccountPublishFeed />
-
             {gauntletGame ? (
               <View className="gauntlet-entry" onClick={() => navigateTo(gauntletGame.url)}>
+                <View className="pick-icon art-cup" />
                 <View className="gauntlet-entry-copy">
                   <Text className="gauntlet-entry-title">游戏大闯关</Text>
-                  <Text className="gauntlet-entry-meta">随机 3 局 · 本轮难度预览 · 退出重新开始</Text>
+                  <Text className="gauntlet-entry-meta">
+                    随机 3 局 · 本轮难度预览 · 退出重新开始
+                  </Text>
                 </View>
                 <View className="gauntlet-entry-action">
                   <Text className="gauntlet-entry-action-text">进入</Text>
@@ -374,40 +419,19 @@ export default function Index() {
               </View>
             ) : null}
 
+            <OfficialAccountPublishFeed />
+            <Text className="overview-subtitle">
+              今天训练 {dashboard.todaySessions} 次 · 近 7 天活跃 {dashboard.activeDaysLast7} 天 ·
+              累计奖励 {dashboard.totalAwardedPoints}
+            </Text>
           </>
         )}
-        <GameList items={searchOpen ? ALL_GAME_ITEMS : HOME_GAME_ITEMS} records={records} query={searchQuery} />
+        <GameList
+          items={searchOpen ? ALL_GAME_ITEMS : HOME_GAME_ITEMS}
+          records={records}
+          query={searchQuery}
+        />
       </View>
-
-      {!searchOpen && isHomeAssetsReady && isFloatingPetReady ? (
-        <View
-          className={`floating-pet ${activePet ? "" : "floating-pet-empty"}`}
-          onClick={navigateToPet}
-          aria-label={activePet ? "宠物饱食度，点击进入宠物页面" : "点击进入宠物页面领养宠物"}
-        >
-          <View className="floating-pet-avatar">
-            <PetSprite
-              skin={activePet?.skin ?? "cat"}
-              assetRef={activePet?.assetRef}
-              size="sm"
-              mood={activePet ? homePetMotion : "idle"}
-              status={activePet?.status}
-            />
-          </View>
-          <View className="floating-pet-info">
-            {activePet ? (
-              <View className="floating-pet-hunger-track">
-                <View
-                  className="floating-pet-hunger-fill"
-                  style={{ width: `${petHungerPercent}%`, backgroundColor: petHungerColor }}
-                />
-              </View>
-            ) : (
-              <Text className="floating-pet-empty-text">领养</Text>
-            )}
-          </View>
-        </View>
-      ) : null}
     </View>
   );
 }

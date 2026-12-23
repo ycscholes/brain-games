@@ -10,30 +10,6 @@ import {
 } from "../../utils/trainingStorage";
 import "./lobby.scss";
 
-const marks: Record<string, string> = {
-  "mental-math": "±",
-  "twenty-four": "24",
-  "digit-span": "123",
-  "memory-challenge": "N−1",
-  "rock-paper-scissors": "✌",
-  "pattern-completion": "…?",
-  "color-trap": "色",
-  "spatial-rotation": "↻",
-  hidato: "1→",
-  "tents-camp": "△",
-  "flip-lights": "☀",
-  "sumplete-grid": "Σ",
-  "traffic-escape": "⇶",
-  "music-theory": "♫",
-  netwalk: "⌘",
-  "loop-line": "◫",
-  "number-order": "✦",
-  "multiple-object-tracking": "◎",
-  "word-scramble": "词",
-  "bird-count": "＋1",
-  "game-gauntlet": "★",
-};
-
 function openPage(url: string) {
   void Taro.navigateTo({ url });
 }
@@ -53,7 +29,7 @@ export default function Lobby() {
         <Text className="lobby-brand">Cici 的脑部锻炼</Text>
         <Button onClick={() => openPage("/pages/training-records/index")}>训练记录 ↗</Button>
       </View>
-      <View className="lobby-hero">
+      <View className="lobby-hero art-meadow">
         <View className="orbit">
           {["cat", "rabbit", "panda"].map((pet) => (
             <Image
@@ -92,7 +68,11 @@ export default function Lobby() {
               className={"tile tile-" + game.category}
               onClick={() => openPage(game.url)}
             >
-              <Text className="tile-mark">{marks[game.id]}</Text>
+              <View
+                className={
+                  game.id === "game-gauntlet" ? "art-cup story-trophy" : `art-icons toy-${game.id}`
+                }
+              />
               <Text className="tile-meta">
                 {game.level} · {game.duration}
               </Text>

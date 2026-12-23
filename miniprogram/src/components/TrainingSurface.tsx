@@ -30,7 +30,7 @@ export function TrainingStart({
 }: StartProps) {
   const game = getGameById(gameId);
   return (
-    <View className="training-sheet training-start">
+    <View className={`training-sheet training-start story-${gameId}`}>
       <View className="training-cover">
         <View className="training-line">
           <Text className="training-tag">{game?.skill}</Text>
@@ -130,7 +130,7 @@ export function TrainingResult({
   }, [gameId, runId, mistakes]);
   const gauntlet = gameId === "game-gauntlet";
   return (
-    <View className="training-sheet training-result">
+    <View className={`training-sheet training-result story-${gameId}`}>
       <View className="training-cover">
         <View className="training-line">
           <Text className="training-tag">{record ? "刷新最高分" : "训练完成"}</Text>

@@ -43,7 +43,9 @@ export const GameList = memo(function GameList({ items, records, query, level }:
             <Text className="game-category-count">{category.games.length} 项</Text>
           </View>
 
-          <View className={category.games.length === 1 ? "game-list game-list-single" : "game-list"}>
+          <View
+            className={category.games.length === 1 ? "game-list game-list-single" : "game-list"}
+          >
             {category.games.map((game) => (
               <View
                 key={game.id}
@@ -51,6 +53,13 @@ export const GameList = memo(function GameList({ items, records, query, level }:
                 onClick={() => openGame(game.url)}
               >
                 <View className="game-copy">
+                  <View
+                    className={
+                      game.id === "game-gauntlet"
+                        ? "art-cup story-trophy"
+                        : `art-icons toy-${game.id}`
+                    }
+                  />
                   <Text className="game-title">{game.title}</Text>
                 </View>
 

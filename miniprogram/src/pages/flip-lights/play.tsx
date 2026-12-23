@@ -46,7 +46,7 @@ export default function FlipLightsPlay() {
     setRun((current) => current && { ...current, payload: next.payload });
   }
   return (
-    <View className="flip-play">
+    <View className="flip-play story-radio">
       <View className="flip-hud">
         <View className="flip-heading">
           <Text>
@@ -54,9 +54,14 @@ export default function FlipLightsPlay() {
           </Text>
           <Text className="flip-goal">熄灭所有灯</Text>
         </View>
+      </View>
+      <View className="flip-console art-radio">
         <View className="flip-stats">
           <View>
-            剩余亮灯<Text className="flip-value">{remaining}</Text>
+            剩余亮灯
+            <Text key={remaining} className="flip-value">
+              {remaining}
+            </Text>
           </View>
           <View>
             目标步数<Text className="flip-value">{level.target}</Text>
@@ -65,8 +70,7 @@ export default function FlipLightsPlay() {
             已用步数<Text className="flip-value">{moves}</Text>
           </View>
         </View>
-      </View>
-      <View className="flip-console">
+
         <View
           className="flip-board"
           style={{ gridTemplateColumns: `repeat(${level.columns}, minmax(0, 1fr))` }}
@@ -80,7 +84,7 @@ export default function FlipLightsPlay() {
                 ariaLabel={`第 ${Math.floor(cell / level.columns) + 1} 行第 ${(cell % level.columns) + 1} 列，${lit ? "亮" : "灭"}${hint === cell ? "，建议点击" : ""}`}
                 onClick={() => press(cell)}
               >
-                <View className="flip-lamp" />
+                <View className={`flip-lamp ${lit ? "art-glow" : "art-glass"}`} />
               </Button>
             );
           })}

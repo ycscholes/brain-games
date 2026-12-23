@@ -37,7 +37,7 @@ export default function MentalMathPlayPanel({
   };
 
   return (
-    <View className="game-screen">
+    <View className="game-screen story-math">
       <View className="top-bar">
         <View className="top-bar-stage">
           <Text className="top-bar-stage-text">
@@ -54,7 +54,7 @@ export default function MentalMathPlayPanel({
         )}
         <View className="top-bar-item">
           <View className="top-bar-icon top-bar-icon-trophy">
-            <Text className="top-bar-icon-text">✅</Text>
+            <Text className="top-bar-icon-text">⭐</Text>
           </View>
           <Text className="top-bar-text">
             {gameMode === "timed" ? `${score} 分` : `${correctCount} 题`}
@@ -79,17 +79,36 @@ export default function MentalMathPlayPanel({
         </View>
       )}
 
+      <View className="art-clouds" />
       <View className="problem-card">
-        <Text className="question-text">{currentProblem.question}</Text>
+        {currentProblem.question.length <= 11 ? (
+          currentProblem.question.split(" ").map((token, index) => (
+            <Text
+              key={index}
+              className={
+                token === "?" ? "cube mystery" : /^\d+$/.test(token) ? "cube art-grain" : "operator"
+              }
+            >
+              {token}
+            </Text>
+          ))
+        ) : (
+          <Text className="question-text">{currentProblem.question}</Text>
+        )}
       </View>
 
       <View className="options-grid">
         {options.map((option) => (
-          <View key={option} className={getOptionClass(option)} onClick={() => onSelect(option)}>
+          <View
+            key={option}
+            className={`art-grain ${getOptionClass(option)}`}
+            onClick={() => onSelect(option)}
+          >
             <Text className="option-text">{option}</Text>
           </View>
         ))}
       </View>
+      <View className="art-hills" />
     </View>
   );
 }
