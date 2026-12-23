@@ -1,5 +1,4 @@
 import Taro from "@tarojs/taro";
-import farmSpeedStrip from "../assets/game-backgrounds/farm-speed-strip.jpg";
 import shape01 from "../assets/shapes/shape_01.svg";
 import shape02 from "../assets/shapes/shape_02.svg";
 import shape03 from "../assets/shapes/shape_03.svg";
@@ -25,7 +24,6 @@ export interface AssetPreloadOptions {
 }
 
 const LOCAL_GAME_IMAGES = [
-  farmSpeedStrip,
   shape01,
   shape02,
   shape03,

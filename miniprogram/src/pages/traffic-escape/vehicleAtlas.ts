@@ -101,7 +101,7 @@ export function getTrafficVehicleAtlasCropStyle(
   const baseX = (slot.column * 100) / (ATLAS_COLUMN_COUNT - 1);
   const baseY = slot.row === "three-cell" ? 100 : 0;
   return {
-    backgroundImage: `url(${imageUrl})`,
+    backgroundImage: imageUrl ? `url(${imageUrl})` : "",
     backgroundPosition: `calc(${baseX}% ${formatCorrection(xCorrection)}) calc(${baseY}% ${formatCorrection(yCorrection)})`,
     backgroundRepeat: "no-repeat",
     backgroundSize: "500% auto",

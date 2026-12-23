@@ -206,10 +206,10 @@ describe("getTrafficVehicleAtlasSlot", () => {
     const atlas = readTrafficVehicleAtlasPng();
     // Interior disks include spokes, backing and rubber; edge antialiasing is excluded.
     ([
-      ["pink-sport", 2, 164, 247, 46],
-      ["offroad-suv", 2, 186, 274, 38],
-      ["camper-rv", 3, 178, 202, 24],
-      ["tanker-truck", 3, 166, 197, 28],
+      ["pink-sport", 2, 184, 269, 40],
+      ["offroad-suv", 2, 206, 286, 38],
+      ["camper-rv", 3, 150, 201, 24],
+      ["tanker-truck", 3, 158, 202, 28],
     ] as const).forEach(([appearance, length, cx, cy, radius]) => {
       const slot = getTrafficVehicleAtlasSlot(appearance, length);
       for (let dy = -radius; dy <= radius; dy += 1) {

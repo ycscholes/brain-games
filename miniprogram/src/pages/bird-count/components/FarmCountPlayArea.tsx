@@ -1,6 +1,6 @@
 import { type CSSProperties } from "react";
-import { Image, View, Text } from "@tarojs/components";
-import farmSpeedStrip from "../../../assets/game-backgrounds/farm-speed-strip.jpg";
+import { View, Text } from "@tarojs/components";
+
 import PetSprite from "../../pet/components/PetSprite";
 import type { PetSpriteMood, PetSpriteSize } from "../../../domain/pet/sprite";
 import type { PetSkin } from "../../../domain/pet/types";
@@ -24,15 +24,15 @@ export type FarmCountPhase =
   | "answering"
   | "feedback";
 
-function FarmBackground() {
-  return (
-    <View className="farm-strip">
-      <Image className="farm-strip-half" src={farmSpeedStrip} mode="scaleToFill" />
-      <Image className="farm-strip-half" src={farmSpeedStrip} mode="scaleToFill" />
-    </View>
-  );
-}
-
+const runnerSlots: Record<PetSkin, number> = {
+  cat: 0,
+  dog: 1,
+  rabbit: 2,
+  bear: 3,
+  panda: 4,
+  gecko: 5,
+  turtle: 6,
+};
 export interface FarmCountPlayAreaProps {
   mode: FarmCountMode;
   phase: FarmCountPhase;
@@ -88,6 +88,7 @@ function getPetDisplayItemForQuestionPet(
 
 function CountPetSprite({
   skin,
+  running = false,
   mood = "idle",
   size = "sm",
   className = "",
@@ -95,10 +96,20 @@ function CountPetSprite({
 }: {
   skin: PetSkin;
   assetRef?: PetAssetRef;
+  running?: boolean;
   mood?: PetSpriteMood;
   size?: PetSpriteSize;
   className?: string;
 }) {
+  if (running && assetRef?.kind === "standard") {
+    const slot = runnerSlots[skin];
+    return (
+      <View
+        className={`farm-runner ${className}`}
+        style={{ backgroundPosition: `${((slot % 4) * 100) / 3}% ${slot >= 4 ? 100 : 0}%` }}
+      />
+    );
+  }
   return (
     <PetSprite
       skin={skin}
@@ -255,6 +266,7 @@ export default function FarmCountPlayArea({
                 skin={speedQuestion.targetSkin}
                 assetRef={speedTargetPetItem?.assetRef}
                 size="sm"
+                running
                 className="target-pet-sprite"
               />
             </View>
@@ -283,9 +295,6 @@ export default function FarmCountPlayArea({
           </View>
           {phase === "loading" ? (
             <View className="scroll-viewport scroll-viewport-loading">
-              <View className="scroll-world scroll-world-paused">
-                <FarmBackground />
-              </View>
               <View className="speed-loading-inline">
                 <View className="speed-loading-dot" />
                 <Text className="speed-loading-inline-text">准备宠物图片</Text>
@@ -297,9 +306,11 @@ export default function FarmCountPlayArea({
                 className="scroll-world"
                 style={{ animationDuration: `${speedQuestion.scrollMs}ms` }}
               >
-                <FarmBackground />
                 <View className="scroll-pet-layer">
-                  {speedQuestion.pets.map((pet) => {
+                  {speedQuestion.pets.map((pet, index) => {
+                    const dense = speedQuestion.pets.length > 13;
+                    const row = index % (dense ? 3 : 2);
+                    const depth = dense ? 19 + row * 30 : 25 + row * 46;
                     const petItem = getPetDisplayItemForQuestionPet(
                       petDisplayPool,
                       pet.petKey,
@@ -311,10 +322,10 @@ export default function FarmCountPlayArea({
                         className={`pet-count-token pet-count-${pet.size} ${pet.mirror ? "pet-count-mirror" : ""} ${pet.petKey === speedQuestion.targetPetKey ? "pet-count-target" : ""}`}
                         style={
                           {
-                            left: `${pet.x}%`,
-                            top: `${pet.y}%`,
+                            left: `${100 - pet.x}%`,
+                            top: `${depth + (pet.y - 60 - pet.lane * 8)}%`,
                             animationDelay: `${pet.delayMs}ms`,
-                            "--pet-count-scale": pet.scale,
+                            "--pet-count-scale": (dense ? 0.69 : 1) * (0.9 + pet.scale * 0.14),
                           } as CSSProperties
                         }
                       >
@@ -323,6 +334,7 @@ export default function FarmCountPlayArea({
                           assetRef={petItem.assetRef}
                           mood={pet.mood}
                           size="xs"
+                          running
                           className="pet-count-sprite"
                         />
                         {phase === "replay" && pet.targetOrder ? (

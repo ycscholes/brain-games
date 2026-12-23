@@ -403,21 +403,20 @@ $ink: #142947;
     background: none;
     border: 0;
     box-shadow: none;
-    margin: 10vh -24px 0;
+    margin: 11vh -24px 0;
     height: 40vh;
   }
   .scroll-viewport:before,
-  .scroll-viewport:after,
-  .farm-strip {
+  .scroll-viewport:after {
     display: none;
   }
   .pet-count-token {
-    width: min(17vh, 162px);
-    height: min(17vh, 162px);
+    width: min(17vh, 212px);
+    height: min(17vh, 212px);
   }
   .pet-count-token .pet-count-sprite {
     flex-shrink: 0;
-    --pet-sprite-size: min(17vh, 162px);
+    --pet-sprite-size: min(17vh, 212px);
   }
   .watch-note {
     @include cream;

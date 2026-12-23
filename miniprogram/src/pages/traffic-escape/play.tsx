@@ -3,6 +3,7 @@ import { Text, View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { resolveTrafficVehicleAtlasUrl } from "../../config/remoteAssets";
+import assetManifest from "../../../config/remote-assets.json";
 import {
   abandonTrafficEscapeRun,
   readTrafficEscapeRun,
@@ -49,10 +50,20 @@ export default function TrafficEscapePlay() {
       void Taro.redirectTo({ url: "/pages/traffic-escape/index" });
   }, [run, runId]);
   useEffect(() => {
+    if (!assetManifest.trafficAtlasPublished) return;
     let active = true;
     void resolveTrafficVehicleAtlasUrl()
       .then((url) => {
-        if (active) setVehicleAtlasUrl(url);
+        if (url)
+          Taro.getImageInfo({
+            src: url,
+            success: () => {
+              if (active) setVehicleAtlasUrl(url);
+            },
+            fail: () => {
+              /* Keep the compact atlas. */
+            },
+          });
       })
       .catch(() => {
         if (active) setVehicleAtlasUrl("");
@@ -182,6 +193,16 @@ export default function TrafficEscapePlay() {
   const renderVehicle = (vehicle: TrafficVehicle) => {
     const selected = vehicle.id === payload.selectedVehicleId;
     const appearance = vehicle.appearance ?? "sport";
+    const overheadColumn =
+      vehicle.length === 3
+        ? appearance === "city-bus" || appearance === "stretch-sedan"
+          ? 3
+          : 4
+        : appearance === "city-taxi"
+          ? 2
+          : appearance === "pink-sport"
+            ? 1
+            : 0;
     const className = getTrafficVehicleAtlasClassName(
       appearance,
       vehicle.length,
@@ -191,7 +212,7 @@ export default function TrafficEscapePlay() {
     return (
       <View
         key={vehicle.id}
-        className={`traffic-vehicle ${vehicleAtlasUrl ? "traffic-vehicle-has-atlas" : ""} ${selected ? "traffic-vehicle-selected" : ""}`}
+        className={`traffic-vehicle traffic-vehicle-has-atlas ${selected ? "traffic-vehicle-selected" : ""}`}
         style={{
           gridColumn: `${vehicle.col + 1} / span ${vehicle.orientation === "horizontal" ? vehicle.length : 1}`,
           gridRow: `${vehicle.row + 1} / span ${vehicle.orientation === "horizontal" ? 1 : vehicle.length}`,
@@ -204,18 +225,24 @@ export default function TrafficEscapePlay() {
           if (updated) setRun(updated);
         }}
       >
-        {vehicleAtlasUrl ? (
+        {vehicle.orientation === "vertical" ? (
           <View
-            className={`traffic-vehicle-atlas-mask ${className}`}
-            style={getTrafficVehicleAtlasMaskStyle(appearance, vehicle.length, vehicleAtlasUrl)}
+            className={`traffic-overhead ${vehicle.length === 2 ? "traffic-overhead-short" : ""}`}
+            style={{ backgroundPosition: `${overheadColumn * 25}% 50%` }}
           />
-        ) : null}
-        {vehicleAtlasUrl ? (
-          <View
-            className={`traffic-vehicle-atlas-viewport ${className}`}
-            style={getTrafficVehicleAtlasCropStyle(appearance, vehicle.length, vehicleAtlasUrl)}
-          />
-        ) : null}
+        ) : (
+          <>
+            {" "}
+            <View
+              className={`traffic-vehicle-atlas-mask ${className}`}
+              style={getTrafficVehicleAtlasMaskStyle(appearance, vehicle.length, vehicleAtlasUrl)}
+            />
+            <View
+              className={`traffic-vehicle-atlas-viewport ${className}`}
+              style={getTrafficVehicleAtlasCropStyle(appearance, vehicle.length, vehicleAtlasUrl)}
+            />
+          </>
+        )}
         {vehicle.isTarget ? <Text className="traffic-vehicle-mark">出</Text> : null}
       </View>
     );

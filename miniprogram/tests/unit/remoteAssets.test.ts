@@ -28,7 +28,7 @@ describe("HTTP remote assets", () => {
       "https://assets.example.test/assets/audio/v1/tap.m4a",
     );
     await expect(resolveTrafficVehicleAtlasUrl()).resolves.toBe(
-      "https://assets.example.test/assets/games/traffic-escape/v8/vehicle-atlas.png",
+      "https://assets.example.test/assets/games/traffic-escape/v9/vehicle-atlas.png",
     );
   });
 
