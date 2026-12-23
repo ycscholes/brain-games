@@ -18,7 +18,7 @@ describe("HTTP remote assets", () => {
   });
 
   test("resolves versioned public assets against the independently configured asset origin", async () => {
-    const { resolveAudioAssetUrl, resolvePetSpriteUrl, resolveTrafficVehicleAtlasUrl } =
+    const { resolveAudioAssetUrl, resolvePetSpriteUrl, getGameAtlasUrls } =
       await import("../../src/config/remoteAssets");
 
     await expect(resolvePetSpriteUrl("cat", "idle")).resolves.toBe(
@@ -27,9 +27,9 @@ describe("HTTP remote assets", () => {
     await expect(resolveAudioAssetUrl("tap")).resolves.toBe(
       "https://assets.example.test/assets/audio/v1/tap.m4a",
     );
-    await expect(resolveTrafficVehicleAtlasUrl()).resolves.toBe(
-      "https://assets.example.test/assets/games/traffic-escape/v9/vehicle-atlas.png",
-    );
+    expect(getGameAtlasUrls("vehicles")).toEqual(["https://assets.example.test/assets/games/traffic-escape/v9/vehicle-atlas.png"]);
+    expect(getGameAtlasUrls("overhead")).toEqual(["https://assets.example.test/assets/games/traffic-escape/v9/overhead.png"]);
+    expect(getGameAtlasUrls("runners")).toEqual(["https://assets.example.test/assets/games/bird-count/v1/runners.png"]);
   });
 
   test("ignores permanent CloudBase URLs cached by the previous asset resolver", async () => {

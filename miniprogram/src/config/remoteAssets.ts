@@ -13,7 +13,13 @@ const AUDIO_ASSET_PATHS = {
   complete: `${AUDIO_ASSET_BASE_PATH}/complete.m4a`,
 } as const;
 
-const TRAFFIC_VEHICLE_ATLAS_PATH = `assets/games/traffic-escape/${remoteAssetManifest.trafficVehicleAssetVersion}/vehicle-atlas.png`;
+const trafficPath = `assets/games/traffic-escape/${remoteAssetManifest.trafficVehicleAssetVersion}`;
+const gameAtlases = {
+  vehicles: `${trafficPath}/vehicle-atlas.png`,
+  overhead: `${trafficPath}/overhead.png`,
+  runners: `assets/games/bird-count/${remoteAssetManifest.farmRunnerAssetVersion}/runners.png`,
+} as const;
+export type GameAtlas = keyof typeof gameAtlases;
 const PET_SPRITE_PATHS: Record<PetSkin, Record<PetSpriteMood, string>> = {
   cat: {
     idle: `${PET_ASSET_BASE_PATH}/cat-idle.png`,
@@ -128,11 +134,11 @@ export async function resolveAudioAssetUrl(
   return resolveAsset(AUDIO_ASSET_PATHS[assetId]);
 }
 
-export async function resolveTrafficVehicleAtlasUrl(
-  options?: ResolveRemoteAssetOptions,
-): Promise<string> {
-  void options;
-  return resolveAsset(TRAFFIC_VEHICLE_ATLAS_PATH);
+export function getGameAtlasUrls(key: GameAtlas): string[] {
+  const path = gameAtlases[key];
+  const primary = resolveAsset(path);
+  const mirror = /^https:\/\//i.test(petFallback) ? petFallback + "/" + path : "";
+  return [...new Set([primary, mirror].filter(Boolean))];
 }
 
 export function resolveCachedPetSpriteUrl(skin: PetSkin, mood: PetSpriteMood): string {

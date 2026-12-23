@@ -141,7 +141,7 @@ npm run assets:check    # 校验 CloudBase 远程图片备份
 1. 遵循 [图片生成与验收流程](docs/superpowers/generation/image-gen-asset-workflow.md)。
 2. 更新 `asset-backups/cloudbase-images/` 下的源文件。
 3. 运行 `npm run assets:check`。
-4. 需要刷新云端副本时运行 `npm run assets:upload`。
+4. 按[阿里云静态图片发布说明](asset-backups/cloudbase-images/README.md)将版本化文件部署到 ECS。旧的 `npm run assets:upload` 仍指向 CloudBase，不能更新当前线上资源。
 
 ## 文档维护
 

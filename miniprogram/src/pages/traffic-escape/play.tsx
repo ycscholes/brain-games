@@ -2,8 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
-import { resolveTrafficVehicleAtlasUrl } from "../../config/remoteAssets";
-import assetManifest from "../../../config/remote-assets.json";
+import { useGameAtlas } from "../../hooks/useGameAtlas";
 import {
   abandonTrafficEscapeRun,
   readTrafficEscapeRun,
@@ -43,35 +42,13 @@ export default function TrafficEscapePlay() {
   const allowSettledRef = useRef(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [feedback, setFeedback] = useState("红车驶向右侧出口。先腾出它前方的车道。");
-  const [vehicleAtlasUrl, setVehicleAtlasUrl] = useState("");
+  const vehicleAtlasUrl = useGameAtlas("vehicles");
+  const overheadUrl = useGameAtlas("overhead");
 
   useEffect(() => {
     if (shouldRedirectInvalidGameRun(runId, run?.status, allowSettledRef.current))
       void Taro.redirectTo({ url: "/pages/traffic-escape/index" });
   }, [run, runId]);
-  useEffect(() => {
-    if (!assetManifest.trafficAtlasPublished) return;
-    let active = true;
-    void resolveTrafficVehicleAtlasUrl()
-      .then((url) => {
-        if (url)
-          Taro.getImageInfo({
-            src: url,
-            success: () => {
-              if (active) setVehicleAtlasUrl(url);
-            },
-            fail: () => {
-              /* Keep the compact atlas. */
-            },
-          });
-      })
-      .catch(() => {
-        if (active) setVehicleAtlasUrl("");
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
   const runStartedAt = run?.payload.startedAt;
   const runStatus = run?.status;
 
@@ -228,11 +205,13 @@ export default function TrafficEscapePlay() {
         {vehicle.orientation === "vertical" ? (
           <View
             className={`traffic-overhead ${vehicle.length === 2 ? "traffic-overhead-short" : ""}`}
-            style={{ backgroundPosition: `${overheadColumn * 25}% 50%` }}
+            style={{
+              backgroundImage: overheadUrl ? `url(${overheadUrl})` : "",
+              backgroundPosition: `${overheadColumn * 25}% 50%`,
+            }}
           />
         ) : (
           <>
-            {" "}
             <View
               className={`traffic-vehicle-atlas-mask ${className}`}
               style={getTrafficVehicleAtlasMaskStyle(appearance, vehicle.length, vehicleAtlasUrl)}

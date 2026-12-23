@@ -1,5 +1,6 @@
 import { type CSSProperties } from "react";
 import { View, Text } from "@tarojs/components";
+import { useGameAtlas } from "../../../hooks/useGameAtlas";
 
 import PetSprite from "../../pet/components/PetSprite";
 import type { PetSpriteMood, PetSpriteSize } from "../../../domain/pet/sprite";
@@ -88,7 +89,7 @@ function getPetDisplayItemForQuestionPet(
 
 function CountPetSprite({
   skin,
-  running = false,
+  runningUrl,
   mood = "idle",
   size = "sm",
   className = "",
@@ -96,17 +97,20 @@ function CountPetSprite({
 }: {
   skin: PetSkin;
   assetRef?: PetAssetRef;
-  running?: boolean;
+  runningUrl?: string;
   mood?: PetSpriteMood;
   size?: PetSpriteSize;
   className?: string;
 }) {
-  if (running && assetRef?.kind === "standard") {
+  if (runningUrl !== undefined && assetRef?.kind === "standard") {
     const slot = runnerSlots[skin];
     return (
       <View
         className={`farm-runner ${className}`}
-        style={{ backgroundPosition: `${((slot % 4) * 100) / 3}% ${slot >= 4 ? 100 : 0}%` }}
+        style={{
+          backgroundImage: runningUrl ? `url(${runningUrl})` : "",
+          backgroundPosition: `${((slot % 4) * 100) / 3}% ${slot >= 4 ? 100 : 0}%`,
+        }}
       />
     );
   }
@@ -146,6 +150,7 @@ export default function FarmCountPlayArea({
   loadProgress,
   onAnswer,
 }: FarmCountPlayAreaProps) {
+  const runnerUrl = useGameAtlas(mode === "yard" ? null : "runners");
   const lastResult = mode === "yard" ? lastYardResult : lastSpeedResult;
   const speedTargetPetItem = speedQuestion
     ? getPetDisplayItemForQuestionPet(
@@ -266,7 +271,7 @@ export default function FarmCountPlayArea({
                 skin={speedQuestion.targetSkin}
                 assetRef={speedTargetPetItem?.assetRef}
                 size="sm"
-                running
+                runningUrl={runnerUrl}
                 className="target-pet-sprite"
               />
             </View>
@@ -334,7 +339,7 @@ export default function FarmCountPlayArea({
                           assetRef={petItem.assetRef}
                           mood={pet.mood}
                           size="xs"
-                          running
+                          runningUrl={runnerUrl}
                           className="pet-count-sprite"
                         />
                         {phase === "replay" && pet.targetOrder ? (

@@ -48,7 +48,12 @@ TRAFFIC_VEHICLE_ASSET_VERSION="$(
   node -e 'const manifest = require(process.argv[1]); process.stdout.write(manifest.trafficVehicleAssetVersion)' "$ASSET_MANIFEST"
 )"
 
+FARM_RUNNER_ASSET_VERSION="$(node -e 'process.stdout.write(require(process.argv[1]).farmRunnerAssetVersion)' "$ASSET_MANIFEST")"
+
 required_files=(
+  "games/traffic-escape/vehicle-atlas.png"
+  "games/traffic-escape/overhead.png"
+  "games/bird-count/$FARM_RUNNER_ASSET_VERSION/runners.png"
   "pets/cat-idle.png"
   "pets/cat-feed.png"
   "pets/cat-cuddle.png"
