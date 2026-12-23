@@ -1,3 +1,5 @@
+> 历史记录。本文的环境、发布命令和云端路径已过期。当前操作以[阿里云 ECS 发布说明](../../../asset-backups/aliyun-images/README.md)为准。
+
 # 微信云开发迁出设计
 
 日期：2026-10-07。状态：用户已确认推荐方案、AI 未配置时不扣费且禁用新生成，以及导出环境。
@@ -8,7 +10,7 @@
 
 ## 已核查的现状
 
-- 开发和生产配置均使用 `brain-game-6gtx0hei4de22731`，导出前等待用户确认。
+- 开发和生产配置均使用 `<legacy-env-id>`，导出前等待用户确认。
 - 用户快照保存在 `xiaoyuyuan_user_snapshots`；宠物系统使用 `custom_pet_jobs`、`custom_pet_entitlements`、`custom_pet_assets`。需要枚举实际云端集合，不能只导出代码中这四项。
 - 云函数涉及 login、getUserData、syncUserData、customPetApi、customPetWorker、customPetRecovery、customPetImageGenerator。
 - 前端不仅有 callFunction，还依赖 uploadFile、deleteFile、临时 URL、公共 CDN URL 和云环境启用判断。

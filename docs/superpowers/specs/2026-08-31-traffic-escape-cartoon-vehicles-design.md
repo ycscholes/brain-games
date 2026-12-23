@@ -1,3 +1,5 @@
+> 历史记录。本文的环境、发布命令和云端路径已过期。当前操作以[阿里云 ECS 发布说明](../../../asset-backups/aliyun-images/README.md)为准。
+
 # 车阵突围卡通车辆素材设计
 
 ## 目标
@@ -11,7 +13,7 @@
 ## 资源方案
 
 - 生成一张透明背景 PNG 精灵图，包含 target、amber、cyan、violet、lime、coral 六种跑车。
-- 资源保存到 `asset-backups/cloudbase-images/assets/games/traffic-escape/`，通过项目的 CloudBase 资源流程上传并使用远程路径。
+- 资源保存到 `asset-backups/aliyun-images/assets/games/traffic-escape/`，通过项目的 CloudBase 资源流程上传并使用远程路径。
 - UI 通过车辆颜色映射为精灵图位置；横向车辆显示原始朝向，竖向车辆旋转 90 度。
 - 图片未就绪或加载失败时，车辆继续显示现有 CSS 纯色车身，保障可玩性。
 

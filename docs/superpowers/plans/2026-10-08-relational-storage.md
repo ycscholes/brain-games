@@ -1,3 +1,5 @@
+> 历史记录。本文的环境、发布命令和云端路径已过期。当前操作以[阿里云 ECS 发布说明](../../../asset-backups/aliyun-images/README.md)为准。
+
 # PostgreSQL 关系型存储 Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
@@ -97,7 +99,7 @@
 
 ### Task 5: 小程序适配、真实本地切换与最终验收
 
-**Files:** Modify `miniprogram/src/pages/settings/index.tsx`, `miniprogram/src/pages/pet/README.md`, `miniprogram/src/services/user-data/cloud/cloudFunctionsClient.ts`（仅接口兼容确有需要时）, `miniprogram/tests/unit/` 对应现有接口测试、`docs/backend-migration.md`；Create `docs/relational-storage-acceptance.md`。不复制共享文档到 miniprogram。
+**Files:** Modify `miniprogram/src/pages/settings/index.tsx`, `miniprogram/src/pages/pet/README.md`, `miniprogram/src/services/user-data/cloud/backendHttpClient.ts`（仅接口兼容确有需要时）, `miniprogram/tests/unit/` 对应现有接口测试、`docs/backend-migration.md`；Create `docs/relational-storage-acceptance.md`。不复制共享文档到 miniprogram。
 
 **Interfaces:** Consumes Tasks 1–4 HTTP 契约和 CLI；生产/开发身份隔离及配置不变，修正文案不改游戏行为。验收文档只记录脱敏结果和证据文件路径。
 

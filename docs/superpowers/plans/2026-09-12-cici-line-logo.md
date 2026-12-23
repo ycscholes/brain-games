@@ -1,3 +1,5 @@
+> 历史记录。本文的环境、发布命令和云端路径已过期。当前操作以[阿里云 ECS 发布说明](../../../asset-backups/aliyun-images/README.md)为准。
+
 # Cici Line Logo Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
@@ -12,12 +14,12 @@
 
 ## File Map
 
-- Create: `asset-backups/cloudbase-images/app-icons/cici-line-logo-a1-v1.png` — symmetric overhead dumbbell candidate.
-- Create: `asset-backups/cloudbase-images/app-icons/cici-line-logo-a2-v1.png` — dynamic single-arm curl candidate.
-- Create: `asset-backups/cloudbase-images/app-icons/cici-line-logo-b1-v1.png` — brain-and-puzzle candidate.
-- Create: `asset-backups/cloudbase-images/app-icons/cici-line-logo-b2-v1.png` — brain-path-and-spark candidate.
-- Create: `asset-backups/cloudbase-images/app-icons/cici-line-logo-c1-v1.png` — infinite neural-loop candidate.
-- Create: `asset-backups/cloudbase-images/app-icons/cici-line-logo-c2-v1.png` — growth-loop candidate.
+- Create: `asset-backups/aliyun-images/app-icons/cici-line-logo-a1-v1.png` — symmetric overhead dumbbell candidate.
+- Create: `asset-backups/aliyun-images/app-icons/cici-line-logo-a2-v1.png` — dynamic single-arm curl candidate.
+- Create: `asset-backups/aliyun-images/app-icons/cici-line-logo-b1-v1.png` — brain-and-puzzle candidate.
+- Create: `asset-backups/aliyun-images/app-icons/cici-line-logo-b2-v1.png` — brain-path-and-spark candidate.
+- Create: `asset-backups/aliyun-images/app-icons/cici-line-logo-c1-v1.png` — infinite neural-loop candidate.
+- Create: `asset-backups/aliyun-images/app-icons/cici-line-logo-c2-v1.png` — growth-loop candidate.
 - Create: `docs/superpowers/generation/cici-line-logo-v1-preview.png` — six-image visual QA contact sheet.
 
 ### Task 1: Generate the A candidates
@@ -69,8 +71,8 @@ Copy the outputs to the two exact C paths in the file map.
 Run:
 
 ```bash
-file asset-backups/cloudbase-images/app-icons/cici-line-logo-*-v1.png
-identify asset-backups/cloudbase-images/app-icons/cici-line-logo-*-v1.png
+file asset-backups/aliyun-images/app-icons/cici-line-logo-*-v1.png
+identify asset-backups/aliyun-images/app-icons/cici-line-logo-*-v1.png
 ```
 
 Expected: exactly six valid PNG images, each 1024×1024.
@@ -105,12 +107,12 @@ Run `git status --short` and confirm only the six Logo masters, the preview, and
 
 ```bash
 git add \
-  asset-backups/cloudbase-images/app-icons/cici-line-logo-a1-v1.png \
-  asset-backups/cloudbase-images/app-icons/cici-line-logo-a2-v1.png \
-  asset-backups/cloudbase-images/app-icons/cici-line-logo-b1-v1.png \
-  asset-backups/cloudbase-images/app-icons/cici-line-logo-b2-v1.png \
-  asset-backups/cloudbase-images/app-icons/cici-line-logo-c1-v1.png \
-  asset-backups/cloudbase-images/app-icons/cici-line-logo-c2-v1.png \
+  asset-backups/aliyun-images/app-icons/cici-line-logo-a1-v1.png \
+  asset-backups/aliyun-images/app-icons/cici-line-logo-a2-v1.png \
+  asset-backups/aliyun-images/app-icons/cici-line-logo-b1-v1.png \
+  asset-backups/aliyun-images/app-icons/cici-line-logo-b2-v1.png \
+  asset-backups/aliyun-images/app-icons/cici-line-logo-c1-v1.png \
+  asset-backups/aliyun-images/app-icons/cici-line-logo-c2-v1.png \
   docs/superpowers/generation/cici-line-logo-v1-preview.png \
   docs/superpowers/plans/2026-09-12-cici-line-logo.md
 ```

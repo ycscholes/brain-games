@@ -1,3 +1,5 @@
+> 历史记录。本文的环境、发布命令和云端路径已过期。当前操作以[阿里云 ECS 发布说明](../../../asset-backups/aliyun-images/README.md)为准。
+
 # FastAPI 后端迁移实施计划
 
 > **For agentic workers:** 使用 superpowers:subagent-driven-development，编码模型固定 GPT-6-Luna xhigh；当前模型完成各阶段审核与最终验收。用户已确认设计和环境，不再重复申请普通操作许可。
@@ -13,14 +15,14 @@
 - 工作目录使用项目主检出目录；普通分支 codex/fastapi-backend-migration，禁止 worktree。
 - 不碰已有未跟踪 app icon 和 output/official-account 两个目录。
 - 编码、脚本和测试由指定 Luna 模型编写；当前模型只写计划、审核、执行验证和备份命令。
-- 原环境 brain-game-6gtx0hei4de22731 只读，禁止部署、删除或清空。
+- 原环境 <legacy-env-id> 只读，禁止部署、删除或清空。
 - 原始用户数据与备份必须 Git 忽略，不能输出完整文档或凭据到聊天。
 - 先写覆盖真实失败风险的测试，验证失败，再实现；每阶段验证通过后按文件清单提交。
 - 当前模型验收而非重复委派审核，遵循用户模型分工。
 
 ## Task 1：完整只读导出工具与真实备份
 
-Files: scripts/export-cloudbase.mjs、scripts/verify-cloudbase-backup.mjs、.gitignore、tests/unit/cloudbaseBackup.test.js、docs/backend-migration.md。
+Files: legacy/export-cloudbase.mjs、legacy/verify-cloudbase-backup.mjs、.gitignore、tests/unit/cloudbaseBackup.test.js、docs/backend-migration.md。
 
 - [x] 测试分页、多集合、资源路径安全、失败不报成功、哈希校验和重复导出。
 - [x] 使用已安装 tcb 的 --help 和 SDK/CLI 实现枚举所有集合，逐页读取全部文档并比较前后数量；保留 _id 和 OPENID。
@@ -53,7 +55,7 @@ Files: backend/app/{files,custom_pets,worker,ai_provider}.py、backend/tests/tes
 
 ## Task 4：前端全面切换 HTTP
 
-Files: src/config/{backend,remoteAssets}.ts、config/index.ts、.env.example、src/services/user-data/cloud/cloudFunctionsClient.ts、src/services/user-data/sync/userDataSyncService.ts、src/services/custom-pet/customPetService.ts、src/types/、相关 tests/unit。
+Files: src/config/{backend,remoteAssets}.ts、config/index.ts、.env.example、src/services/user-data/cloud/backendHttpClient.ts、src/services/user-data/sync/userDataSyncService.ts、src/services/custom-pet/customPetService.ts、src/types/、相关 tests/unit。
 
 - [x] API 和资源 base URL 配置与类型声明；Taro.login/request/uploadFile 客户端处理认证、超时、错误及 token 失效。
 - [x] 保留现有 repository 返回契约，同步启用依据 API 配置而非云环境，服务失败不清空本地数据。

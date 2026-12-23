@@ -1,3 +1,5 @@
+> 历史记录。本文的环境、发布命令和云端路径已过期。当前操作以[阿里云 ECS 发布说明](../../../asset-backups/aliyun-images/README.md)为准。
+
 # Repository Architecture Cleanup Design
 
 ## 1. Goal
@@ -112,7 +114,7 @@ Tracked deletions:
 
 - unused `src/hooks/useAudioFeedback.ts`;
 - unreferenced `scripts/fixtures/custom-pet-user-reference-dog.jpg`, including its unnecessary EXIF-bearing test material;
-- unreferenced `asset-backups/cloudbase-images/pets/food-steak.png`;
+- unreferenced `asset-backups/aliyun-images/pets/food-steak.png`;
 - obsolete pose reference sheets after removing the matching asset-check entry;
 - unused app-icon design variants while retaining the two selected app icons;
 - non-runtime `pet-sheet-preview.png` after removing the matching asset-check entry;

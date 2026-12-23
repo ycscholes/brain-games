@@ -1,6 +1,6 @@
 # 验证与题库认证
 
-> 目录约定：小程序工程位于 `miniprogram/`；本文的 `src/`、`tests/`、`config/`、`package.json` 和题库生成脚本路径以该目录为基准，所有 npm 命令先在仓库根目录执行 `cd miniprogram`。`docs/`、`asset-backups/`、`cloudfunctions/` 及共享 `scripts/` 位于仓库根目录；历史记录中的路径按记录时的布局理解。
+> 目录约定：小程序工程位于 `miniprogram/`；本文的 `src/`、`tests/`、`config/`、`package.json` 和题库生成脚本路径以该目录为基准，所有 npm 命令先在仓库根目录执行 `cd miniprogram`。`docs/`、`asset-backups/`、`legacy/` 及共享 `scripts/` 位于仓库根目录；历史记录中的路径按记录时的布局理解。
 
 本文记录仓库当前可审查的验证命令、认证触发条件和证据边界。命令的实际定义以 `package.json` 为准。
 
@@ -23,7 +23,7 @@
 7. `npm run secrets:check`
 8. `git diff --check`
 
-该聚合命令**不会**运行 `npm run test:puzzle-certification`，也不会执行 `npm run build:weapp`、素材上传、音频上传、云函数部署或其他部署动作。它是提交前的本地代码与资源检查，不等同于线上或设备验收。
+该聚合命令**不会**运行 `npm run test:puzzle-certification`，也不会执行 `npm run build:weapp`、素材上传、音频上传、阿里云 ECS 服务部署或其他部署动作。它是提交前的本地代码与资源检查，不等同于线上或设备验收。
 
 ## 车阵突围题库认证
 
@@ -54,3 +54,7 @@ README 中的 [架构指南](architecture.md)是当前仓库的长期架构入�
 文件和本地/线上证据边界。游戏模块新增或迁移时，同时参考
 [game-module contract](game-module-contract.md) 与
 [积分系统](points-economy.md)。
+
+## 阿里云静态资源验证
+
+在 `miniprogram/` 执行 `npm run assets:verify` 与 `npm run audio:verify`，通过 Workbench 只读比对 ECS 文件。与本地检查分开执行，详见[阿里云发布说明](../asset-backups/aliyun-images/README.md)。

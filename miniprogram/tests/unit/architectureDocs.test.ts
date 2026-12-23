@@ -17,7 +17,7 @@ test("architecture guide covers the target boundaries", () => {
     "addPointsToPet()",
     "versioned",
     "generated",
-    "CloudBase",
+    "Alibaba Cloud",
     "npm run test:puzzle-certification",
   ]) {
     expect(architecture).toContain(phrase);

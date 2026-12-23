@@ -48,7 +48,7 @@ Cici的脑部锻炼是一个基于 Taro 和 React 的跨端脑力训练项目，
 - SCSS、Tailwind CSS、weapp-tailwindcss
 - Jest
 - FastAPI、PostgreSQL JSONB 和独立持久任务 worker
-- CloudBase 导出仅用于迁移与恢复；保留的旧云函数不参与小程序运行
+- 线上环境使用阿里云 ECS、FastAPI、独立 worker、PostgreSQL 和 Nginx
 - 腾讯 AIArt 图生图（AI 自定义宠物）
 
 运行环境要求 Node.js 22，版本记录在 `miniprogram/.nvmrc`。
@@ -62,8 +62,8 @@ miniprogram/src/pages/        Taro 路由入口、游戏实现及对应说明
 miniprogram/src/services/     本地数据仓库、事件通知和 HTTP 云同步
 miniprogram/config/           小程序构建配置与远程素材清单
 miniprogram/tests/            小程序单元测试与题库认证
-cloudfunctions/               保留的旧实现，供迁移回滚参考
-scripts/                      仓库级检查、素材及 CloudBase 迁移工具
+legacy/                       历史快照工具与旧实现，仅供恢复及兼容测试
+scripts/                      仓库级检查和阿里云资源发布工具
 docs/                         长期维护的全局规则和候选池
 asset-backups/                远程图片与音频的 Git 源文件备份
 compose.yaml                  后端部署配置（从仓库根目录执行）
@@ -105,14 +105,14 @@ npm run typecheck       # TypeScript 类型检查
 npm test                # 默认快速确定性测试（排除认证套件）
 npm run test:puzzle-certification # 车阵突围完整题库认证（按触发条件运行）
 npm run verify          # 快速测试、类型、lint、素材、音频、密钥与 diff 检查
-npm run assets:check    # 校验 CloudBase 远程图片备份
+npm run assets:check    # 检查阿里云图片源文件
 ```
 
 小程序输出到 `miniprogram/dist/`。网页生产构建输出到 `miniprogram/dist-web/games/`，将该目录发布到 HTTPS 站点的 `/games/`，保留目录层级。官网 `website/index.html` 已链接到游戏大厅。使用哈希路由，刷新子页面时服务器只需提供 `/games/index.html` 及其静态资源。
 
 网页大厅位于 `miniprogram/src/pages/index/index.h5.tsx`，与小程序共用游戏目录、对局和结算逻辑。生产网页使用浏览器本地存储，按来源隔离，未启用微信登录、跨端同步或自动背景音乐。素材从同源 `/assets/` 加载，版本见 `miniprogram/config/remote-assets.json`。本地预览时以 `miniprogram/dist-web/` 为网站根目录，将宠物、车辆图集和音效分别映射到 `/assets/v1/pets/`、`/assets/games/traffic-escape/v8/`、`/assets/audio/v1/`。发布时仅上传 `games/`，沿用源站现有素材。
 
-旧 CloudBase 部署脚本保留为迁移前版本的历史材料；新客户端运行不依赖 `wx.cloud`。
+生产静态资源由阿里云 ECS 上的 Nginx 提供。历史导出工具只用于迁移恢复。
 
 宠物素材使用 `miniprogram/config/remote-assets.json` 中的版本化目录。替换图片时应提升版本号并上传到新目录，不要覆盖线上同一路径文件，以避免 CDN 和客户端继续使用旧缓存。
 
@@ -134,14 +134,14 @@ npm run assets:check    # 校验 CloudBase 远程图片备份
 
 ## 远程图片
 
-会显著增加小程序包体的宠物、食物和复用图片源文件存放在 `asset-backups/cloudbase-images/`，运行时通过 `miniprogram/src/config/remoteAssets.ts` 请求后端的版本化 `/assets/` 路径。`assets:check` 检查仓库副本；本地检查不会上传或发布素材。
+会显著增加小程序包体的宠物、食物和复用图片源文件存放在 `asset-backups/aliyun-images/`，运行时通过 `miniprogram/src/config/remoteAssets.ts` 请求后端的版本化 `/assets/` 路径。`assets:check` 检查仓库副本；本地检查不会上传或发布素材。
 
 新增或替换图片时：
 
 1. 遵循 [图片生成与验收流程](docs/superpowers/generation/image-gen-asset-workflow.md)。
-2. 更新 `asset-backups/cloudbase-images/` 下的源文件。
+2. 更新 `asset-backups/aliyun-images/` 下的源文件。
 3. 运行 `npm run assets:check`。
-4. 按[阿里云静态图片发布说明](asset-backups/cloudbase-images/README.md)将版本化文件部署到 ECS。旧的 `npm run assets:upload` 仍指向 CloudBase，不能更新当前线上资源。
+4. 按[阿里云静态图片发布说明](asset-backups/aliyun-images/README.md)将版本化文件部署到 ECS。使用 `npm run assets:upload -- --dry-run` 预览，并用 `npm run assets:verify` 核验线上文件。
 
 ## 文档维护
 

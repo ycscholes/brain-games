@@ -42,7 +42,7 @@
 
 ## 图片与远程素材
 
-宠物和食物图片按 `config/remote-assets.json` 中的版本路径，通过配置的 HTTP 素材地址加载；本地后端从 `DATA_DIR/storage/` 提供这些公开素材。仓库源文件存放在 `asset-backups/cloudbase-images/`，该目录是备份，不是运行时素材来源。
+宠物和食物图片按 `config/remote-assets.json` 中的版本路径，通过配置的 HTTP 素材地址加载；本地后端从 `DATA_DIR/storage/` 提供这些公开素材。仓库源文件存放在 `asset-backups/aliyun-images/`，该目录是备份，不是运行时素材来源。
 
 `PetSprite` 对标准宠物素材使用版本化 HTTP 地址；后端为公开素材设置一年期 immutable 缓存，因此替换素材必须使用新版本路径。自定义宠物素材使用已认证 API 返回的短期签名 URL，客户端按有效期缓存并在过期后刷新。图片加载失败时按重试间隔重新加载，超过次数后保留固定尺寸占位，不回退到本地宠物图片或 emoji，以避免增加小程序包体。
 
@@ -52,11 +52,7 @@
 
 标准宠物与食物素材使用 `TARO_ASSET_BASE_URL` 和清单中的版本化 HTTP 路径。私有自定义宠物图片由后端返回短期签名 URL；客户端按服务端 `maxAge` 提前一分钟刷新缓存（最多缓存 50 分钟），图片加载失败时重新请求地址。
 
-生成素材时遵循[图片生成与验收流程](../../../../docs/superpowers/generation/image-gen-asset-workflow.md)中的生成和图像检查要求；该文档里的 CloudBase 存储步骤只适用于旧版部署。当前后端通过 `/assets/{path}` 查找 `storage_objects` 索引，并读取 `DATA_DIR/storage/objects/` 下的文件。本仓库没有面向当前 FastAPI 素材存储的发布命令。
-
-### 旧版 CloudBase 素材工具
-
-`npm run assets:check` 和 `npm run assets:upload` 只检查仓库中的 CloudBase 备份素材并上传到 CloudBase Storage。它们仅用于维护旧版 CloudBase 部署，不会更新当前 HTTP 后端素材；不要将其作为当前版本的素材替换步骤。
+生成素材时遵循[图片生成与验收流程](../../../../docs/superpowers/generation/image-gen-asset-workflow.md)。生产环境的公开图片由阿里云 ECS 的 Nginx 提供，按[阿里云资源发布说明](../../../../asset-backups/aliyun-images/README.md)检查、上传和验收。自定义宠物源照片与个人图片继续通过 FastAPI 授权访问。
 
 ## 积分与同步
 
@@ -77,32 +73,3 @@
 - `tests/unit/remoteAssets.test.ts`：远程地址解析。
 - `tests/unit/customPetService.test.ts`：私有图片 URL 缓存。
 - `tests/unit/customPetDomain.test.js`：任务状态和错误分类。
-
-### 历史 CloudBase 生图云函数验收
-
-> **历史 CloudBase 流程示例：**下面的 `wx.cloud.callFunction` 只用于理解旧云函数 `customPetImageGenerator`，不是当前 FastAPI 后端的调用方式。迁移后的 API、独立 worker 和备份切换流程见[后端迁移说明](../../../../docs/backend-migration.md)；外部生图接口必须遵守[AI provider contract](../../../../backend/AI_PROVIDER_CONTRACT.md)。
-
-仅在维护旧 CloudBase 部署时，可单独验证 `customPetImageGenerator`：
-
-```js
-wx.cloud.callFunction({
-  name: "customPetImageGenerator",
-  data: {
-    prompt: "一只可爱的猫咪在阳光下玩耍",
-    referenceImageUrl: "https://example.com/source.jpg",
-    poseImageUrl: "https://example.com/pose-sheet.png",
-  },
-  success: (res) => {
-    const result = res.result;
-    if (result.success) {
-      console.log("图片URL:", result.imageUrl);
-      console.log("优化后的提示词:", result.revised_prompt);
-      console.log("注意: 图片URL有效期为24小时");
-    } else {
-      console.error("生成失败:", result.code, result.message);
-    }
-  },
-});
-```
-
-旧版 CloudBase 流程不会直接保存这个 24 小时 URL；历史 `customPetWorker` 会下载该 URL、透明化处理，并上传到用户私有 CloudBase Storage 路径后再进入预览/领养流程。当前 FastAPI 后端使用独立 worker 和本地文件存储，详见[后端迁移说明](../../../../docs/backend-migration.md)。

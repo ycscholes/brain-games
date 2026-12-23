@@ -78,10 +78,18 @@ codex MCP 提供了一个工具 `codex`，用于执行 AI 辅助的编码任务�
 - 工作目录：确保 cd 参数指向正确且存在的目录
 - 错误处理：检查返回值的 success 字段，处理可能的错误
 
+## Alibaba Cloud deployment and public assets
+
+- Production runs on Alibaba Cloud ECS with FastAPI, a worker, PostgreSQL and Nginx. Use the existing HTTP API and versioned HTTPS paths under `/assets/`. Never use legacy deployment instructions or restore old cloud function settings.
+- Store public image and audio sources in `asset-backups/aliyun-images/` and `asset-backups/aliyun-audio/`. Keep private user files out of public storage. Do not bundle new reusable asset packs under `src/assets/` without an explicit request.
+- Update `miniprogram/config/remote-assets.json` before changing published content. Run `npm run assets:check` or `npm run audio:check` from `miniprogram/`. Preview with `npm run assets:upload -- --dry-run` or the audio equivalent.
+- For an authorized release, follow `asset-backups/aliyun-images/README.md`. Use Workbench with the intended ECS region and instance. Verify with `npm run assets:verify` or `npm run audio:verify`, then check HTTPS and the client. If access fails, report the blocker and keep the same provider.
+- `legacy/` and dated plans are migration evidence only. They do not define current deployment workflows.
+
 ## Repository Layout
 
 - `backend/` and `miniprogram/` are sibling projects in this repository.
 - Run all small-program npm commands from `miniprogram/`; its source, tests, config, environment files and WeChat project config live there.
-- Shared docs, asset backups, legacy cloudfunctions and repository scripts remain at the repository root. Traffic Escape generator scripts live in `miniprogram/scripts/`.
+- Shared docs, asset backups, legacy migration archives and repository scripts remain at the repository root. Traffic Escape generator scripts live in `miniprogram/scripts/`.
 - Import `miniprogram/` in WeChat Developer Tools; build output is `miniprogram/dist/`.
 - Use ordinary branches in this checkout, not Git worktrees.

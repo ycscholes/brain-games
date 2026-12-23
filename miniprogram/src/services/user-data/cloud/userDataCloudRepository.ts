@@ -1,6 +1,6 @@
 import { saveCloudSyncMeta } from "../local/cloudSyncMetaStore";
 import type { UserCloudSnapshot } from "../types";
-import { callGetUserDataFunction, callLoginFunction, callSyncUserDataFunction } from "./cloudFunctionsClient";
+import { callGetUserDataFunction, callLoginFunction, callSyncUserDataFunction } from "./backendHttpClient";
 
 export const userDataCloudRepository = {
   async ensureIdentity() {

@@ -1,3 +1,5 @@
+> 历史记录。本文的环境、发布命令和云端路径已过期。当前操作以[阿里云 ECS 发布说明](../../../asset-backups/aliyun-images/README.md)为准。
+
 # 游戏音效与点击反馈 Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
@@ -39,10 +41,10 @@
 ### Task 3: Versioned assets and audit trail
 
 **Files:**
-- Create: `asset-backups/cloudbase-audio/v1/*.m4a`
-- Create: `asset-backups/cloudbase-audio/README.md`
+- Create: `asset-backups/aliyun-audio/v1/*.m4a`
+- Create: `asset-backups/aliyun-audio/README.md`
 - Create: `docs/third-party-audio.md`
-- Create: `scripts/sync-cloudbase-audio.sh`
+- Create: `scripts/aliyun-assets.mjs`
 - Modify: `package.json`
 
 - [ ] Add one 96kbps background loop and four original short AAC/M4A cues, preserving the source and conversion metadata outside the app bundle.
@@ -68,5 +70,5 @@
 - Modify: affected unit tests and documentation
 
 - [ ] Run `npm test`, `npm run typecheck`, `npm run lint`, `npm run build:weapp`, and `npm run audio:check`.
-- [ ] Run `npm run audio:upload` only when CloudBase credentials are available; otherwise report the exact missing prerequisite.
+历史发布步骤已停用，见本文开头的阿里云发布说明。
 - [ ] Stage only audio-feedback files and commit with a feature-scoped message.

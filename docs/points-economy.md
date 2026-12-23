@@ -1,6 +1,6 @@
 # 积分系统设计文档
 
-> 目录约定：小程序工程位于 `miniprogram/`；本文的 `src/`、`tests/`、`config/`、`package.json` 和题库生成脚本路径以该目录为基准，所有 npm 命令先在仓库根目录执行 `cd miniprogram`。`docs/`、`asset-backups/`、`cloudfunctions/` 及共享 `scripts/` 位于仓库根目录；历史记录中的路径按记录时的布局理解。
+> 目录约定：小程序工程位于 `miniprogram/`；本文的 `src/`、`tests/`、`config/`、`package.json` 和题库生成脚本路径以该目录为基准，所有 npm 命令先在仓库根目录执行 `cd miniprogram`。`docs/`、`asset-backups/`、`legacy/` 及共享 `scripts/` 位于仓库根目录；历史记录中的路径按记录时的布局理解。
 
 ## 概述
 
@@ -278,7 +278,7 @@ export const HOURS_AFTER_ZERO_BEFORE_DEATH = 24;
 | 积分转换率/难度倍率 | `src/utils/trainingStorage.ts` | `getAwardedPoints()`, `TrainingDifficulty` |
 | 积分获取/消费 | `src/utils/petStorage.ts` | `addPointsToPet()`, `adoptPet()`, `feedPet()` |
 | 领养/食物定价 | `src/pages/pet/types.ts` | `PET_ADOPTION_COST`, `FOOD_POOL`, `PET_FOOD_LOADOUTS`, `getFoodItemsForPetSkin()` |
-| AI 自定义宠物 | `cloudfunctions/customPetApi`, `cloudfunctions/customPetWorker` | 300 积分冻结、活动任务保护、领养结算 |
+| AI 自定义宠物 | `backend/app/custom_pets.py`, `backend/app/worker.py` | 300 积分冻结、活动任务保护、领养结算 |
 | 饥饿参数 | `src/pages/pet/types.ts` | `HUNGER_POINT_PER_MINUTE`, `MAX_HUNGER` |
 | 测试用例 | `tests/unit/trainingStorage.test.ts` | `getAwardedPoints` 测试套件 |
 

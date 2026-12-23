@@ -1,6 +1,6 @@
 # Repository architecture
 
-> 目录约定：小程序工程位于 `miniprogram/`；本文的 `src/`、`tests/`、`config/`、`package.json` 和题库生成脚本路径以该目录为基准，所有 npm 命令先在仓库根目录执行 `cd miniprogram`。`docs/`、`asset-backups/`、`cloudfunctions/` 及共享 `scripts/` 位于仓库根目录；历史记录中的路径按记录时的布局理解。
+> 目录约定：小程序工程位于 `miniprogram/`；本文的 `src/`、`tests/`、`config/`、`package.json` 和题库生成脚本路径以该目录为基准，所有 npm 命令先在仓库根目录执行 `cd miniprogram`。`docs/`、`asset-backups/`、`legacy/` 及共享 `scripts/` 位于仓库根目录；历史记录中的路径按记录时的布局理解。
 
 This is the durable architecture entry point for a new GPT session working on
 `brain-games`. It describes the boundaries that exist today and the direction
@@ -29,7 +29,7 @@ src/
     training/                  game ids, records, scoring and settlement contracts
     pet/                       pet entities, storage shapes and asset references
   infrastructure/
-    cloudbase/                 CloudBase clients and repositories
+    http/                      HTTP clients and repositories
     storage/                   Taro storage adapters
     audio/                     audio runtime services
   shared/
@@ -60,7 +60,7 @@ domain         -> no page or component modules
 Pages and feature controllers may compose domain rules, shared UI and
 infrastructure adapters. Pure domain code must not import a Taro page, React
 component or route module. `config` owns manifests and stable domain-facing
-types, while CloudBase, storage and audio implementations stay behind
+types, while Alibaba Cloud ECS, storage and audio implementations stay behind
 infrastructure boundaries. When a legacy module violates this direction, add
 a characterization test and migrate its type/adapter in a small follow-up;
 Task 11 documents the boundary and does not perform the broad migration.
@@ -143,8 +143,7 @@ requests. `WECHAT_APP_SECRET` and the JWT signing key stay on the server.
 `TARO_DEV_IDENTITY` is only for local H5 development, and production builds
 ignore it.
 
-The backend stores original CloudBase documents as JSONB in PostgreSQL and
-decodes supported Extended JSON wrappers only for business reads. Public,
+The Alibaba Cloud ECS backend stores business data in PostgreSQL relational tables. Public,
 versioned images, audio and vehicle atlases are served from `/assets/`; source
 uploads under `users/` stay private and are read through owner-authorized,
 short-lived URLs. The API and its durable worker use one persistent `DATA_DIR`
@@ -152,16 +151,14 @@ volume, while PostgreSQL uses a separate persistent volume. Do not expose the
 whole storage directory from a reverse proxy.
 
 Reusable or package-heavy images and audio retain Git source backups under
-`asset-backups/cloudbase-images/` and `asset-backups/cloudbase-audio/`.
+`asset-backups/aliyun-images/` and `asset-backups/aliyun-audio/`.
 `config/remote-assets.json` is the manifest for `petAssetVersion`,
-`audioAssetVersion` and `trafficVehicleAssetVersion`; runtime paths in
+`audioAssetVersion`, `farmRunnerAssetVersion` and `trafficVehicleAssetVersion`; runtime paths in
 `src/config/remoteAssets.ts` include those versioned values. The client appends
 these paths to `TARO_ASSET_BASE_URL`. Remote asset replacement means a new
 versioned path, a client manifest/reference update and `npm run assets:check`.
 That check validates repository copies; it does not upload or publish the
-backend assets. The old CloudBase functions and their deployment scripts remain
-as migration rollback history. The mini program's current API and asset
-runtime does not require `wx.cloud`.
+backend assets. See [ECS publication](../asset-backups/aliyun-images/README.md) for upload and verification.
 
 Local backend setup, Compose deployment, persistent-volume operations and the
 safe cutover sequence are documented in
@@ -196,9 +193,9 @@ with one of these entries, the current source and its focused tests win.
 | Traffic Escape start/play/result flow, serialized run payload and the local repeated-call settlement guard | `src/pages/traffic-escape/{index,play,result}.tsx`, `src/pages/traffic-escape/run.ts`, `src/utils/gameFlowSession.ts` | `tests/unit/gameFlowSession.test.ts`, `tests/unit/trafficEscapeRun.test.ts`, `tests/unit/trafficEscapeGameLogic.test.ts` |
 | Shared points conversion, ordinary settlement order and gauntlet exception | `src/utils/trainingStorage.ts`, `src/utils/gameGauntlet.ts`, `docs/points-economy.md` | `tests/unit/trainingStorage.test.ts`, `tests/unit/gameGauntlet.test.ts`, `tests/unit/stickerRewards.test.ts` |
 | Route/catalog/share registration and compatibility IDs/storage | `src/app.config.ts`, `src/config/gameCatalog.ts`, `src/utils/share.ts`, `src/utils/trainingStorage.ts` | `tests/unit/gameCatalog.test.ts`, `tests/unit/readmeGameCatalog.test.ts`, `tests/unit/trainingStorage.test.ts` |
-| Versioned CloudBase-backed image/audio paths and source backups | `config/remote-assets.json`, `src/config/remoteAssets.ts`, `asset-backups/cloudbase-*`, `scripts/sync-cloudbase-images.sh`, `scripts/sync-cloudbase-audio.sh` | `tests/unit/remoteAssets.test.ts`, `npm run assets:check`, `npm run audio:check` |
+| Versioned Alibaba Cloud ECS-backed image/audio paths and source backups | `config/remote-assets.json`, `src/config/remoteAssets.ts`, `asset-backups/aliyun-*`, `scripts/aliyun-assets.mjs` | `tests/unit/remoteAssets.test.ts`, `npm run assets:check`, `npm run audio:check` |
 | Certified hard-puzzle source of truth and deterministic offline generation | `scripts/generate-traffic-escape-hard-puzzles.ts`, `src/pages/traffic-escape/hardPuzzles.generated.ts`, `package.json` (`traffic-escape:puzzles`) | `tests/unit/trafficEscapePuzzleGenerator.test.ts`, `tests/unit/trafficEscapePuzzleQuality.test.ts`, `tests/certification/trafficEscapePuzzleCertification.test.ts` |
-| Local/static verification versus live WeChat, device, CloudBase and CDN evidence | `package.json` scripts, `docs/verification.md`, this guide | `tests/unit/architectureDocs.test.ts`; commands below prove only their stated local/static boundary |
+| Local/static verification versus live WeChat, device, Alibaba Cloud ECS and CDN evidence | `package.json` scripts, `docs/verification.md`, this guide | `tests/unit/architectureDocs.test.ts`; commands below prove only their stated local/static boundary |
 
 ## Verification commands and evidence boundaries
 
@@ -209,8 +206,8 @@ npm test                              # fast/default Jest suite
 npm run test:puzzle-certification    # explicit 36-puzzle curated-candidate certification
 npm run typecheck                    # TypeScript compilation without emit
 npm run lint                         # ESLint plus repository rule validator
-npm run assets:check                 # CloudBase asset backup/manifest check
-npm run audio:check                  # CloudBase audio backup check
+npm run assets:check                 # Alibaba Cloud ECS asset backup/manifest check
+npm run audio:check                  # Alibaba Cloud ECS audio backup check
 npm run secrets:check                # secret pattern scan
 npm run build:weapp                  # package build only
 npm run verify                       # fast suite + typecheck + lint + checks
@@ -227,7 +224,7 @@ exhaustive scan of every integer seed in that range. `npm run verify` is a
 local/static gate and does not upload assets or deploy functions.
 
 Build output proves that Taro produced a package. It is not live WeChat
-Developer Tools evidence, a physical-device interaction check, a CloudBase
+Developer Tools evidence, a physical-device interaction check, an Alibaba Cloud ECS
 deployment proof, or a production CDN/cache proof. Report those live/device
 checks separately and only when actually performed.
 
@@ -257,7 +254,7 @@ certified generated puzzle source remain active authorities; and the two
 user-owned `output/official-account/hidato/` and
 `output/official-account/memory-challenge/` directories remain untouched and
 untracked. Historical documents that still carry unfinished device,
-CloudBase, upload, or product rationale also remain listed in the cleanup
+Alibaba Cloud ECS, upload, or product rationale also remain listed in the cleanup
 checklist.
 
 Formatting is an incremental gate, not a claim of zero repository debt. The
@@ -279,5 +276,5 @@ all exited successfully. The architecture scan found no forbidden inward
 imports from `src/config`, `src/services`, `src/utils` or `src/domain` into
 `src/pages`; settlement ownership remains in the shared service/gauntlet
 pipeline. These are repository/build/mocked local results only, not live
-WeChat Developer Tools, device, CloudBase deployment, upload or publication
+WeChat Developer Tools, device, Alibaba Cloud ECS deployment, upload or publication
 evidence.

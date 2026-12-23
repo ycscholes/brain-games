@@ -1,3 +1,5 @@
+> 历史记录。本文的环境、发布命令和云端路径已过期。当前操作以[阿里云 ECS 发布说明](../../../asset-backups/aliyun-images/README.md)为准。
+
 # 车阵突围无底色车辆精灵图 Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
@@ -15,7 +17,7 @@
 - Create: `scripts/create-traffic-vehicle-atlas.py` — 可重复的透明边缘裁切和图集生成器。
 - Create: `src/pages/traffic-escape/vehicleAtlas.ts` — 车型到图集行列的纯映射。
 - Create: `tests/unit/trafficVehicleAtlas.test.ts` — 映射与长度一致性的单元测试。
-- Modify: `asset-backups/cloudbase-images/games/traffic-escape/vehicle-atlas.png` — 输出的单张透明图集。
+- Modify: `asset-backups/aliyun-images/games/traffic-escape/vehicle-atlas.png` — 输出的单张透明图集。
 - Modify: `src/config/remoteAssets.ts` and `tests/unit/remoteAssets.test.ts` — 只解析图集 URL。
 - Modify: `src/pages/traffic-escape/index.tsx` and `src/pages/traffic-escape/index.scss` — 单图裁切、横竖比例与无底色样式。
 - Modify: `docs/superpowers/specs/2026-09-01-traffic-escape-vehicle-atlas-design.md` — 写入实际验证证据。
@@ -83,7 +85,7 @@ git commit -m "feat: map traffic vehicles to atlas slots"
 
 **Files:**
 - Create: `scripts/create-traffic-vehicle-atlas.py`
-- Create: `asset-backups/cloudbase-images/games/traffic-escape/vehicle-atlas.png`
+- Create: `asset-backups/aliyun-images/games/traffic-escape/vehicle-atlas.png`
 
 - [ ] **Step 1: Add the reproducible atlas builder**
 
@@ -92,7 +94,7 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-ASSET_DIR = ROOT / "asset-backups/cloudbase-images/games/traffic-escape"
+ASSET_DIR = ROOT / "asset-backups/aliyun-images/games/traffic-escape"
 OUTPUT = ASSET_DIR / "vehicle-atlas.png"
 TILE_WIDTH, TWO_CELL_HEIGHT, THREE_CELL_HEIGHT, PADDING = 1024, 512, 341, 20
 ROWS = (
@@ -126,7 +128,7 @@ Run:
 
 ```bash
 python3 scripts/create-traffic-vehicle-atlas.py
-sips -g pixelWidth -g pixelHeight -g hasAlpha asset-backups/cloudbase-images/games/traffic-escape/vehicle-atlas.png
+sips -g pixelWidth -g pixelHeight -g hasAlpha asset-backups/aliyun-images/games/traffic-escape/vehicle-atlas.png
 ```
 
 Expected: a transparent `3072 × 853` PNG. Open it in Codex and confirm six entire vehicle bodies are visible, with only 20 px safety padding around each tile.
@@ -138,7 +140,7 @@ Run:
 ```bash
 python3 - <<'PY'
 from PIL import Image
-image = Image.open("asset-backups/cloudbase-images/games/traffic-escape/vehicle-atlas.png").convert("RGBA")
+image = Image.open("asset-backups/aliyun-images/games/traffic-escape/vehicle-atlas.png").convert("RGBA")
 for row, y, height in (("two", 0, 512), ("three", 512, 341)):
     for column in range(3):
         alpha = image.crop((column * 1024, y, (column + 1) * 1024, y + height)).getchannel("A")
@@ -152,7 +154,7 @@ Expected: `six non-empty atlas tiles`; do not commit an atlas that clips a tire,
 - [ ] **Step 4: Commit the atlas**
 
 ```bash
-git add scripts/create-traffic-vehicle-atlas.py asset-backups/cloudbase-images/games/traffic-escape/vehicle-atlas.png
+git add scripts/create-traffic-vehicle-atlas.py asset-backups/aliyun-images/games/traffic-escape/vehicle-atlas.png
 git commit -m "feat: add traffic vehicle atlas"
 ```
 
@@ -305,7 +307,7 @@ Expected: every command exits 0.
 set -a
 source .env.production.local
 set +a
-npm run assets:upload
+历史发布步骤已停用，见本文开头的阿里云发布说明。
 ```
 
 Expected: output includes `assets/games/traffic-escape/vehicle-atlas.png`.

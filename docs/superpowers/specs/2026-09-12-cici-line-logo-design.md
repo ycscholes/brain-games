@@ -36,7 +36,7 @@
 
 ## 文件与验收
 
-6 张主文件使用版本化名称保存到 `asset-backups/cloudbase-images/app-icons/`，不替换现有文件：
+6 张主文件使用版本化名称保存到 `asset-backups/aliyun-images/app-icons/`，不替换现有文件：
 
 - `cici-line-logo-a1-v1.png`
 - `cici-line-logo-a2-v1.png`

@@ -21,7 +21,7 @@ jest.mock("@tarojs/taro", () => ({
   },
 }));
 
-jest.mock("../../src/services/user-data/cloud/cloudFunctionsClient", () => ({
+jest.mock("../../src/services/user-data/cloud/backendHttpClient", () => ({
   requestBackendJson: mockRequestBackendJson,
   uploadBackendFile: mockUploadBackendFile,
 }));

@@ -1117,7 +1117,7 @@ async function runCliMain() {
     options = parseArguments(process.argv.slice(2));
     if (options.help) {
       process.stdout.write(
-        "Usage: node scripts/export-cloudbase.mjs --env-id <environment> [--base-dir tmp/cloudbase-export] [--timestamp <id>] [--page-size 100] [--concurrency 4]\n",
+        "Usage: node legacy/export-cloudbase.mjs --env-id <environment> [--base-dir tmp/cloudbase-export] [--timestamp <id>] [--page-size 100] [--concurrency 4]\n",
       );
       return;
     }

@@ -1,3 +1,5 @@
+> 历史记录。本文的环境、发布命令和云端路径已过期。当前操作以[阿里云 ECS 发布说明](../../../asset-backups/aliyun-images/README.md)为准。
+
 # 游戏音效、点击反馈与专注背景音乐设计
 
 ## 目标
@@ -17,7 +19,7 @@
 
 `src/hooks/useAmbientMusic.ts` 将页面状态转换为背景音乐请求，并在页面隐藏或卸载时释放请求。页面只在可播放的准备状态传入 `true`；任一页面释放后服务停止不再被请求的音乐。
 
-`src/config/remoteAssets.ts` 增加受限的音频 URL 解析接口，复用已有 CloudBase 临时链接缓存。音频备份位于 `asset-backups/cloudbase-audio/v1/`，线上路径为 `assets/audio/v1/`。
+`src/config/remoteAssets.ts` 增加受限的音频 URL 解析接口，复用已有 CloudBase 临时链接缓存。音频备份位于 `asset-backups/aliyun-audio/v1/`，线上路径为 `assets/audio/v1/`。
 
 ## 素材和版权
 

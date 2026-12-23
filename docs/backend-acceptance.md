@@ -6,7 +6,7 @@
 
 ## 数据与恢复
 
-- 真实只读导出源环境 `brain-game-6gtx0hei4de22731`，未部署、修改或删除源环境资源。
+- 真实只读导出源环境 `<legacy-env-id>`，未部署、修改或删除源环境资源。
 - 5 个集合、73 条文档、280 个存储对象；其中 123 个公开资源、157 个用户私有文件。另保存 22 项环境配置和云函数资料。
 - 备份总计 62940 个载荷文件、525255297 字节；存储对象自身为 143711352 字节。两份独立备份的计数和 SHA-256 均通过，导出错误为 0。
 - 集合包括 `custom_pet_assets`、`custom_pet_entitlements`、`custom_pet_jobs`、`practice_sessions` 和 `xiaoyuyuan_user_snapshots`，没有把集合范围限于代码中已知的四项。

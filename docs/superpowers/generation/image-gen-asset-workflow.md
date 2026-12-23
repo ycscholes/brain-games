@@ -14,13 +14,13 @@ This project uses the built-in Codex `image_gen` tool for all generated bitmap a
 Current pet sprites live in:
 
 ```text
-asset-backups/cloudbase-images/pets/
+asset-backups/aliyun-images/pets/
 ```
 
-The app loads them from CloudBase Storage paths under:
+The app loads them from Alibaba Cloud ECS paths under:
 
 ```text
-assets/pets/
+assets/<petAssetVersion>/pets/
 ```
 
 Each pet skin must provide four states:
@@ -112,3 +112,5 @@ npm test
 ```
 
 Also inspect the generated preview image before committing.
+
+Follow [Alibaba Cloud ECS publication](../../../asset-backups/aliyun-images/README.md) for versioning, upload and verification.

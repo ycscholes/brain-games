@@ -1,3 +1,5 @@
+> 历史记录。本文的环境、发布命令和云端路径已过期。当前操作以[阿里云 ECS 发布说明](../../../asset-backups/aliyun-images/README.md)为准。
+
 # 车阵突围：分尺寸车辆形态
 
 ## 目标
@@ -8,7 +10,7 @@
 
 - 两格小车：保留现有跑车形态，新增小面包车与城市出租车。
 - 三格大车：新增城市巴士、箱式货车与加长轿车。
-- 新增的五张资源均为无文字、透明背景的卡通 PNG，保存在 `asset-backups/cloudbase-images/games/traffic-escape/`，并同步到 CloudBase 的同一路径；现有跑车资源作为第六种形态继续使用。
+- 新增的五张资源均为无文字、透明背景的卡通 PNG，保存在 `asset-backups/aliyun-images/games/traffic-escape/`，并同步到 CloudBase 的同一路径；现有跑车资源作为第六种形态继续使用。
 
 ## 数据与渲染
 

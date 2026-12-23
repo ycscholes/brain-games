@@ -1,12 +1,14 @@
-# 微信云开发迁出
+# 阿里云 ECS 后端运维与历史迁移
+
+现网使用阿里云 ECS。公开图片和音频见[阿里云资源发布说明](../asset-backups/aliyun-images/README.md)。下列历史备份步骤仅用于旧数据迁移。
 
 ## 只读云端备份
 
 在项目根目录运行：
 
 ```bash
-node scripts/export-cloudbase.mjs --env-id brain-game-6gtx0hei4de22731
-node scripts/verify-cloudbase-backup.mjs "tmp/cloudbase-export/<timestamp>"
+node legacy/export-cloudbase.mjs --env-id <legacy-env-id>
+node legacy/verify-cloudbase-backup.mjs "tmp/cloudbase-export/<timestamp>"
 ```
 
 导出工具只调用 CloudBase 查询、清单、详情与下载命令，不会写入源环境。每次输出到独立时间戳目录；目标已存在时拒绝覆盖。目录和子目录权限为 `0700`，文件权限为 `0600`。备份目录已加入 Git 忽略规则，包含云函数环境变量的配置文件只能留在受保护的本机备份中。
@@ -144,11 +146,11 @@ The protected backup uses `0700` directories and `0600` files, so the one-off co
 
 配置站点 DNS 指向服务器后，在 Compose 外配置 Caddy、Nginx 或等效代理，为 API 域名签发并自动续期 TLS 证书，再将 HTTPS 请求转发到 `127.0.0.1:8000`。代理请求体上限至少设为 5 MiB，以容纳最多 4 MiB 的文件及 multipart 开销，并转发 `Authorization`、`Content-Type` 与请求体。将 `PUBLIC_BASE_URL`、小程序构建的 `TARO_API_BASE_URL` 和 `TARO_ASSET_BASE_URL` 设为对外 HTTPS 服务地址；资产 base URL 不附加 `/assets`，客户端会在其后添加版本化路径。签名素材 URL 把短期 bearer-like token 放在路径中；Uvicorn 已关闭 access log，反向代理也必须对 `/api/files/signed/` 关闭访问日志或移除完整请求路径，避免记录 token 和其中的用户/资源标识。保留代理错误日志并单独检查服务端错误，不记录该路由的完整 URL。
 
-微信公众平台需把同一 HTTPS 域名加入 request、uploadFile 和 downloadFile 合法域名。部署在中国大陆的服务还需先满足适用的 ICP 备案要求，可参考[腾讯云 ICP 备案说明](https://cloud.tencent.com/document/product/243/19630/)和[阿里云 ICP 备案范围说明](https://www.alibabacloud.com/help/en/icp-filing/basic-icp-service/product-overview/icp-filing-requirements-for-a-regular-website)；实际要求以服务器云服务商和主管部门当前口径为准。证书、DNS、合法域名或备案尚未就绪时，不要将小程序指向服务器的明文地址。
+微信公众平台需把同一 HTTPS 域名加入 request、uploadFile 和 downloadFile 合法域名。部署在中国大陆的服务还需先满足适用的 ICP 备案要求，可参考[阿里云 ICP 备案范围说明](https://www.alibabacloud.com/help/en/icp-filing/basic-icp-service/product-overview/icp-filing-requirements-for-a-regular-website)；实际要求以服务器云服务商和主管部门当前口径为准。证书、DNS、合法域名或备案尚未就绪时，不要将小程序指向服务器的明文地址。
 
 运营期间定期备份 PostgreSQL 与持久文件卷，并将备份存到仓库之外的受保护位置。为获得一致的数据与文件副本，先停止 API 和 worker 写入，再导出数据库和 `app-data` 中的 `storage/`；完成后启动服务并检查 `/healthz`、worker 进程状态、日志和数据库 lease 状态。worker 没有独立 HTTP health endpoint，Compose 不会把 API 的 HTTP 检查误用作 worker 健康状态。worker 重启后会重新轮询持久任务；过期 lease 在 `WORKER_LEASE_SECONDS` 到期后可重新领取，默认轮询间隔为 `WORKER_POLL_SECONDS`。不要在 worker 仍运行时手工清除任务 lease。备份保留周期、异地副本和恢复演练频率应按正式服务的运维要求配置，本 Compose 文件不会自动执行外部备份。
 
-## 最终切换与回滚
+## 历史迁移时的最终切换与回滚
 
 本项目的云端导出是在源环境持续可写时按分页读取，不构成原子快照。正式迁移必须安排写入暂停窗口并按以下顺序操作：
 
@@ -158,7 +160,7 @@ The protected backup uses `0700` directories and `0600` files, so the one-off co
 4. 在小程序构建配置中填写新 API 与素材域名，清空 `TARO_DEV_IDENTITY`，进入 `miniprogram/` 后运行 `npm run build:weapp` 并检查构建产物不包含开发身份。完成微信合法域名配置后再通过官方发布流程切换客户端。
 5. 监控 API 健康检查、worker 错误和业务同步结果。只有确认客户端请求落到新服务且无数据/文件差异后，才将切换记为完成。
 
-当前仓库和 Compose 文件只准备本地及服务器运行能力；没有在云服务器、DNS、TLS 或微信公众平台执行部署，也没有发布小程序。若切换后需要退回旧客户端，先决定唯一权威数据源。CloudBase 与 PostgreSQL 不能无协调地同时接受写入；新后端已经接受的写入必须先保存并迁移或对账，不能单纯恢复旧客户端就假设数据一致。旧 cloudfunctions 目录可供回滚实现参考，但本文不提供把切换后 PostgreSQL 增量反向写回 CloudBase 的工具。
+若切换后需要退回旧客户端，先决定唯一权威数据源。CloudBase 与 PostgreSQL 不能无协调地同时接受写入；新后端已经接受的写入必须先保存并迁移或对账，不能单纯恢复旧客户端就假设数据一致。旧 cloudfunctions 目录可供回滚实现参考，但本文不提供把切换后 PostgreSQL 增量反向写回 CloudBase 的工具。
 
 ### 本地关系库预切换备份和回滚
 

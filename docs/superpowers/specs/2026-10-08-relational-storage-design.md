@@ -1,3 +1,5 @@
+> 历史记录。本文的环境、发布命令和云端路径已过期。当前操作以[阿里云 ECS 发布说明](../../../asset-backups/aliyun-images/README.md)为准。
+
 # PostgreSQL 关系型存储重构设计
 
 状态：设计、实施、本地迁移、独立全分支审查及最终修复审查已完成。当前本地数据库为 `0002_relational_storage_guards`，微信开发者工具读取与同步验收通过。范围：数据库结构、存量迁移、后端 API/worker、小程序对接与本地验收。详细结果与验证限制见 [本地验收记录](../../relational-storage-acceptance.md)。

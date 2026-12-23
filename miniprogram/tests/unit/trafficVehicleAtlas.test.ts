@@ -24,7 +24,7 @@ type TrafficVehicleAtlasPng = {
 };
 
 function readTrafficVehicleAtlasPng(): TrafficVehicleAtlasPng {
-  const png = readFileSync(join(__dirname, "../../../asset-backups/cloudbase-images/games/traffic-escape/vehicle-atlas.png"));
+  const png = readFileSync(join(__dirname, "../../../asset-backups/aliyun-images/games/traffic-escape/vehicle-atlas.png"));
   const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
   expect(png.subarray(0, 8)).toEqual(signature);
   let width = 0;

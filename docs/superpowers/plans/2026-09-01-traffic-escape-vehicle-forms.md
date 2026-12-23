@@ -1,3 +1,5 @@
+> 历史记录。本文的环境、发布命令和云端路径已过期。当前操作以[阿里云 ECS 发布说明](../../../asset-backups/aliyun-images/README.md)为准。
+
 # Traffic Escape Vehicle Forms Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
@@ -13,11 +15,11 @@
 ### Task 1: Generate and prepare the five new vehicle assets
 
 **Files:**
-- Create: `asset-backups/cloudbase-images/games/traffic-escape/vehicle-compact-van.png`
-- Create: `asset-backups/cloudbase-images/games/traffic-escape/vehicle-city-taxi.png`
-- Create: `asset-backups/cloudbase-images/games/traffic-escape/vehicle-city-bus.png`
-- Create: `asset-backups/cloudbase-images/games/traffic-escape/vehicle-box-truck.png`
-- Create: `asset-backups/cloudbase-images/games/traffic-escape/vehicle-stretch-sedan.png`
+- Create: `asset-backups/aliyun-images/games/traffic-escape/vehicle-compact-van.png`
+- Create: `asset-backups/aliyun-images/games/traffic-escape/vehicle-city-taxi.png`
+- Create: `asset-backups/aliyun-images/games/traffic-escape/vehicle-city-bus.png`
+- Create: `asset-backups/aliyun-images/games/traffic-escape/vehicle-box-truck.png`
+- Create: `asset-backups/aliyun-images/games/traffic-escape/vehicle-stretch-sedan.png`
 
 - [ ] **Step 1: Generate the compact van**
 
@@ -70,7 +72,7 @@ Expected: `Asset backup check passed`.
 - [ ] **Step 6: Commit the prepared assets**
 
 ```bash
-git add asset-backups/cloudbase-images/games/traffic-escape/
+git add asset-backups/aliyun-images/games/traffic-escape/
 git commit -m "feat: add traffic vehicle form assets"
 ```
 
@@ -205,12 +207,12 @@ git commit -m "feat: render traffic vehicle forms"
 ### Task 5: Upload and final verification
 
 **Files:**
-- Verify: `asset-backups/cloudbase-images/games/traffic-escape/`
+- Verify: `asset-backups/aliyun-images/games/traffic-escape/`
 - Verify: `dist/pages/traffic-escape/index.*`
 
 - [ ] **Step 1: Upload assets to CloudBase**
 
-Run: `npm run assets:upload`
+历史发布步骤已停用，见本文开头的阿里云发布说明。
 
 Expected: all five new `assets/games/traffic-escape/vehicle-*.png` files upload successfully.
 

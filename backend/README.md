@@ -2,6 +2,8 @@
 
 This service stores users, snapshots, custom-pet tasks, entitlements, assets, and storage metadata in versioned PostgreSQL relational tables. CloudBase Extended JSON is decoded only by the offline import path; runtime API and worker code do not read the legacy document tables. Static files under the `assets/` prefix are public; files under `users/` remain private and require owner authorization or an expiring signed URL.
 
+Production runs on Alibaba Cloud ECS. Nginx serves versioned public files under `/assets/` directly from `/var/www/bg-static/assets/`. Use the [ECS asset publishing guide](../asset-backups/aliyun-images/README.md). The offline restore commands below are for historical imports only.
+
 ## Local setup
 
 Create a Python 3.14 virtual environment, install the pinned development dependencies, and copy `.env.example` to `.env`. Set `DATABASE_URL` to a dedicated PostgreSQL database you control. Do not point the test suite at an application or production database: its fixture only accepts loopback databases named `cici_migration_test` or `cici_migration_test_*` and clears the backend tables before each test.

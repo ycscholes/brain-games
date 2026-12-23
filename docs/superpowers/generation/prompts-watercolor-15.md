@@ -1,3 +1,5 @@
+> 历史记录。本文的环境、发布命令和云端路径已过期。当前操作以[阿里云 ECS 发布说明](../../../asset-backups/aliyun-images/README.md)为准。
+
 # 15 张宠物图片 完整提示词清单
 
 > 当前项目图片生成的权威流程已经统一为 Codex 内置 `image_gen`。本文件中的 Midjourney / DALL-E / Stable Diffusion 提示词仅为历史参考，不再作为实际交付流程。实际生成、透明背景处理、验收和提交步骤见 `docs/superpowers/generation/image-gen-asset-workflow.md`。
@@ -507,4 +509,4 @@ background, scenery, floor, shadow, frame, border, text, watermark, logo, extra 
 
 ## 替换方式
 
-生成并检查通过后，将 PNG 文件放入 `asset-backups/cloudbase-images/pets/` 目录，并通过 `npm run assets:upload` 上传到 CloudBase Storage 的 `assets/pets/` 路径。不要放入 `src/assets/pets/`，宠物图片必须统一从云端获取，避免增加微信小程序本地包体积。
+历史发布步骤已停用，见本文开头的阿里云发布说明。

@@ -1,6 +1,6 @@
 # Repository Cleanup Checklist
 
-> 目录约定：小程序工程位于 `miniprogram/`；本文的 `src/`、`tests/`、`config/`、`package.json` 和题库生成脚本路径以该目录为基准，所有 npm 命令先在仓库根目录执行 `cd miniprogram`。`docs/`、`asset-backups/`、`cloudfunctions/` 及共享 `scripts/` 位于仓库根目录；历史记录中的路径按记录时的布局理解。
+> 目录约定：小程序工程位于 `miniprogram/`；本文的 `src/`、`tests/`、`config/`、`package.json` 和题库生成脚本路径以该目录为基准，所有 npm 命令先在仓库根目录执行 `cd miniprogram`。`docs/`、`asset-backups/`、`legacy/` 及共享 `scripts/` 位于仓库根目录；历史记录中的路径按记录时的布局理解。
 
 This document records the Task 9 cleanup audit. It is a durable cleanup
 checklist, not the repository architecture entry point; the architecture guide
@@ -74,14 +74,14 @@ durable architecture and module-contract docs.
 
 | File (last-touch commit) | Evidence and reason to retain |
 | --- | --- |
-| `docs/superpowers/plans/2026-06-14-custom-ai-pet.md` (`4525ab4`) | `src/services/custom-pet`, `cloudfunctions/customPet*` and `tests/unit/customPet*.test.*` locate implemented behavior, but the plan still calls for environment deployment and real-device smoke evidence; retain until those are separately closed. |
+| `docs/superpowers/plans/2026-06-14-custom-ai-pet.md` (`4525ab4`) | `src/services/custom-pet`, `legacy/cloudfunctions/customPet*` and `tests/unit/customPet*.test.*` locate implemented behavior, but the plan still calls for environment deployment and real-device smoke evidence; retain until those are separately closed. |
 | `docs/superpowers/plans/2026-07-11-audio-feedback.md` (`9cfedf0`) | `src/hooks/useAmbientMusic.ts`, audio services/assets and `tests/unit/audioFeedbackService.test.ts` locate implementation, while CloudBase upload/live playback evidence remains an external operation; retain the operational checklist. |
 | `docs/superpowers/plans/2026-07-29-behavior-preserving-refactor.md` (`7eabb3b`) | `src/pages/bird-count/useTimerQueue.ts`, `tests/unit/timerQueue.test.ts` prove the completed queue extraction, but its audit records four source-proven cancellation gaps and an unperformed device flow; retain unresolved follow-up rationale. |
 | `docs/superpowers/plans/2026-08-17-official-account-sticker.md` (`b62f40d`) | `src/utils/{stickerPublishing,stickerRewards}.ts`, sticker components and focused tests locate implementation, but the plan still requires qualified-AppID/mobile callback validation; retain. |
 | `docs/superpowers/plans/2026-08-17-sticker-score-poster.md` (`7ffa71b`) | `src/components/stickers/StickerScorePoster.tsx`, `tests/unit/stickerScorePoster.test.ts` and `b983dbd` locate implementation, but the retained spec's iOS/Android-only export behavior still needs real-device evidence; retain. |
 | `docs/superpowers/plans/2026-08-27-music-theory-adventure.md` (`759bf83`) | `src/pages/music-theory`, `tests/unit/musicTheoryGameLogic.test.ts`, `2f46d86` locate implementation, but its manual narrow-screen/touch/gauntlet acceptance remains unchecked; retain product scope and acceptance rationale. |
 | `docs/superpowers/plans/2026-08-28-music-theory-child-first.md` (`b1fb3b4`) | `src/pages/music-theory/index.tsx`, `tests/unit/musicTheoryGameLogic.test.ts`, `2e18f55`, `8002371` locate the child-first changes; keep the interaction rationale and unclosed full validation checklist. |
-| `docs/superpowers/plans/2026-08-31-traffic-escape-cartoon-vehicles.md` (`395f539`) | `src/pages/traffic-escape`, `asset-backups/cloudbase-images/games/traffic-escape`, `tests/unit/remoteAssets.test.ts`, `02747c3` locate implementation, but remote upload and Developer Tools/device checks are explicitly outstanding. |
+| `docs/superpowers/plans/2026-08-31-traffic-escape-cartoon-vehicles.md` (`395f539`) | `src/pages/traffic-escape`, `asset-backups/aliyun-images/games/traffic-escape`, `tests/unit/remoteAssets.test.ts`, `02747c3` locate implementation, but remote upload and Developer Tools/device checks are explicitly outstanding. |
 | `docs/superpowers/plans/2026-09-01-traffic-escape-vehicle-atlas.md` (`552b5f8`) | `src/pages/traffic-escape/vehicleAtlas.ts`, atlas backup and `tests/unit/trafficVehicleAtlas.test.ts` locate implementation; the plan still requires remote-path/device visual confirmation not proved by local tests. |
 | `docs/superpowers/plans/2026-09-01-traffic-escape-vehicle-forms.md` (`0bcb903`) | `src/pages/traffic-escape/gameLogic.ts`, `vehicleAtlas.ts`, `tests/unit/trafficEscapeGameLogic.test.ts`, `e6404a9` locate implementation, but upload and Developer Tools validation remain open. |
 | `docs/superpowers/plans/2026-09-07-traffic-escape-certified-hard-puzzles.md` (`19a1043`) | `scripts/generate-traffic-escape-hard-puzzles.ts`, generated bank and certification tests locate the offline implementation (`1f9b7fd`, `edbe9ef`), but the required physical-device 120–180 second acceptance is not established by tests. |

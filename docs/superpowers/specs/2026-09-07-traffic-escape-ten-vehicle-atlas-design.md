@@ -1,3 +1,5 @@
+> 历史记录。本文的环境、发布命令和云端路径已过期。当前操作以[阿里云 ECS 发布说明](../../../asset-backups/aliyun-images/README.md)为准。
+
 # 车阵突围：十种车辆外观与 v6 图集
 
 ## 目标
@@ -22,7 +24,7 @@
 | 两格 | `sport` | `compact-van` | `city-taxi` | `pink-sport` | `offroad-suv` |
 | 三格 | `city-bus` | `box-truck` | `stretch-sedan` | `camper-rv` | `tanker-truck` |
 
-资源仍保存为 `asset-backups/cloudbase-images/games/traffic-escape/vehicle-atlas.png`，但上传至版本化路径 `assets/games/traffic-escape/v6/vehicle-atlas.png`。不可覆盖 v5。生成资产须通过内置图像生成工具制作，去除 chroma-key 背景后检查 alpha、边缘、小尺寸可读性和车头方向；最终槽位的 `visibleBounds` 由 alpha 实测得出。
+资源仍保存为 `asset-backups/aliyun-images/games/traffic-escape/vehicle-atlas.png`，但上传至版本化路径 `assets/games/traffic-escape/v6/vehicle-atlas.png`。不可覆盖 v5。生成资产须通过内置图像生成工具制作，去除 chroma-key 背景后检查 alpha、边缘、小尺寸可读性和车头方向；最终槽位的 `visibleBounds` 由 alpha 实测得出。
 
 ## 数据与渲染
 

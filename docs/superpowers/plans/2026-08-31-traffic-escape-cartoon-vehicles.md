@@ -1,3 +1,5 @@
+> 历史记录。本文的环境、发布命令和云端路径已过期。当前操作以[阿里云 ECS 发布说明](../../../asset-backups/aliyun-images/README.md)为准。
+
 # 车阵突围卡通车辆素材 Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
@@ -94,12 +96,12 @@ git commit -m "feat: resolve traffic vehicle assets"
 ### Task 2: Generate, remove chroma key from, and validate six vehicle images
 
 **Files:**
-- Create: `asset-backups/cloudbase-images/games/traffic-escape/vehicle-target.png`
-- Create: `asset-backups/cloudbase-images/games/traffic-escape/vehicle-amber.png`
-- Create: `asset-backups/cloudbase-images/games/traffic-escape/vehicle-cyan.png`
-- Create: `asset-backups/cloudbase-images/games/traffic-escape/vehicle-violet.png`
-- Create: `asset-backups/cloudbase-images/games/traffic-escape/vehicle-lime.png`
-- Create: `asset-backups/cloudbase-images/games/traffic-escape/vehicle-coral.png`
+- Create: `asset-backups/aliyun-images/games/traffic-escape/vehicle-target.png`
+- Create: `asset-backups/aliyun-images/games/traffic-escape/vehicle-amber.png`
+- Create: `asset-backups/aliyun-images/games/traffic-escape/vehicle-cyan.png`
+- Create: `asset-backups/aliyun-images/games/traffic-escape/vehicle-violet.png`
+- Create: `asset-backups/aliyun-images/games/traffic-escape/vehicle-lime.png`
+- Create: `asset-backups/aliyun-images/games/traffic-escape/vehicle-coral.png`
 
 - [ ] **Step 1: Generate one consistent 1:1 vehicle cutout for each color using built-in `image_gen`**
 
@@ -143,8 +145,8 @@ Inspect the six images with `view_image` at original resolution. Reject and rege
 - [ ] **Step 4: Copy validated images to the CloudBase backup directory**
 
 ```bash
-mkdir -p asset-backups/cloudbase-images/games/traffic-escape
-cp tmp/imagegen/vehicle-*.png asset-backups/cloudbase-images/games/traffic-escape/
+mkdir -p asset-backups/aliyun-images/games/traffic-escape
+cp tmp/imagegen/vehicle-*.png asset-backups/aliyun-images/games/traffic-escape/
 ```
 
 - [ ] **Step 5: Check the new backup assets**
@@ -153,7 +155,7 @@ Run:
 
 ```bash
 npm run assets:check
-find asset-backups/cloudbase-images/games/traffic-escape -maxdepth 1 -type f -name 'vehicle-*.png' | sort
+find asset-backups/aliyun-images/games/traffic-escape -maxdepth 1 -type f -name 'vehicle-*.png' | sort
 ```
 
 Expected: `assets:check` passes and the second command lists exactly the six planned `vehicle-*.png` files.
@@ -246,7 +248,7 @@ Expected: both commands PASS; no game-logic test changes are required because re
 - [ ] **Step 5: Commit page integration and generated assets**
 
 ```bash
-git add src/pages/traffic-escape/index.tsx src/pages/traffic-escape/index.scss asset-backups/cloudbase-images/games/traffic-escape
+git add src/pages/traffic-escape/index.tsx src/pages/traffic-escape/index.scss asset-backups/aliyun-images/games/traffic-escape
 git commit -m "feat: add cartoon traffic escape vehicles"
 ```
 
@@ -257,7 +259,7 @@ git commit -m "feat: add cartoon traffic escape vehicles"
 
 - [ ] **Step 1: Upload the verified backup assets when CloudBase credentials are available**
 
-Run: `npm run assets:upload`
+历史发布步骤已停用，见本文开头的阿里云发布说明。
 
 Expected: six files upload below `assets/games/traffic-escape/`; do not claim remote availability if credentials or CloudBase CLI are missing.
 
@@ -276,7 +278,7 @@ Expected: all commands exit 0. A `punycode` deprecation warning is non-blocking 
 Run:
 
 ```bash
-git diff adc061a..HEAD -- src/config/remoteAssets.ts tests/unit/remoteAssets.test.ts src/pages/traffic-escape asset-backups/cloudbase-images/games/traffic-escape
+git diff adc061a..HEAD -- src/config/remoteAssets.ts tests/unit/remoteAssets.test.ts src/pages/traffic-escape asset-backups/aliyun-images/games/traffic-escape
 ```
 
 Expected: only resolver wiring, generated car assets, CSS overlay/fallback behavior, and its tests.
@@ -289,7 +291,7 @@ Open `pages/traffic-escape/index`, start both normal and hard modes, and confirm
 
 ```bash
 git status --short
-git add src/config/remoteAssets.ts tests/unit/remoteAssets.test.ts src/pages/traffic-escape/index.tsx src/pages/traffic-escape/index.scss asset-backups/cloudbase-images/games/traffic-escape
+git add src/config/remoteAssets.ts tests/unit/remoteAssets.test.ts src/pages/traffic-escape/index.tsx src/pages/traffic-escape/index.scss asset-backups/aliyun-images/games/traffic-escape
 git commit -m "fix: polish traffic vehicle rendering"
 ```
 

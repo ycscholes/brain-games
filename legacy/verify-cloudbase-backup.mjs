@@ -5,11 +5,11 @@ import { verifyBackup } from "./export-cloudbase.mjs";
 async function main() {
   const [backupDir, ...extra] = process.argv.slice(2);
   if (process.argv.includes("--help") || process.argv.includes("-h")) {
-    process.stdout.write("Usage: node scripts/verify-cloudbase-backup.mjs <backup-directory>\n");
+    process.stdout.write("Usage: node legacy/verify-cloudbase-backup.mjs <backup-directory>\n");
     return;
   }
   if (extra.length || !backupDir) {
-    process.stdout.write("Usage: node scripts/verify-cloudbase-backup.mjs <backup-directory>\n");
+    process.stdout.write("Usage: node legacy/verify-cloudbase-backup.mjs <backup-directory>\n");
     process.exitCode = 2;
     return;
   }

@@ -14,7 +14,7 @@ const {
   QUOTA_RETRY_DELAY_MS,
   sanitizeTask,
   stripDatabaseIds,
-} = require("../../../cloudfunctions/shared/customPetDomain");
+} = require("../../../legacy/cloudfunctions/shared/customPetDomain");
 
 describe("custom pet domain", () => {
   test("defines the approved price and test-stage reroll policy", () => {

@@ -1,6 +1,6 @@
 # Game module contract
 
-> 目录约定：小程序工程位于 `miniprogram/`；本文的 `src/`、`tests/`、`config/`、`package.json` 和题库生成脚本路径以该目录为基准，所有 npm 命令先在仓库根目录执行 `cd miniprogram`。`docs/`、`asset-backups/`、`cloudfunctions/` 及共享 `scripts/` 位于仓库根目录；历史记录中的路径按记录时的布局理解。
+> 目录约定：小程序工程位于 `miniprogram/`；本文的 `src/`、`tests/`、`config/`、`package.json` 和题库生成脚本路径以该目录为基准，所有 npm 命令先在仓库根目录执行 `cd miniprogram`。`docs/`、`asset-backups/`、`legacy/` 及共享 `scripts/` 位于仓库根目录；历史记录中的路径按记录时的布局理解。
 
 This contract is the checklist for adding or changing a game without creating
 a second route, reward or storage convention. It complements the repository
@@ -92,7 +92,7 @@ conversion rates must not change the displayed/raw game score.
 ## Assets and generated outputs
 
 Use versioned remote paths from `config/remote-assets.json` for package-heavy
-CloudBase assets and keep source backups in `asset-backups/cloudbase-*`. A
+Alibaba Cloud ECS assets and keep source backups in `asset-backups/aliyun-*`. A
 replacement requires a new version, client reference update, `npm run
 assets:check`, and an explicit upload only when the task asks for refreshing
 the remote copy. Same-path overwrite is not a cache-safe release process.
@@ -141,7 +141,7 @@ npm run test:puzzle-certification
 The aggregate `npm run verify` command is the fast static gate and includes
 asset/audio/secrets checks plus `git diff --check`. `npm run build:weapp`
 validates package generation only. Neither build nor Jest is live evidence of
-WeChat Developer Tools, a physical device, CloudBase production state, remote
+WeChat Developer Tools, a physical device, Alibaba Cloud ECS production state, remote
 CDN freshness or a published release; record those as separate evidence only
 after performing them.
 

@@ -1,3 +1,5 @@
+> 历史记录。本文的环境、发布命令和云端路径已过期。当前操作以[阿里云 ECS 发布说明](../../../asset-backups/aliyun-images/README.md)为准。
+
 # Traffic Escape Ten-Vehicle Atlas Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
@@ -22,7 +24,7 @@
 
 - `src/pages/traffic-escape/gameLogic.ts`, `tests/unit/trafficEscapeGameLogic.test.ts`: appearance names and assignment invariants.
 - `src/pages/traffic-escape/vehicleAtlas.ts`, `tests/unit/trafficVehicleAtlas.test.ts`, `src/pages/traffic-escape/index.scss`, `src/pages/traffic-escape/index.tsx`: five-column crop and presentation.
-- `asset-backups/cloudbase-images/games/traffic-escape/vehicle-atlas.png`: transparent v6 5×2 atlas.
+- `asset-backups/aliyun-images/games/traffic-escape/vehicle-atlas.png`: transparent v6 5×2 atlas.
 - `config/remote-assets.json`, `tests/unit/remoteAssets.test.ts`, `docs/points-economy.md`: v6 resolution and economy documentation.
 
 ### Task 1: Expand the appearance contract
@@ -126,7 +128,7 @@ git commit -m "feat: render traffic escape five-column atlas"
 ### Task 3: Generate, assemble, and measure the v6 atlas
 
 **Files:**
-- Modify: `asset-backups/cloudbase-images/games/traffic-escape/vehicle-atlas.png`
+- Modify: `asset-backups/aliyun-images/games/traffic-escape/vehicle-atlas.png`
 - Modify: `src/pages/traffic-escape/vehicleAtlas.ts`
 - Modify: `tests/unit/trafficVehicleAtlas.test.ts`
 
@@ -149,7 +151,7 @@ Run: `npm run assets:check && npm test -- --runInBand tests/unit/trafficVehicleA
 Expected: PASS.
 
 ```bash
-git add asset-backups/cloudbase-images/games/traffic-escape/vehicle-atlas.png src/pages/traffic-escape/vehicleAtlas.ts tests/unit/trafficVehicleAtlas.test.ts
+git add asset-backups/aliyun-images/games/traffic-escape/vehicle-atlas.png src/pages/traffic-escape/vehicleAtlas.ts tests/unit/trafficVehicleAtlas.test.ts
 git commit -m "feat: add traffic escape v6 vehicle atlas"
 ```
 
@@ -211,7 +213,7 @@ Expected: each command exits 0; a Taro `punycode` warning is acceptable only if 
 
 - [ ] **Step 2: Upload only the new remote path after all checks pass.**
 
-Run: `npm run assets:upload -- games/traffic-escape/vehicle-atlas.png`
+历史发布步骤已停用，见本文开头的阿里云发布说明。
 
 Expected: confirm `assets/games/traffic-escape/v6/vehicle-atlas.png` exists; v5 remains unchanged.
 
@@ -223,7 +225,7 @@ Confirm the 10 forms rotate across generated boards; new two- and three-cell sub
 
 ```bash
 git status --short
-git add asset-backups/cloudbase-images/games/traffic-escape/vehicle-atlas.png src/pages/traffic-escape/gameLogic.ts src/pages/traffic-escape/vehicleAtlas.ts src/pages/traffic-escape/index.scss src/pages/traffic-escape/index.tsx tests/unit/trafficEscapeGameLogic.test.ts tests/unit/trafficVehicleAtlas.test.ts config/remote-assets.json tests/unit/remoteAssets.test.ts docs/points-economy.md
+git add asset-backups/aliyun-images/games/traffic-escape/vehicle-atlas.png src/pages/traffic-escape/gameLogic.ts src/pages/traffic-escape/vehicleAtlas.ts src/pages/traffic-escape/index.scss src/pages/traffic-escape/index.tsx tests/unit/trafficEscapeGameLogic.test.ts tests/unit/trafficVehicleAtlas.test.ts config/remote-assets.json tests/unit/remoteAssets.test.ts docs/points-economy.md
 git commit -m "fix: polish traffic escape v6 atlas"
 ```
 

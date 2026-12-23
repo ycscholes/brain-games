@@ -2,7 +2,7 @@ import Taro from "@tarojs/taro";
 import { API_CONFIG } from "../../config/backend";
 import type { PetSpriteMood } from "../../domain/pet/sprite";
 import { savePetData } from "../../utils/petStorage";
-import { requestBackendJson, uploadBackendFile } from "../user-data/cloud/cloudFunctionsClient";
+import { requestBackendJson, uploadBackendFile } from "../user-data/cloud/backendHttpClient";
 import { syncLocalUserDataToCloudNow } from "../user-data/sync/userDataSyncService";
 import type {
   CustomPetApiResponse,

@@ -82,7 +82,7 @@ export default [
     },
   },
   {
-    files: ["cloudfunctions/**/*.js", "*.config.js"],
+    files: ["*.config.js"],
     languageOptions: {
       sourceType: "commonjs",
       globals: { __dirname: "readonly", __filename: "readonly", Buffer: "readonly" },

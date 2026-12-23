@@ -1,3 +1,5 @@
+> 历史记录。本文的环境、发布命令和云端路径已过期。当前操作以[阿里云 ECS 发布说明](../../../asset-backups/aliyun-images/README.md)为准。
+
 # Custom AI Pet Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
@@ -39,7 +41,7 @@ Existing modules to modify:
 - `src/pages/bird-count/gameLogic.ts` and `index.tsx`: use pet instance keys rather than only skins.
 - `src/pages/memory-challenge/gameLogic.ts` and `index.tsx`: load current-user pet asset references.
 - `src/services/user-data/*`: preserve custom pet fields during snapshot sync without letting snapshots settle generation transactions.
-- `cloudfunctions/package.json`, `scripts/deploy-cloudfunctions.sh`, `cloudbaserc.json`: dependencies and deployment configuration.
+历史发布步骤已停用，见本文开头的阿里云发布说明。
 - `docs/points-economy.md`, `src/pages/pet/README.md`: price, lifecycle and private-resource rules.
 
 ### Task 1: Add Dynamic Pet Asset Types
@@ -177,7 +179,7 @@ git commit -m "feat: define custom pet task lifecycle"
 - Modify: `cloudfunctions/package.json`
 - Modify: `cloudfunctions/syncUserData/index.js`
 - Modify: `cloudfunctions/getUserData/index.js`
-- Modify: `scripts/deploy-cloudfunctions.sh`
+历史发布步骤已停用，见本文开头的阿里云发布说明。
 - Create: `cloudbaserc.json`
 - Test: `tests/unit/customPetDomain.test.js`
 
@@ -236,7 +238,7 @@ Expected: PASS.
 - [ ] **Step 7: Commit**
 
 ```bash
-git add cloudfunctions/customPetApi cloudfunctions/shared cloudfunctions/package.json cloudfunctions/syncUserData cloudfunctions/getUserData scripts/deploy-cloudfunctions.sh cloudbaserc.json tests/unit/customPetDomain.test.js
+历史发布步骤已停用，见本文开头的阿里云发布说明。
 git commit -m "feat: add custom pet cloud transactions"
 ```
 
@@ -301,7 +303,7 @@ git commit -m "feat: generate private custom pet sprites"
 **Files:**
 - Create: `src/services/custom-pet/types.ts`
 - Create: `src/services/custom-pet/customPetService.ts`
-- Modify: `src/services/user-data/cloud/cloudFunctionsClient.ts`
+- Modify: `src/services/user-data/cloud/backendHttpClient.ts`
 - Modify: `src/config/remoteAssets.ts`
 - Test: `tests/unit/customPetService.test.ts`
 - Test: `tests/unit/remoteAssets.test.ts`
@@ -344,7 +346,7 @@ Expected: PASS.
 - [ ] **Step 6: Commit**
 
 ```bash
-git add src/services/custom-pet src/services/user-data/cloud/cloudFunctionsClient.ts src/config/remoteAssets.ts tests/unit/customPetService.test.ts tests/unit/remoteAssets.test.ts
+git add src/services/custom-pet src/services/user-data/cloud/backendHttpClient.ts src/config/remoteAssets.ts tests/unit/customPetService.test.ts tests/unit/remoteAssets.test.ts
 git commit -m "feat: add custom pet client service"
 ```
 
@@ -548,7 +550,7 @@ Confirm no generated pet bitmap is bundled under `src/assets`, and verify custom
 - [ ] **Step 4: Deploy cloud functions when credentials are available**
 
 ```bash
-npm run deploy:cloudfunctions
+# 历史部署命令已移除
 ```
 
 Then configure the `customPetRecovery` timer trigger and private storage rules in the target CloudBase environment.

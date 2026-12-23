@@ -50,7 +50,7 @@ describe("backend HTTP client", () => {
         data: { snapshot: { openid: "user-1", trainingRecords: [] } },
       });
     const { callGetUserDataFunction } = await import(
-      "../../src/services/user-data/cloud/cloudFunctionsClient"
+      "../../src/services/user-data/cloud/backendHttpClient"
     );
 
     await expect(callGetUserDataFunction()).resolves.toEqual({
@@ -92,7 +92,7 @@ describe("backend HTTP client", () => {
       })
       .mockResolvedValueOnce({ statusCode: 200, data: { snapshot: null } });
     const { callGetUserDataFunction } = await import(
-      "../../src/services/user-data/cloud/cloudFunctionsClient"
+      "../../src/services/user-data/cloud/backendHttpClient"
     );
 
     await expect(callGetUserDataFunction()).resolves.toEqual({ snapshot: null });
@@ -116,7 +116,7 @@ describe("backend HTTP client", () => {
         data: { openid: "user-1", accessToken: "access-2", expiresIn: 3600 },
       });
     const { callLoginFunction } = await import(
-      "../../src/services/user-data/cloud/cloudFunctionsClient"
+      "../../src/services/user-data/cloud/backendHttpClient"
     );
     await callLoginFunction();
     const sessionKey = mockSetStorageSync.mock.calls[0][0];
@@ -139,7 +139,7 @@ describe("backend HTTP client", () => {
       data: JSON.stringify({ fileID: "stored-file-1" }),
     });
     const { uploadBackendFile } = await import(
-      "../../src/services/user-data/cloud/cloudFunctionsClient"
+      "../../src/services/user-data/cloud/backendHttpClient"
     );
 
     await expect(uploadBackendFile("/tmp/pet.jpg", "job-1")).resolves.toEqual({
@@ -177,7 +177,7 @@ describe("backend HTTP client", () => {
         data: JSON.stringify({ fileID: "stored-file-1" }),
       });
     const { uploadBackendFile } = await import(
-      "../../src/services/user-data/cloud/cloudFunctionsClient"
+      "../../src/services/user-data/cloud/backendHttpClient"
     );
 
     await expect(uploadBackendFile("/tmp/pet.jpg", "job-1")).resolves.toEqual({
@@ -207,7 +207,7 @@ describe("backend HTTP client", () => {
       })
       .mockResolvedValueOnce({ statusCode: 401, data: { detail: "still invalid" } });
     const { callGetUserDataFunction } = await import(
-      "../../src/services/user-data/cloud/cloudFunctionsClient"
+      "../../src/services/user-data/cloud/backendHttpClient"
     );
 
     await expect(callGetUserDataFunction()).rejects.toThrow("still invalid");
@@ -229,14 +229,14 @@ describe("backend HTTP client", () => {
         data: { openid: "user-2", accessToken: "token-2", expiresIn: 3600 },
       });
     const { callLoginFunction: firstLogin } = await import(
-      "../../src/services/user-data/cloud/cloudFunctionsClient"
+      "../../src/services/user-data/cloud/backendHttpClient"
     );
     await expect(firstLogin()).resolves.toEqual({ openid: "user-1" });
 
     process.env.TARO_API_BASE_URL = "https://api-two.example.test";
     jest.resetModules();
     const { callLoginFunction: secondLogin } = await import(
-      "../../src/services/user-data/cloud/cloudFunctionsClient"
+      "../../src/services/user-data/cloud/backendHttpClient"
     );
     await expect(secondLogin()).resolves.toEqual({ openid: "user-2" });
 
@@ -260,14 +260,14 @@ describe("backend HTTP client", () => {
         data: { openid: "local-user-two", accessToken: "token-2", expiresIn: 3600 },
       });
     const { callLoginFunction: firstLogin } = await import(
-      "../../src/services/user-data/cloud/cloudFunctionsClient"
+      "../../src/services/user-data/cloud/backendHttpClient"
     );
     await firstLogin();
 
     process.env.TARO_DEV_IDENTITY = "local-user-two";
     jest.resetModules();
     const { callLoginFunction: secondLogin } = await import(
-      "../../src/services/user-data/cloud/cloudFunctionsClient"
+      "../../src/services/user-data/cloud/backendHttpClient"
     );
     await expect(secondLogin()).resolves.toEqual({ openid: "local-user-two" });
 
@@ -295,7 +295,7 @@ describe("backend HTTP client", () => {
       },
     }));
     const { callLoginFunction } = await import(
-      "../../src/services/user-data/cloud/cloudFunctionsClient"
+      "../../src/services/user-data/cloud/backendHttpClient"
     );
 
     const wechatLogin = callLoginFunction();
@@ -338,7 +338,7 @@ describe("backend HTTP client", () => {
     mockLogin.mockResolvedValue({ code: "wx-code" });
     mockRequest.mockResolvedValue({ statusCode: 200, data });
     const { callLoginFunction } = await import(
-      "../../src/services/user-data/cloud/cloudFunctionsClient"
+      "../../src/services/user-data/cloud/backendHttpClient"
     );
 
     await expect(callLoginFunction()).rejects.toThrow("后端登录响应无效");
@@ -366,7 +366,7 @@ describe("backend HTTP client", () => {
       throw new Error("storage locked");
     });
     const { callGetUserDataFunction } = await import(
-      "../../src/services/user-data/cloud/cloudFunctionsClient"
+      "../../src/services/user-data/cloud/backendHttpClient"
     );
 
     await expect(callGetUserDataFunction()).resolves.toEqual({ snapshot: null });
@@ -410,7 +410,7 @@ describe("backend HTTP client", () => {
   test("fails before requesting a login code when the API base is missing", async () => {
     process.env.TARO_API_BASE_URL = "";
     const { callGetUserDataFunction } = await import(
-      "../../src/services/user-data/cloud/cloudFunctionsClient"
+      "../../src/services/user-data/cloud/backendHttpClient"
     );
 
     await expect(callGetUserDataFunction()).rejects.toThrow("后端 API 地址未配置");

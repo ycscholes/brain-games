@@ -2,7 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 
 const sampleRate = 44100;
-const outputDirectory = path.resolve(import.meta.dirname, "..", "asset-backups", "cloudbase-audio", "v1", "source-wav");
+const { audioAssetVersion } = JSON.parse(fs.readFileSync(new URL("../miniprogram/config/remote-assets.json", import.meta.url), "utf8"));
+if (!/^v[0-9]+$/.test(audioAssetVersion)) throw Error("Invalid audio version");
+const outputDirectory = path.resolve(import.meta.dirname, "..", "asset-backups", "aliyun-audio", audioAssetVersion, "source-wav");
 
 function envelope(time, duration, attack = 0.008, release = 0.04) {
   if (time < attack) return time / attack;

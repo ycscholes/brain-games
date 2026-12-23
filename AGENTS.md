@@ -34,16 +34,18 @@ Do not use for: refactoring, writing scripts from scratch, debugging business lo
 - For transparent PNG assets, generate with `image_gen` on a flat chroma-key background, remove the key locally, validate alpha/edges/bounds, and save the final asset into the repository.
 - Follow `docs/superpowers/generation/image-gen-asset-workflow.md` for pet sprites and other generated bitmap assets.
 
-## Remote Asset and Package Size Workflow
+## Alibaba Cloud deployment and public assets
 
-- App image assets that can materially increase the WeChat Mini Program package size should be stored under `asset-backups/cloudbase-images/`, uploaded to CloudBase Storage, and loaded from remote paths such as `assets/pets/`.
-- Do not add new pet sprites, pet food icons, or other reusable generated bitmap asset packs under `src/assets/` unless the user explicitly asks for local bundling.
-- After adding or replacing CloudBase-backed images, run `npm run assets:check`; run `npm run assets:upload` when the task requires refreshing the remote Tencent Cloud / CloudBase copies and credentials are available.
+- Production runs on Alibaba Cloud ECS with FastAPI, a worker, PostgreSQL and Nginx. Use the existing HTTP API and versioned HTTPS paths under `/assets/`. Never use legacy deployment instructions or restore old cloud function settings.
+- Store public image and audio sources in `asset-backups/aliyun-images/` and `asset-backups/aliyun-audio/`. Keep private user files out of public storage. Do not bundle new reusable asset packs under `src/assets/` without an explicit request.
+- Update `miniprogram/config/remote-assets.json` before changing published content. Run `npm run assets:check` or `npm run audio:check` from `miniprogram/`. Preview with `npm run assets:upload -- --dry-run` or the audio equivalent.
+- For an authorized release, follow `asset-backups/aliyun-images/README.md`. Use Workbench with the intended ECS region and instance. Verify with `npm run assets:verify` or `npm run audio:verify`, then check HTTPS and the client. If access fails, report the blocker and keep the same provider.
+- `legacy/` and dated plans are migration evidence only. They do not define current deployment workflows.
 
 ## Repository Layout
 
 - `backend/` and `miniprogram/` are sibling projects in this repository.
 - Run all small-program npm commands from `miniprogram/`; its source, tests, config, environment files and WeChat project config live there.
-- Shared docs, asset backups, legacy cloudfunctions and repository scripts remain at the repository root. Traffic Escape generator scripts live in `miniprogram/scripts/`.
+- Shared docs, asset backups, legacy migration archives and repository scripts remain at the repository root. Traffic Escape generator scripts live in `miniprogram/scripts/`.
 - Import `miniprogram/` in WeChat Developer Tools; build output is `miniprogram/dist/`.
 - Use ordinary branches in this checkout, not Git worktrees.

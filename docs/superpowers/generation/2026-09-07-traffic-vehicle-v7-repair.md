@@ -11,7 +11,7 @@ The vehicle wrapper applies a 6px inset on each side, so its long dimension is n
 - Built-in image generation, reference: the existing ten-vehicle atlas.
 - Prompt: four right-facing orthographic cartoon vehicles, pink sports car, teal SUV, purple-blue camper, lime tanker; round wheels, opaque tyres, windows and body panels; flat pale beige background; no shadows, labels or logos.
 - Generated source filename: `exec-e34f5b66-cffa-4493-b05c-fa8b574064c0.png`; intermediate cutouts are under ignored `tmp/imagegen/traffic-v7/`.
-- Final: `asset-backups/cloudbase-images/games/traffic-escape/vehicle-atlas.png`, RGBA 3840 × 640.
+- Final: `asset-backups/aliyun-images/games/traffic-escape/vehicle-atlas.png`, RGBA 3840 × 640.
 - Remote: `assets/games/traffic-escape/v7/vehicle-atlas.png`, ETag `fc2e3d0183765f94bf45ba8e4b0ea00b`.
 
 ## Verification
