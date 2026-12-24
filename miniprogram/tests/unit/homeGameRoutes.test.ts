@@ -41,11 +41,14 @@ describe("home game three-page route contract", () => {
 
   test("unregisters removed and hidden pages but keeps the word game source", () => {
     const config = readFileSync(resolve(process.cwd(), "src/app.config.ts"), "utf8");
-    for (const id of ["rock-paper-scissors", "netwalk", "loop-line", "tents-camp", "music-theory", "sumplete-grid", "pattern-completion", "spatial-rotation", "color-trap"]) {
+    for (const id of ["music-theory", "sumplete-grid", "pattern-completion", "spatial-rotation", "color-trap"]) {
       expect(config).not.toContain(`pages/${id}/`);
     }
     for (const route of ["index", "play", "result"]) {
-      expect(config).toContain(`pages/number-order/${route}`);
+      for (const id of ["number-order", "rock-paper-scissors", "netwalk", "loop-line", "tents-camp"]) {
+        expect(config).toContain(`pages/${id}/${route}`);
+        expect(existsSync(resolve(root, id, route + ".tsx"))).toBe(true);
+      }
     }
     const start = readFileSync(resolve(root, "digit-span/index.tsx"), "utf8");
     expect(start).toContain("createNumberOrderRun");

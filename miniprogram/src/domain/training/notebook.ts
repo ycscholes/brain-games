@@ -16,7 +16,6 @@ export interface Book {
 // Legacy IDs such as head-count still have reviewable cards outside the public catalog.
 export function isReviewableCard(card: Card) {
   return !["music-theory", "color-trap", "word-scramble", "pattern-completion", "pattern",
-    "rock-paper-scissors", "rps", "tents-camp", "netwalk", "loop-line",
     "sumplete-grid", "spatial-rotation"].includes(card.gameId);
 }
 

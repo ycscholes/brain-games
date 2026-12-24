@@ -27,19 +27,19 @@ describe("gameCatalog", () => {
   test("all games includes the requested games in category-first order and excludes retired entries", () => {
     const allGameIds = ALL_GAME_ITEMS.map((game) => game.id);
 
-    expect(allGameIds).toHaveLength(10);
+    expect(allGameIds).toHaveLength(14);
     expect(ALL_GAME_ITEMS.filter((g) => !HOME_GAME_ITEMS.includes(g)).map((g) => g.id))
-      .toEqual(["bird-count", "game-gauntlet"]);
+      .toEqual(["multiple-object-tracking", "rock-paper-scissors", "tents-camp", "netwalk", "loop-line", "game-gauntlet"]);
     expect(allGameIds).not.toContain("spatial-rotation");
     expect(allGameIds).not.toContain("triad-match");
     expect(allGameIds).toContain("hidato");
     expect(allGameIds).not.toContain("code-breaker");
     expect(allGameIds).not.toContain("inequality-grid");
-    expect(allGameIds).not.toContain("tents-camp");
+    expect(allGameIds).toContain("tents-camp");
     expect(allGameIds).not.toContain("sumplete-grid");
     expect(allGameIds).toContain("traffic-escape");
-    expect(allGameIds).not.toContain("netwalk");
-    expect(allGameIds).not.toContain("loop-line");
+    expect(allGameIds).toContain("netwalk");
+    expect(allGameIds).toContain("loop-line");
     expect(allGameIds).not.toContain("music-theory");
     expect(allGameIds).not.toContain("word-scramble");
     expect(getGameById("word-scramble")).toBeNull();
@@ -55,14 +55,14 @@ describe("gameCatalog", () => {
       .filter((game) => game.category === category)
       .map((game) => game.id);
 
-    expect(idsFor("memory")).toEqual(["digit-span", "memory-challenge", "multiple-object-tracking", "bird-count"]);
-    expect(idsFor("reasoning")).toEqual(["traffic-escape", "flip-lights", "hidato"]);
+    expect(idsFor("memory")).toEqual(["digit-span", "memory-challenge", "bird-count", "multiple-object-tracking", "rock-paper-scissors"]);
+    expect(idsFor("reasoning")).toEqual(["traffic-escape", "flip-lights", "hidato", "tents-camp", "netwalk", "loop-line"]);
   });
 
   test("keeps eight distinct home games across three groups", () => {
     expect(HOME_GAME_GROUPS.map(group => group.gameIds)).toEqual([
       ["mental-math", "twenty-four"],
-      ["digit-span", "memory-challenge", "multiple-object-tracking"],
+      ["digit-span", "memory-challenge", "bird-count"],
       ["traffic-escape", "flip-lights", "hidato"],
     ]);
     expect(HOME_GAME_ITEMS).toHaveLength(8);
