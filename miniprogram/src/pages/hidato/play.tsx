@@ -367,7 +367,16 @@ export default function HidatoPage() {
                 </Text>
               </View>
               <View className="progress-block">
-                <Text className="progress-label">进度 {progressPercent}%</Text>
+                <Text className="progress-label">
+                  {puzzle.reasoning
+                    ? puzzle.reasoning.branches >= 7
+                      ? "交叉推理"
+                      : puzzle.reasoning.branches >= 4
+                        ? "分段推理"
+                        : "顺推"
+                    : "进度"}{" "}
+                  {progressPercent}%
+                </Text>
                 <View className="progress-track">
                   <View className="progress-fill" style={{ width: `${progressPercent}%` }} />
                 </View>

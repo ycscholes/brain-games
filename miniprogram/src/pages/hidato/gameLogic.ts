@@ -28,6 +28,7 @@ export interface HidatoPuzzle {
   cells: HidatoCell[];
   path: HidatoCell[];
   givenValues: number[];
+  reasoning?: { branches: number; chains: number };
 }
 
 export interface HidatoClickState {
@@ -255,7 +256,11 @@ function valueToCellMap(cells: HidatoCell[]) {
 
 // Enumerate every path between two consecutive anchors, including cells
 // originally assigned to other gaps. Combine disjoint paths across all gaps.
-export function hasUniqueHidatoSolution(path: HidatoCell[], givenValues: number[]) {
+export function hasUniqueHidatoSolution(
+  path: HidatoCell[],
+  givenValues: number[],
+  analysis?: { branches: number; chains: number },
+) {
   const visible = new Set(givenValues);
   const hidden = path.filter((cell) => !visible.has(cell.value));
   if (hidden.length > 30 || !visible.has(1) || !visible.has(path.length)) return false;
@@ -283,6 +288,10 @@ export function hasUniqueHidatoSolution(path: HidatoCell[], givenValues: number[
     walk(path[from - 1], to - from, 0);
     if (!choices.length) return false;
     if (to - from > 1) groups.push(choices);
+    if (analysis) {
+      if (choices.length > 1) analysis.branches++;
+      if (to - from >= 3) analysis.chains++;
+    }
   }
   groups.sort((a, b) => a.length - b.length);
   let solutions = 0,
@@ -327,14 +336,22 @@ export function createHidatoPuzzle(difficulty: HidatoDifficulty): HidatoPuzzle {
     value: index + 1,
     given: false,
   }));
-  let givenValues = createGivenValues(config, baseCells);
-  for (
-    let retry = 0;
-    retry < 4 && total - givenValues.length < Math.ceil(total * config.hiddenMin);
-    retry++
-  ) {
-    const other = createGivenValues(config, baseCells);
-    if (other.length < givenValues.length) givenValues = other;
+  // Prefer anchors that require reasoning across gaps. Keep normal routes readable.
+  let best = -Infinity;
+  let givenValues: number[] = [];
+  let reasoning = { branches: 0, chains: 0 };
+  for (let trial = 0; trial < 6; trial++) {
+    const candidate = createGivenValues(config, baseCells);
+    const metrics = { branches: 0, chains: 0 };
+    if (!hasUniqueHidatoSolution(baseCells, candidate, metrics)) continue;
+    const shortfall = Math.max(0, Math.ceil(total * config.hiddenMin) - (total - candidate.length));
+    const target = difficulty === "hard" ? 9 : 4;
+    const score = -100 * shortfall - 4 * Math.abs(target - metrics.branches) + metrics.chains;
+    if (score > best) {
+      best = score;
+      givenValues = candidate;
+      reasoning = metrics;
+    }
   }
   const givenValueSet = new Set(givenValues);
   const cells = baseCells
@@ -353,6 +370,7 @@ export function createHidatoPuzzle(difficulty: HidatoDifficulty): HidatoPuzzle {
     cells,
     path: [...cells].sort((a, b) => a.value - b.value),
     givenValues,
+    reasoning,
   };
 }
 

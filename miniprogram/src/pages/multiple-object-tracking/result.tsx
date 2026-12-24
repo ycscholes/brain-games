@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro, { getCurrentInstance } from "@tarojs/taro";
 import { TrainingResult } from "../../components/TrainingSurface";
@@ -7,13 +7,43 @@ import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
 import { readGameRouteParams, replaceWithGamePlay } from "../../utils/gameRoute";
 import { getTrainingDifficultyLabel } from "../../utils/trainingStorage";
 import { usePageShare } from "../../utils/share";
-import { STORAGE_KEY_PREFIX } from "./gameLogic";
+import {
+  TRACKING_DURATION,
+  trackingReplay,
+  hiddenDuringTracking,
+  STORAGE_KEY_PREFIX,
+} from "./gameLogic";
 import { createMultipleObjectTrackingRun, readMultipleObjectTrackingRun } from "./run";
 
 export default function MultipleObjectTrackingResult() {
   usePageShare("pages/multiple-object-tracking/index");
   const runId = getCurrentInstance().router?.params?.runId ?? "";
   const [run] = useState(() => readMultipleObjectTrackingRun(runId));
+  const frameAt = useMemo(
+    () =>
+      run?.payload.replayStart
+        ? trackingReplay(run.payload.replayStart, run.payload.boardSize)
+        : null,
+    [run],
+  );
+  const [elapsed, setElapsed] = useState<number | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const duration = TRACKING_DURATION[run?.payload.difficulty ?? "normal"];
+  useEffect(() => {
+    if (!playing) return;
+    const start = Date.now();
+    const offset = elapsed ?? 0;
+    const timer = setInterval(() => {
+      const time = Math.min(duration, offset + (Date.now() - start) / 2);
+      if (time >= duration) {
+        setPlaying(false);
+        setElapsed(null);
+      } else setElapsed(time);
+    }, 40);
+    return () => clearInterval(timer);
+    // Capture the offset only when playback starts or resumes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, duration]);
   const isGauntletPreset = readGameGauntletModePreset() !== null;
 
   useEffect(() => {
@@ -40,6 +70,12 @@ export default function MultipleObjectTrackingResult() {
   };
 
   const { circles, selectedIds } = run.payload;
+  const origin = run.payload.replayStart;
+  const replay = frameAt && elapsed !== null ? frameAt(elapsed) : null;
+  const occluded =
+    run.payload.occlusion &&
+    elapsed !== null &&
+    hiddenDuringTracking(elapsed, run.payload.difficulty, run.payload.score);
   const missed = circles.filter((c) => c.isTarget && !selectedIds.includes(c.id));
   const wrong = circles.filter((c) => !c.isTarget && selectedIds.includes(c.id));
   const position = (circle: (typeof circles)[number]) => {
@@ -74,7 +110,11 @@ export default function MultipleObjectTrackingResult() {
     >
       {wrong.length > 0 && (
         <View className="training-box">
-          <Text className="training-heading">末轮位置 · ✓ 选对　× 误选　？漏选</Text>
+          <Text className="training-heading">
+            {replay
+              ? "绿色为目标 · 红色为误选" + (occluded ? " · 原局隐踪" : "")
+              : "末轮位置 · ✓ 选对　× 误选　？漏选"}
+          </Text>
           <View
             style={{
               position: "relative",
@@ -84,7 +124,7 @@ export default function MultipleObjectTrackingResult() {
               borderRadius: "12px",
             }}
           >
-            {circles.map((circle) => {
+            {(replay ?? circles).map((circle) => {
               const selected = selectedIds.includes(circle.id);
               const label = circle.isTarget ? (selected ? "✓" : "？") : selected ? "×" : "";
               return (
@@ -95,7 +135,14 @@ export default function MultipleObjectTrackingResult() {
                     left: `${(100 * circle.x) / run.payload.boardSize.width}%`,
                     top: `${(100 * circle.y) / run.payload.boardSize.height}%`,
                     transform: "translate(-50%, -50%)",
-                    background: label === "✓" ? "#13765b" : label ? "#a43c28" : "#c3ced9",
+                    background:
+                      replay && circle.isTarget
+                        ? "#13765b"
+                        : label === "✓"
+                          ? "#13765b"
+                          : label
+                            ? "#a43c28"
+                            : "#c3ced9",
                     color: "#fff",
                     borderRadius: "50%",
                     width: "24px",
@@ -105,11 +152,49 @@ export default function MultipleObjectTrackingResult() {
                     fontSize: "16px",
                   }}
                 >
-                  {label}
+                  {replay && circle.isTarget ? "●" : label}
                 </Text>
               );
             })}
           </View>
+          {origin && (
+            <>
+              <Text className="training-rule">
+                末轮 · {((elapsed ?? duration) / 1000).toFixed(1)} / {duration / 1000} 秒
+              </Text>
+              <View className="training-choices training-three">
+                <View
+                  className="training-choice"
+                  onClick={() => {
+                    setPlaying(false);
+                    setElapsed(Math.max(0, (elapsed ?? duration) - 500));
+                  }}
+                >
+                  <Text className="training-option">退 0.5 秒</Text>
+                </View>
+                <View
+                  className="training-choice training-chosen"
+                  onClick={() => {
+                    if (elapsed === null) setElapsed(0);
+                    setPlaying(!playing);
+                  }}
+                >
+                  <Text className="training-option">
+                    {playing ? "暂停" : elapsed === null ? "半速回放" : "继续"}
+                  </Text>
+                </View>
+                <View
+                  className="training-choice"
+                  onClick={() => {
+                    setPlaying(false);
+                    setElapsed(null);
+                  }}
+                >
+                  <Text className="training-option">看终点</Text>
+                </View>
+              </View>
+            </>
+          )}
         </View>
       )}
       <StickerShareButton

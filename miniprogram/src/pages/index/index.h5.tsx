@@ -8,6 +8,8 @@ import {
   readTrainingRecords,
   readTrainingSummary,
 } from "../../utils/trainingStorage";
+import { dailyPlan } from "../../domain/training/plan";
+import { readPlanCards } from "../../utils/notebook";
 import "./lobby.scss";
 
 function openPage(url: string) {
@@ -21,6 +23,7 @@ export default function Lobby() {
     document.title = "Cici 的脑部锻炼 · 游戏大厅";
     refresh(readTrainingRecords());
   });
+  const plan = dailyPlan(records, readPlanCards());
   const stats = readDashboardStats(records);
   const games = category
     ? ALL_GAME_ITEMS.filter((game) => category === "all" || category === game.category)
@@ -50,6 +53,22 @@ export default function Lobby() {
           <Button onClick={() => openPage("/pages/game-gauntlet/index")}>开始大闯关　→</Button>
         </View>
       </View>
+      {!category && (
+        <View className="lobby-daily">
+          <Text>
+            每日精选 · {plan.completed}/{plan.total}　
+            {plan.picks.length ? "计算、记忆、推理同类任选" : "已完成 · " + plan.growth}
+          </Text>
+          <View>
+            {plan.picks.map(({ game, reason }) => (
+              <Button key={game.id} onClick={() => openPage(game.url)}>
+                {game.title}
+                <Text>{reason}</Text>
+              </Button>
+            ))}
+          </View>
+        </View>
+      )}
       <View className="lobby-tabs">
         {[
           { id: "", title: "精选" },

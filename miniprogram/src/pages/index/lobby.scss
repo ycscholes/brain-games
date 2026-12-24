@@ -297,3 +297,31 @@
     display: none;
   }
 }
+
+.lobby .lobby-daily {
+  margin-top: 1em;
+  font-size: 0.88em;
+  color: #d3ddf6;
+  > taro-view-core {
+    display: flex;
+    gap: 0.55em;
+  }
+  taro-button-core {
+    flex: 1;
+    margin-top: 0.5em;
+    background: #ffffff10;
+    border-radius: 0.9em;
+    padding: 0.55em 0.15em;
+    color: var(--mint);
+    line-height: 1.45;
+  }
+  taro-button-core:hover {
+    background: #ffffff20;
+  }
+  taro-button-core taro-text-core {
+    display: block;
+    color: #c1cade;
+    font-size: 0.8em;
+    font-weight: 400;
+  }
+}

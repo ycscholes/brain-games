@@ -120,6 +120,7 @@ export default function MultipleObjectTrackingPlay() {
       persist({
         phase: "selecting",
         phaseStartedAt: Date.now(),
+        replayStart: current.payload.circles,
         circles: nextCircles,
         selectedIds: [],
         roundMessage: `请选择 ${current.payload.targetCount} 个你一直在追踪的目标圆圈`,
@@ -186,6 +187,7 @@ export default function MultipleObjectTrackingPlay() {
       if (!current || current.status !== "active") return;
       const nextCircles = buildCircles(nextTargetCount, nextSpeed, current.payload.boardSize);
       persist({
+        replayStart: undefined,
         targetCount: nextTargetCount,
         speed: nextSpeed,
         score: nextScore,

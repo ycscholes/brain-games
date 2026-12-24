@@ -345,9 +345,11 @@ export default function Index() {
             <View className="focus-card">
               <View className="section-header">
                 <View>
-                  <Text className="section-title">今日任务 · {Math.min(plan.completed, 2)}/2</Text>
+                  <Text className="section-title">
+                    每日精选 · {plan.completed}/{plan.total}
+                  </Text>
                   <Text className="section-subtitle">
-                    {plan.picks.length ? "完成两款不同的单项游戏" : "今日目标已完成，可以休息啦"}
+                    {plan.picks.length ? "计算、记忆、推理各一局，同类任选" : plan.growth}
                   </Text>
                 </View>
                 <View
@@ -386,7 +388,7 @@ export default function Index() {
                     <View className="pick-info">
                       <Text className="focus-name">{game.title}</Text>
                       <Text className="focus-copy">
-                        {game.skill} · {game.duration} · {reason}
+                        {game.skill} · {reason}
                       </Text>
                     </View>
                   </View>

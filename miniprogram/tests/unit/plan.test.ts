@@ -53,11 +53,18 @@ test("plan targets repeat errors and varies categories, including old books", ()
   expect(plan.areas[0]).toMatchObject({ id: "math", repeat: 1, open: 1 });
   expect(plan.picks[0].game.id).toBe("mental-math");
   expect(plan.picks[1].game.category).not.toBe("math");
-  expect(dailyPlan([], [], now).picks).toHaveLength(2);
+  expect(dailyPlan([], [], now).picks).toHaveLength(3);
 });
 test("unavailable games do not generate review reminders or training picks", () => {
-  const hidden: Card["gameId"][] = ["music-theory", "word-scramble", "pattern", "pattern-completion",
-    "color-trap", "spatial-rotation", "sumplete-grid"];
+  const hidden: Card["gameId"][] = [
+    "music-theory",
+    "word-scramble",
+    "pattern",
+    "pattern-completion",
+    "color-trap",
+    "spatial-rotation",
+    "sumplete-grid",
+  ];
   const cards = hidden.map((gameId) => ({ ...card, gameId }));
   const plan = dailyPlan([], cards, now);
   expect(plan.ready).toBe(0);
@@ -67,12 +74,16 @@ test("unavailable games do not generate review reminders or training picks", () 
 });
 test("digits and stars count as one daily game but include both histories", () => {
   const plan = dailyPlan(
-    [{ ...record, gameId: "digit-span" }, { ...record, gameId: "number-order" }],
-    [{ ...card, gameId: "number-order" }], now,
+    [
+      { ...record, gameId: "digit-span" },
+      { ...record, gameId: "number-order" },
+    ],
+    [{ ...card, gameId: "number-order" }],
+    now,
   );
   expect(plan.completed).toBe(1);
   expect(plan.areas[0]).toMatchObject({ sessions: 2, ready: 1, focus: { id: "digit-span" } });
-  expect(plan.picks).toHaveLength(1);
+  expect(plan.picks).toHaveLength(2);
   expect(plan.picks[0].game.id).not.toBe("digit-span");
 });
 test("distinct completed games only, excludes interrupted, future and expired sessions", () => {
@@ -89,7 +100,24 @@ test("distinct completed games only, excludes interrupted, future and expired se
   );
   expect(plan.completed).toBe(1);
   expect(plan.areas.find((a) => a.id === "math")?.sessions).toBe(2);
-  expect(plan.picks).toHaveLength(1);
+  expect(plan.picks).toHaveLength(2);
   expect(plan.picks[0].game.id).not.toBe("mental-math");
-  expect(dailyPlan([record, { ...record, gameId: "digit-span" }], [], now).picks).toHaveLength(0);
+  expect(dailyPlan([record, { ...record, gameId: "digit-span" }], [], now).picks).toHaveLength(1);
+});
+
+test("three areas once each, including completed alternatives", () => {
+  const games = dailyPlan([], [], now).picks.map((p) => p.game.category);
+  expect(new Set(games)).toEqual(new Set(["math", "memory", "reasoning"]));
+  const plan = dailyPlan(
+    [
+      record,
+      { ...record, gameId: "twenty-four" },
+      { ...record, gameId: "netwalk" },
+      { ...record, gameId: "rock-paper-scissors" },
+    ],
+    [],
+    now,
+  );
+  expect(plan.completed).toBe(3);
+  expect(plan.picks).toHaveLength(0);
 });

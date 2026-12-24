@@ -27,6 +27,7 @@ export interface MultipleObjectTrackingRunPayload {
   boardSize: BoardSize;
   phase: MultipleObjectTrackingPhase;
   phaseStartedAt: number;
+  replayStart?: MovingCircle[];
   circles: MovingCircle[];
   selectedIds: number[];
   targetCount: number;
@@ -59,7 +60,8 @@ export function createMultipleObjectTrackingRun(
   return createGameRun("multiple-object-tracking", {
     difficulty,
     startedAt,
-    boardSize, occlusion,
+    boardSize,
+    occlusion,
     phase: "preview",
     phaseStartedAt: startedAt,
     circles: buildCircles(targetCount, speed, boardSize),

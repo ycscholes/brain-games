@@ -204,3 +204,17 @@ export function hiddenDuringTracking(
   const centers = difficulty === "hard" || completed >= 3 ? [0.34, 0.7] : [0.5];
   return centers.some((center) => Math.abs(elapsed - duration * center) < windowMs / 2);
 }
+
+// Cache only half-second boundaries; rewinding still uses the exact game physics.
+export function trackingReplay(circles: MovingCircle[], board: BoardSize) {
+  const checkpoints = [{ circles, steps: 0 }];
+  return (ms: number) => {
+    const block = Math.floor(ms / 500);
+    while (checkpoints.length <= block) {
+      checkpoints.push(
+        advanceTracking(checkpoints[checkpoints.length - 1], board, checkpoints.length * 500),
+      );
+    }
+    return advanceTracking(checkpoints[block], board, ms).circles;
+  };
+}

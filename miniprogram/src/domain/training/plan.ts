@@ -1,4 +1,9 @@
-import { ALL_GAME_ITEMS, GAME_CATEGORIES, GAME_GAUNTLET_ID, getTrainingEntryId } from "../../config/gameCatalog";
+import {
+  ALL_GAME_ITEMS,
+  GAME_CATEGORIES,
+  GAME_GAUNTLET_ID,
+  getTrainingEntryId,
+} from "../../config/gameCatalog";
 import type { TrainingRecord } from "./types";
 import { isReviewableCard, type Card } from "./notebook";
 
@@ -33,7 +38,9 @@ export function dailyPlan(records: TrainingRecord[], cards: Card[], now = new Da
     return r.outcome === "completed" && when <= now && day(when) >= start;
   });
   const played = new Set(
-    recent.filter((r) => day(new Date(r.playedAt)) === today).map((r) => getTrainingEntryId(r.gameId)),
+    recent
+      .filter((r) => day(new Date(r.playedAt)) === today)
+      .map((r) => getTrainingEntryId(r.gameId)),
   );
   const stats = games.map((game) => {
     const sessions = recent.filter((r) => getTrainingEntryId(r.gameId) === game.id);
@@ -76,35 +83,38 @@ export function dailyPlan(records: TrainingRecord[], cards: Card[], now = new Da
       };
     })
     .sort((a, b) => b.repeat - a.repeat || b.ready - a.ready || b.open - a.open);
-  const completed = stats.filter((s) => s.played).length;
-  const selected = stats.filter((s) => s.played).map((s) => s.game.category);
-  const remaining = stats.filter((s) => !s.played);
-  const picks: { game: (typeof games)[number]; reason: string }[] = [];
-  // Rotate tied candidates daily, then prioritize recurring mistakes and variety.
-  const offset =
-    Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000) %
-    games.length;
-  const pool = remaining.slice(offset).concat(remaining.slice(0, offset));
-  while (completed + picks.length < 2 && pool.length) {
-    const priority = (s: (typeof pool)[number]) => Number(selected.includes(s.game.category));
-    pool.sort(
-      (a, b) =>
-        priority(a) - priority(b) ||
-        b.repeat - a.repeat ||
-        b.ready - a.ready ||
-        a.sessions - b.sessions,
-    );
-    const pick = pool.shift()!;
-    selected.push(pick.game.category);
-    const reason = pick.repeat
-      ? `${pick.repeat} 道反复出错`
-      : pick.ready
-        ? `${pick.ready} 道待复习`
-        : pick.sessions
-          ? `近 14 天练了 ${pick.sessions} 次`
-          : "近 14 天未练";
-    picks.push({ game: pick.game, reason });
-  }
+  const categories = [...new Set(games.map((game) => game.category))];
+  const completedAreas = new Set(stats.filter((row) => row.played).map((row) => row.game.category));
+  const completed = completedAreas.size;
+  const dateIndex = Math.floor(
+    Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000,
+  );
+  const picks = categories
+    .filter((category) => !completedAreas.has(category))
+    .map((category) => {
+      const rows = stats.filter((row) => row.game.category === category);
+      const offset = dateIndex % rows.length;
+      // Stable sort keeps a daily rotation when training histories tie.
+      return rows
+        .slice(offset)
+        .concat(rows.slice(0, offset))
+        .sort((a, b) => b.repeat - a.repeat || b.ready - a.ready || a.sessions - b.sessions)[0];
+    })
+    .sort((a, b) => b.repeat - a.repeat || b.ready - a.ready || a.sessions - b.sessions)
+    .map(({ game, repeat, ready, sessions }) => {
+      const reason = repeat ? `${repeat} 道反复出错` : ready ? `${ready} 道待复习` : "";
+      const progress = sessions ? `近 14 天 ${sessions} 局` : "近 14 天未练";
+      return { game, reason: reason || progress };
+    });
+  const weekStart = day(now, -6);
+  const activeDays = new Set(recent.map((r) => day(new Date(r.playedAt))));
+  const thisWeek = [...activeDays].filter((d) => d >= weekStart).length;
+  const previousWeek = activeDays.size - thisWeek;
+  const growth =
+    `近 7 天练了 ${thisWeek} 天` +
+    (thisWeek > previousWeek && previousWeek > 0
+      ? ` · 比前 7 天多 ${thisWeek - previousWeek} 天`
+      : "");
   const ready = cards.filter((c) => isReviewableCard(c) && due(c, today)).length;
-  return { areas, completed, picks, ready };
+  return { areas, completed, picks, ready, growth, total: categories.length };
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text } from "@tarojs/components";
 import Taro, { getCurrentInstance, useDidShow, useLoad, useUnload } from "@tarojs/taro";
-import { practiceAnswer, practiceKey } from "./practice";
+import { practiceAnswer, practiceKey, practiceStart } from "./practice";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { type TrainingDifficulty } from "../../utils/trainingStorage";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
@@ -70,6 +70,7 @@ export default function DigitSpan() {
       ? "hard"
       : "normal"
     : (routeRun?.payload.difficulty ?? gauntletPreset?.difficulty ?? "normal");
+  const basePractice = params?.base === "1";
   const [best, setBest] = useState(0);
   const [score, setScore] = useState(() => persistedState?.score ?? 0);
   const [roundLength, setRoundLength] = useState(
@@ -243,8 +244,15 @@ export default function DigitSpan() {
     startedAtRef.current = Date.now();
     scoreRef.current = 0;
     setScore(0);
-    startRound(INITIAL_LENGTH[rewardDifficulty], 0);
-  }, [rewardDifficulty, startRound]);
+    const bestLength =
+      practice && !basePractice
+        ? Number(Taro.getStorageSync(practiceKey(exercise, rewardDifficulty)))
+        : 0;
+    startRound(
+      practice ? practiceStart(rewardDifficulty, bestLength) : INITIAL_LENGTH[rewardDifficulty],
+      0,
+    );
+  }, [exercise, basePractice, practice, rewardDifficulty, startRound]);
 
   const restoreGame = useCallback(() => {
     if (!persistedState) {

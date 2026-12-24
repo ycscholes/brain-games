@@ -7,7 +7,7 @@ import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
 import { usePageShare } from "../../utils/share";
 import { buildGameRouteQuery, readGameRouteParams } from "../../utils/gameRoute";
 import { createNumberOrderRun } from "../number-order/run";
-import { practiceKey } from "./practice";
+import { practiceKey, practiceStart } from "./practice";
 import { createDigitSpanRun } from "./run";
 
 function readBest(stars: boolean, difficulty: TrainingDifficulty) {
@@ -25,6 +25,7 @@ export default function DigitSpanStart() {
   const [difficulty, setDifficulty] = useState<TrainingDifficulty>(preset?.difficulty ?? "normal");
   const [best, setBest] = useState(() => readBest(stars, difficulty));
   usePageShare(stars ? "pages/number-order/index" : "pages/digit-span/index");
+  const [warmup, setWarmup] = useState(false);
   const [records, setRecords] = useState([0, 0]);
   const refreshRecords = () =>
     setRecords(
@@ -110,6 +111,13 @@ export default function DigitSpanStart() {
       {!stars && (
         <View className="training-box">
           <Text className="training-heading">顺序变换 · 练习不计分</Text>
+          {records.some((n) => practiceStart(difficulty, n) > practiceStart(difficulty, 0)) && (
+            <View className="training-choice" onClick={() => setWarmup(!warmup)}>
+              <Text className="training-option">
+                {warmup ? "从基础开始 · 切换到自适应" : "按纪录热身 · 切换到基础"}
+              </Text>
+            </View>
+          )}
           <View className="training-choices">
             {["reverse", "ordered"].map((mode, i) => (
               <View
@@ -117,14 +125,15 @@ export default function DigitSpanStart() {
                 className="training-choice"
                 onClick={() =>
                   void Taro.navigateTo({
-                    url: `/pages/digit-span/play?${mode}=1&difficulty=${difficulty}`,
+                    url: `/pages/digit-span/play?${mode}=1&difficulty=${difficulty}&base=${Number(warmup)}`,
                   })
                 }
               >
                 <Text className="training-option">{i ? "排序练习" : "倒序练习"}</Text>
                 <Text className="training-caption">{i ? "382 → 238" : "382 → 283"}</Text>
                 <Text className="training-caption">
-                  {records[i] ? `最长 ${records[i]} 位` : "待挑战"}
+                  {practiceStart(difficulty, warmup ? 0 : records[i])} 位起
+                  {records[i] ? ` · 最长 ${records[i]} 位` : ""}
                 </Text>
               </View>
             ))}

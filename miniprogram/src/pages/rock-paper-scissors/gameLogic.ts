@@ -20,6 +20,8 @@ export function remainingSeconds(startedAt: number, seconds: number, now: number
 export const variants = { classic: "经典", recall: "记上一手", chain: "双重推理" };
 export type Variant = keyof typeof variants;
 export interface Challenge {
+  recentAnswers?: RockPaperScissorsHand[];
+  recentGoals?: RockPaperScissorsOutcome[];
   remaining?: number[];
   shown: RockPaperScissorsHand;
   goal: RockPaperScissorsOutcome;
@@ -38,24 +40,71 @@ export function nextChallenge(variant: Variant, last?: Challenge): Challenge {
   // in chain mode uses the opposite transformation for each pair.
   let remaining = last?.remaining?.slice() ?? [];
   if (!remaining.length) {
-    const pairs = Array.from({ length: 9 }, (_, i) => i);
-    const first = shuffle(pairs).map((i) =>
-      variant === "chain" && Math.random() < 0.5 ? i + 9 : i,
-    );
-    const second = variant === "chain" ? shuffle(first.map((i) => (i + 9) % 18)) : [];
-    const avoid = (block: number[], prior: number) => {
-      if (block.length && block[0] % 9 === prior) block.push(block.shift()!);
-    };
-    if (last) avoid(first, hands.indexOf(last.shown) * 3 + goals.indexOf(last.goal));
-    avoid(second, first[8] % 9);
-    remaining = [...first, ...second];
+    // Compare whole shuffled decks so the final hand isn't forced by greedy choices.
+    let best = Infinity;
+    for (let trial = 0; trial < 24; trial++) {
+      const first = shuffle(Array.from({ length: 9 }, (_, i) => i)).map((i) =>
+        variant === "chain" && Math.random() < 0.5 ? i + 9 : i,
+      );
+      const second = variant === "chain" ? shuffle(first.map((i) => (i + 9) % 18)) : [];
+      if (last && first[0] % 9 === hands.indexOf(last.shown) * 3 + goals.indexOf(last.goal))
+        first.push(first.shift()!);
+      if (second.length && second[0] % 9 === first[8] % 9) second.push(second.shift()!);
+      const block = [...first, ...second];
+      let previous = last?.shown;
+      const answers = [...(last?.recentAnswers ?? [])];
+      const rules = [...(last?.recentGoals ?? [])];
+      let cost = 0;
+      for (const i of block) {
+        const shown = hands[Math.floor((i % 9) / 3)],
+          goal = goals[i % 3];
+        const opponent =
+          variant === "recall" && previous
+            ? previous
+            : variant === "chain"
+              ? requiredHand(shown, i < 9 ? "win" : "lose")
+              : shown;
+        const answer = requiredHand(opponent, goal);
+        if (answers[answers.length - 1] === answer)
+          cost += answers[answers.length - 2] === answer ? 12 : 0.5;
+        if (
+          answers[answers.length - 2] === answer &&
+          answers[answers.length - 1] === answers[answers.length - 3] &&
+          answers.length >= 3
+        )
+          cost += 4;
+        const n = answers.length;
+        if (
+          n >= 5 &&
+          answer === answers[n - 3] &&
+          answers[n - 1] === answers[n - 4] &&
+          answers[n - 2] === answers[n - 5]
+        )
+          cost += 5;
+        if (rules[rules.length - 1] === goal && rules[rules.length - 2] === goal) cost += 6;
+        answers.push(answer);
+        rules.push(goal);
+        previous = shown;
+      }
+      if (cost < best) {
+        remaining = block;
+        best = cost;
+      }
+      if (!cost) break;
+    }
   }
   const index = remaining.shift()!;
-  return {
+  const next: Challenge = {
     remaining,
     shown: hands[Math.floor((index % 9) / 3)],
     goal: goals[index % 3],
     previous: variant === "recall" ? last?.shown : undefined,
     transform: variant === "chain" ? (index < 9 ? "win" : "lose") : undefined,
   };
+  next.recentAnswers = [
+    ...(last?.recentAnswers ?? []).slice(-4),
+    requiredHand(referenceHand(next), next.goal),
+  ];
+  next.recentGoals = [...(last?.recentGoals ?? []).slice(-1), next.goal];
+  return next;
 }
