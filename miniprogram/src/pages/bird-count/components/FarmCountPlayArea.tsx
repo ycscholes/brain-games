@@ -188,7 +188,9 @@ export default function FarmCountPlayArea({
                 : phase === "playing-event"
                   ? formatYardEvent(yardEvent)
                   : phase === "answering"
-                    ? "现在还剩几只"
+                    ? yardQuestion.peak
+                      ? "最多同时有几只"
+                      : "现在还剩几只"
                     : lastYardResult?.correct
                       ? "回答正确"
                       : "正确数量"}
@@ -196,7 +198,9 @@ export default function FarmCountPlayArea({
             <Text className="prompt-copy">
               {phase === "feedback"
                 ? `正确答案 ${yardQuestion.answer} · 本题 +${lastYardResult?.score ?? 0}`
-                : "在心里更新数量，不需要点击"}
+                : yardQuestion.peak
+                  ? "记住最多同时在场的数量"
+                  : "在心里更新数量，不需要点击"}
             </Text>
           </View>
 
@@ -324,7 +328,7 @@ export default function FarmCountPlayArea({
                     return (
                       <View
                         key={pet.id}
-                        className={`pet-count-token pet-count-${pet.size} ${pet.mirror ? "pet-count-mirror" : ""} ${pet.petKey === speedQuestion.targetPetKey ? "pet-count-target" : ""}`}
+                        className={`pet-count-token pet-count-${pet.size} ${pet.mirror ? "pet-count-mirror" : ""} ${phase === "replay" && pet.petKey === speedQuestion.targetPetKey ? "pet-count-target" : ""}`}
                         style={
                           {
                             left: `${100 - pet.x}%`,
@@ -403,7 +407,7 @@ export default function FarmCountPlayArea({
           <Text className="feedback-title">{lastResult?.correct ? "计数准确" : "正确答案"}</Text>
           <Text className="feedback-copy">
             {mode === "yard"
-              ? `围栏里 ${yardQuestion?.answer ?? 0} 只 · 本题 +${lastYardResult?.score ?? 0}`
+              ? `${yardQuestion?.peak ? "最多" : "围栏里"} ${yardQuestion?.answer ?? 0} 只 · 本题 +${lastYardResult?.score ?? 0}`
               : `${speedTargetPetName} ${speedQuestion?.answer ?? 0} 只 · 本题 +${lastSpeedResult?.score ?? 0}`}
           </Text>
         </View>

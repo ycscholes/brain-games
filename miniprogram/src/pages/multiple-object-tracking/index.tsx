@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro, { useDidShow, useLoad } from "@tarojs/taro";
+import TrainingVariant from "../../components/TrainingVariant";
 import { TrainingStart } from "../../components/TrainingSurface";
 import { getTrainingDifficultyLabel, type TrainingDifficulty } from "../../utils/trainingStorage";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
@@ -23,6 +24,7 @@ export default function MultipleObjectTrackingStart() {
   const [rewardDifficulty, setRewardDifficulty] = useState<TrainingDifficulty>(
     gauntletPreset?.difficulty ?? "normal",
   );
+  const [occlusion, changeVariant] = useState(false);
   const [best, setBest] = useState(0);
   useAmbientMusic(!isGauntletPreset);
 
@@ -39,12 +41,13 @@ export default function MultipleObjectTrackingStart() {
       rewardDifficulty,
       Date.now(),
       getBoardSize(Taro.getWindowInfo().windowWidth),
+      occlusion,
     );
     const query = buildGameRouteQuery(run.runId, readGameRouteParams());
     void (isGauntletPreset ? Taro.redirectTo : Taro.navigateTo)({
       url: `/pages/multiple-object-tracking/play?${query}`,
     });
-  }, [isGauntletPreset, rewardDifficulty]);
+  }, [isGauntletPreset, occlusion, rewardDifficulty]);
 
   useEffect(() => {
     if (isGauntletPreset) startGame();
@@ -57,10 +60,23 @@ export default function MultipleObjectTrackingStart() {
       best={best}
       onStart={startGame}
     >
+      {!isGauntletPreset && (
+        <TrainingVariant
+          active={occlusion}
+          onChange={changeVariant}
+          classic="持续追踪"
+          alternate="隐踪挑战"
+          tip="移动中途圆圈会短暂消失，按速度和方向预判它们重现的位置。"
+        />
+      )}
       <View className="training-box">
         <Text className="training-heading">游戏规则</Text>
-        <Text className="training-rule">1. 先记住高亮的 {INITIAL_TARGET_COUNT[rewardDifficulty]} 个目标圆圈。</Text>
-        <Text className="training-rule">2. 圆圈会移动 {TRACKING_DURATION[rewardDifficulty] / 1000} 秒，碰撞时会反弹。</Text>
+        <Text className="training-rule">
+          1. 先记住高亮的 {INITIAL_TARGET_COUNT[rewardDifficulty]} 个目标圆圈。
+        </Text>
+        <Text className="training-rule">
+          2. 圆圈会移动 {TRACKING_DURATION[rewardDifficulty] / 1000} 秒，碰撞时会反弹。
+        </Text>
         <Text className="training-rule">3. 停止后点击选出目标并提交，必须全部正确才算过关。</Text>
         <Text className="training-rule">
           4. 每轮成功后自动进入下一轮，目标数最多 4 个，速度持续提升。

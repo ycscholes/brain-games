@@ -28,6 +28,7 @@ export interface MentalMathRunState {
 export interface MentalMathRunPayload {
   difficulty: TrainingDifficulty;
   mode: "timed" | "death";
+  missing?: boolean;
   stageId: MathStageId;
   customConfig?: CustomMathConfig;
   startedAt: number;

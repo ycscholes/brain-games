@@ -34,6 +34,8 @@ import {
   type PetCountIdentity,
 } from "./gameLogic";
 import {
+  asPeakQuestion,
+  yardTrace,
   createHeadCountSession,
   getHeadCountRewardDifficulty,
   HEAD_COUNT_TOTAL_QUESTIONS,
@@ -600,7 +602,11 @@ export default function FarmCount() {
       clearTimers();
       const preloadRunId = preloadRunIdRef.current + 1;
       preloadRunIdRef.current = preloadRunId;
-      const currentPetPool: PetCountIdentity[] = currentPetDisplayPool.map((item) => ({
+      // Visually identical pets must never be counted as separate identities.
+      const distinct = new Map(
+        currentPetDisplayPool.map((item) => [getPetAssetKey(item.assetRef), item]),
+      );
+      const currentPetPool: PetCountIdentity[] = [...distinct.values()].map((item) => ({
         id: item.displayId,
         skin: item.skin,
       }));
@@ -646,17 +652,19 @@ export default function FarmCount() {
     [beginSpeedQuestion, clearTimers, difficulty, persistRunState, petDisplayPool, resetRoundState],
   );
 
+  const peak = routeRun?.payload.peak;
   const startYardGame = useCallback(() => {
     clearTimers();
     preloadRunIdRef.current += 1;
-    const nextQuestions = createHeadCountSession(yardDifficulty, speedDifficulty);
+    const session = createHeadCountSession(yardDifficulty, speedDifficulty);
+    const nextQuestions = peak ? session.map(asPeakQuestion) : session;
     resetRoundState();
     finishedRef.current = false;
     startedAtRef.current = Date.now();
     setYardQuestions(nextQuestions);
     setSpeedQuestions([]);
     beginYardQuestion(0, nextQuestions);
-  }, [beginYardQuestion, clearTimers, resetRoundState, speedDifficulty, yardDifficulty]);
+  }, [beginYardQuestion, clearTimers, peak, resetRoundState, speedDifficulty, yardDifficulty]);
 
   const startGame = useCallback(() => {
     playTap();
@@ -854,7 +862,8 @@ export default function FarmCount() {
     result.correct ? playCorrect() : playWrong();
     if (!result.correct)
       review.current = addMistake(review.current, {
-        prompt: `第${currentIndex + 1}题 · 最后在场数量`,
+        prompt: `第${currentIndex + 1}题 · ${yardQuestion.peak ? "最多" : "最后"}在场数量`,
+        note: yardTrace(yardQuestion),
         given: String(answer),
         expected: String(yardQuestion.answer),
       });

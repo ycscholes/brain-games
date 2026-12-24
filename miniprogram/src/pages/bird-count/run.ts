@@ -45,6 +45,7 @@ export interface BirdCountRunState {
 export interface BirdCountRunPayload {
   difficulty: TrainingDifficulty;
   mode: "speed" | "yard";
+  peak?: boolean;
   yardSpeed?: "slow" | "standard" | "fast";
   startedAt: number;
   state?: BirdCountRunState;

@@ -23,6 +23,7 @@ import {
 export interface MultipleObjectTrackingRunPayload {
   difficulty: TrainingDifficulty;
   startedAt: number;
+  occlusion?: boolean;
   boardSize: BoardSize;
   phase: MultipleObjectTrackingPhase;
   phaseStartedAt: number;
@@ -51,13 +52,14 @@ export function createMultipleObjectTrackingRun(
   difficulty: TrainingDifficulty,
   startedAt = Date.now(),
   boardSize = getBoardSize(375),
+  occlusion = false,
 ) {
   const targetCount = INITIAL_TARGET_COUNT[difficulty];
   const speed = BASE_SPEED + (difficulty === "hard" ? 0.35 : 0);
   return createGameRun("multiple-object-tracking", {
     difficulty,
     startedAt,
-    boardSize,
+    boardSize, occlusion,
     phase: "preview",
     phaseStartedAt: startedAt,
     circles: buildCircles(targetCount, speed, boardSize),

@@ -524,6 +524,7 @@ export function clearProductData() {
     gameSpecificKeys.push(`mental_math_high_score_timed_${difficulty}`);
     gameSpecificKeys.push(`mental_math_high_score_death_${difficulty}`);
     gameSpecificKeys.push(`twenty_four_best_${difficulty}`);
+    for (const mode of ["reverse","ordered"]) gameSpecificKeys.push(`digit_practice_${mode}_${difficulty}`);
     gameSpecificKeys.push(`digit_span_best_${difficulty}`);
     gameSpecificKeys.push(`mot_best_${difficulty}`);
     gameSpecificKeys.push(`pattern_completion_best_${difficulty}`);

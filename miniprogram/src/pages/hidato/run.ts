@@ -21,6 +21,7 @@ export interface HidatoRunState {
 }
 
 export interface HidatoRunPayload {
+  descending?: boolean;
   difficulty: TrainingDifficulty;
   startedAt: number;
   state?: HidatoRunState;
@@ -36,8 +37,8 @@ export interface HidatoRunResult {
 }
 export type HidatoRun = GameRun<HidatoRunPayload, HidatoRunResult>;
 
-export function createHidatoRun(difficulty: TrainingDifficulty = "normal", startedAt = Date.now()) {
-  return createGameRun("hidato", { difficulty, startedAt });
+export function createHidatoRun(difficulty: TrainingDifficulty = "normal", startedAt = Date.now(), descending = false) {
+  return createGameRun("hidato", { difficulty, startedAt, descending });
 }
 export function readHidatoRun(runId: string) {
   return readGameRun<HidatoRunPayload, HidatoRunResult>("hidato", runId);

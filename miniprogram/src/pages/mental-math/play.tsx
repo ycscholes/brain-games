@@ -13,6 +13,7 @@ import {
   MATH_STAGES,
   generateMathOptions,
   generateMathProblem,
+  missingOperand,
   getTimedMentalMathScore,
   getCustomMathProfile,
   getMathStage,
@@ -210,14 +211,20 @@ export default function MentalMath() {
   ]);
 
   // 下一题
+  const missing = routeRun?.payload.missing;
   const recentQuestions = useRef<string[]>([]);
   const nextProblem = useCallback(
     (nextTimeLeft = timeLeft) => {
       let problem = generateMathProblem(selectedStageId, customConfig);
-      for (let retry = 0; retry < 8 && recentQuestions.current.includes(problem.question); retry++) {
+      for (
+        let retry = 0;
+        retry < 8 && recentQuestions.current.includes(problem.question);
+        retry++
+      ) {
         problem = generateMathProblem(selectedStageId, customConfig);
       }
       recentQuestions.current = [...recentQuestions.current.slice(-4), problem.question];
+      if (missing) problem = missingOperand(problem);
       const opts = generateMathOptions(problem.answer);
       setCurrentProblem(problem);
       setOptions(opts);
@@ -234,7 +241,7 @@ export default function MentalMath() {
         clockStartedAt: startedAtRef.current,
       });
     },
-    [customConfig, persistRunState, selectedStageId, timeLeft],
+    [customConfig, missing, persistRunState, selectedStageId, timeLeft],
   );
 
   // 开始新游戏
@@ -283,6 +290,7 @@ export default function MentalMath() {
 
   // 游戏结束
   const handleGameOver = useCallback(() => {
+    if (allowSettledRef.current) return;
     clearAllTimers();
     const finalScore = gameMode === "timed" ? scoreRef.current : correctCountRef.current;
     const effectiveScore = getEffectiveScoreForPoints(finalScore);
@@ -367,13 +375,9 @@ export default function MentalMath() {
   useEffect(() => {
     if (gameState === "playing" && gameMode === "timed") {
       timerRef.current = setInterval(() => {
-        setTimeLeft((t) => {
-          if (t <= 0.1) {
-            handleGameOver();
-            return 0;
-          }
-          return t - 0.1;
-        });
+        const remaining = Math.max(0, 30 - (Date.now() - startedAtRef.current) / 1000);
+        setTimeLeft(remaining);
+        if (remaining === 0) handleGameOver();
       }, 100);
     } else {
       if (timerRef.current) clearInterval(timerRef.current);
@@ -387,6 +391,7 @@ export default function MentalMath() {
   const handleSelect = (answer: number) => {
     if (gameState !== "playing" || feedback !== "none" || !currentProblem) return;
 
+    if (gameMode === "timed" && Date.now() - startedAtRef.current >= 30000) return handleGameOver();
     setSelectedAnswer(answer);
 
     if (answer === currentProblem.answer) {
@@ -457,7 +462,7 @@ export default function MentalMath() {
       {gameState === "playing" && currentProblem && (
         <MentalMathPlayPanel
           gameMode={gameMode}
-          stageTitle={selectedStage.name}
+          stageTitle={(missing ? "填空 · " : "") + selectedStage.name}
           stageShortName={selectedStageShortName}
           timeLeft={timeLeft}
           score={score}

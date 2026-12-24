@@ -58,6 +58,7 @@ export default function HidatoPage() {
   const phase: Phase = "playing";
   const difficulty: TrainingDifficulty =
     routeRun?.payload.difficulty ?? gauntletPreset?.difficulty ?? "normal";
+  const descending = routeRun?.payload.descending;
   const persistedState = routeRun?.payload.state;
   const review = useRef(persistedState?.review ?? []);
   const [puzzle, setPuzzle] = useState<HidatoPuzzle | null>(() => persistedState?.puzzle ?? null);
@@ -211,10 +212,12 @@ export default function HidatoPage() {
     setFeedback(
       difficulty === "hard"
         ? "已知数字自动连线，只需点空格。"
-        : "先点击 1，再沿相邻格寻找下一个数字。",
+        : descending
+          ? "从最大数开始，每步减 1。"
+          : "先点击 1，再沿相邻格寻找下一个数字。",
     );
     persistRunState(nextPuzzle, nextState);
-  }, [clearTransientTimers, difficulty, persistRunState]);
+  }, [clearTransientTimers, descending, difficulty, persistRunState]);
 
   const restoreGame = useCallback(() => {
     if (!persistedState) {
@@ -268,6 +271,7 @@ export default function HidatoPage() {
     }, 420);
   };
 
+  const label = (value: number) => (descending && puzzle ? puzzle.total + 1 - value : value);
   const handleCellTap = (cell: HidatoCell) => {
     if (!puzzle || phase !== "playing" || finishedRef.current) return;
 
@@ -285,7 +289,7 @@ export default function HidatoPage() {
       const target = puzzle.cells.find((item) => item.value === clickState.nextValue);
       if (target)
         review.current = addMistake(review.current, {
-          prompt: `寻找数字 ${clickState.nextValue}`,
+          prompt: `寻找数字 ${label(clickState.nextValue)}`,
           given: coordinate(cell),
           expected: coordinate(target),
           note: "从左上角开始数，连续数字可以斜向相邻。",
@@ -295,13 +299,15 @@ export default function HidatoPage() {
 
     if (!result.correct) {
       flashWrongCell(cell.id);
-      setFeedback(`当前要找 ${clickState.nextValue}，这格不是下一步。`);
+      setFeedback(`当前要找 ${label(clickState.nextValue)}，这格不是下一步。`);
       return;
     }
 
     setHintValue(null);
     setLastWrongCellId(null);
-    setFeedback(result.completed ? "最后一步已连接。" : `继续寻找 ${result.state.nextValue}。`);
+    setFeedback(
+      result.completed ? "最后一步已连接。" : `继续寻找 ${label(result.state.nextValue)}。`,
+    );
 
     if (result.completed) {
       finishGame(result.state);
@@ -316,7 +322,7 @@ export default function HidatoPage() {
     setClickState(nextState);
     persistRunState(puzzle, nextState);
     setHintValue(targetValue);
-    setFeedback(`提示已高亮 ${targetValue}，本局分数会降低。`);
+    setFeedback(`提示已高亮 ${label(targetValue)}，本局分数会降低。`);
 
     if (hintTimerRef.current) {
       clearTimeout(hintTimerRef.current);
@@ -340,7 +346,7 @@ export default function HidatoPage() {
         className={`hidato-cell ${cell.given ? "hidato-cell-given" : ""} ${clicked ? "hidato-cell-clicked" : ""} ${isHint ? "hidato-cell-hint" : ""} ${isWrong ? "hidato-cell-wrong" : ""}`}
         onClick={() => handleCellTap(cell)}
       >
-        <Text className="hidato-cell-text">{visible ? cell.value : ""}</Text>
+        <Text className="hidato-cell-text">{visible ? label(cell.value) : ""}</Text>
         {isStart || isEnd ? (
           <Text className="hidato-cell-mark">{isStart ? "起" : "终"}</Text>
         ) : null}
@@ -357,7 +363,7 @@ export default function HidatoPage() {
               <View className="target-pill">
                 <Text className="target-label">寻找</Text>
                 <Text className="target-value">
-                  {clickState.nextValue > puzzle.total ? puzzle.total : clickState.nextValue}
+                  {label(Math.min(puzzle.total, clickState.nextValue))}
                 </Text>
               </View>
               <View className="progress-block">

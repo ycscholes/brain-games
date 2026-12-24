@@ -89,7 +89,6 @@ export const HIDATO_CONFIG: Record<HidatoDifficulty, HidatoConfig> = {
   },
 };
 
-const MAX_LOCAL_SOLUTIONS = 2;
 const MAX_RANDOM_PATH_ATTEMPTS = 80;
 const MAX_RANDOM_WALK_RESTARTS = 24;
 
@@ -110,7 +109,10 @@ function shuffle<T>(items: T[]) {
   return next;
 }
 
-export function areHidatoNeighbors(a: Pick<HidatoCell, "row" | "col">, b: Pick<HidatoCell, "row" | "col">) {
+export function areHidatoNeighbors(
+  a: Pick<HidatoCell, "row" | "col">,
+  b: Pick<HidatoCell, "row" | "col">,
+) {
   const rowDelta = Math.abs(a.row - b.row);
   const colDelta = Math.abs(a.col - b.col);
   return rowDelta <= 1 && colDelta <= 1 && rowDelta + colDelta > 0;
@@ -146,11 +148,15 @@ function createSerpentinePath(rows: number, cols: number) {
   if (useRows) {
     const topToBottom = Math.random() < 0.5;
     const leftToRightFirst = Math.random() < 0.5;
-    const rowIndexes = Array.from({ length: rows }, (_, index) => topToBottom ? index : rows - 1 - index);
+    const rowIndexes = Array.from({ length: rows }, (_, index) =>
+      topToBottom ? index : rows - 1 - index,
+    );
 
     rowIndexes.forEach((row, rowOrder) => {
       const leftToRight = rowOrder % 2 === 0 ? leftToRightFirst : !leftToRightFirst;
-      const colIndexes = Array.from({ length: cols }, (_, index) => leftToRight ? index : cols - 1 - index);
+      const colIndexes = Array.from({ length: cols }, (_, index) =>
+        leftToRight ? index : cols - 1 - index,
+      );
       colIndexes.forEach((col) => {
         path.push({ row, col });
       });
@@ -158,11 +164,15 @@ function createSerpentinePath(rows: number, cols: number) {
   } else {
     const leftToRight = Math.random() < 0.5;
     const topToBottomFirst = Math.random() < 0.5;
-    const colIndexes = Array.from({ length: cols }, (_, index) => leftToRight ? index : cols - 1 - index);
+    const colIndexes = Array.from({ length: cols }, (_, index) =>
+      leftToRight ? index : cols - 1 - index,
+    );
 
     colIndexes.forEach((col, colOrder) => {
       const topToBottom = colOrder % 2 === 0 ? topToBottomFirst : !topToBottomFirst;
-      const rowIndexes = Array.from({ length: rows }, (_, index) => topToBottom ? index : rows - 1 - index);
+      const rowIndexes = Array.from({ length: rows }, (_, index) =>
+        topToBottom ? index : rows - 1 - index,
+      );
       rowIndexes.forEach((row) => {
         path.push({ row, col });
       });
@@ -181,9 +191,9 @@ function createRandomHamiltonianPath(rows: number, cols: number): Position[] {
     const visited = new Set([cellId(start.row, start.col)]);
 
     function onwardDegree(position: Position) {
-      return getNeighborPositions(position, rows, cols)
-        .filter((neighbor) => !visited.has(cellId(neighbor.row, neighbor.col)))
-        .length;
+      return getNeighborPositions(position, rows, cols).filter(
+        (neighbor) => !visited.has(cellId(neighbor.row, neighbor.col)),
+      ).length;
     }
 
     let restarted = false;
@@ -200,7 +210,9 @@ function createRandomHamiltonianPath(rows: number, cols: number): Position[] {
       }
 
       const lowestDegree = onwardDegree(candidates[0]);
-      const bestCandidates = candidates.filter((candidate) => onwardDegree(candidate) === lowestDegree);
+      const bestCandidates = candidates.filter(
+        (candidate) => onwardDegree(candidate) === lowestDegree,
+      );
       const next = bestCandidates[randomInt(bestCandidates.length)];
       visited.add(cellId(next.row, next.col));
       path.push(next);
@@ -218,8 +230,9 @@ function createRandomHamiltonianPath(rows: number, cols: number): Position[] {
 
     while (path.length < total) {
       const current = path[path.length - 1];
-      const candidates = shuffle(getNeighborPositions(current, rows, cols))
-        .filter((neighbor) => !visited.has(cellId(neighbor.row, neighbor.col)));
+      const candidates = shuffle(getNeighborPositions(current, rows, cols)).filter(
+        (neighbor) => !visited.has(cellId(neighbor.row, neighbor.col)),
+      );
 
       if (candidates.length === 0) break;
 
@@ -240,110 +253,67 @@ function valueToCellMap(cells: HidatoCell[]) {
   return new Map(cells.map((cell) => [cell.value, cell]));
 }
 
-function countLocalSegmentSolutions(
-  cells: HidatoCell[],
-  fromValue: number,
-  toValue: number,
-  rows: number,
-  cols: number,
-) {
-  const byValue = valueToCellMap(cells);
-  const fromCell = byValue.get(fromValue);
-  const toCell = byValue.get(toValue);
-  if (!fromCell || !toCell || toValue <= fromValue) return 0;
-
-  const endCell = toCell;
-  const requiredSteps = toValue - fromValue;
-  const allowedCellIds = new Set(
-    Array.from({ length: requiredSteps + 1 }, (_, index) => byValue.get(fromValue + index))
-      .filter((cell): cell is HidatoCell => Boolean(cell))
-      .map((cell) => cell.id),
-  );
-  let solutions = 0;
-  const visited = new Set([cellId(fromCell.row, fromCell.col)]);
-
-  function search(position: Position, remainingSteps: number) {
-    if (solutions >= MAX_LOCAL_SOLUTIONS) return;
-    if (remainingSteps === 0) {
-      if (position.row === endCell.row && position.col === endCell.col) {
-        solutions += 1;
+// Enumerate every path between two consecutive anchors, including cells
+// originally assigned to other gaps. Combine disjoint paths across all gaps.
+export function hasUniqueHidatoSolution(path: HidatoCell[], givenValues: number[]) {
+  const visible = new Set(givenValues);
+  const hidden = path.filter((cell) => !visible.has(cell.value));
+  if (hidden.length > 30 || !visible.has(1) || !visible.has(path.length)) return false;
+  const groups: number[][] = [];
+  const anchors = [...visible].sort((a, b) => a - b);
+  for (let index = 1; index < anchors.length; index++) {
+    const from = anchors[index - 1],
+      to = anchors[index];
+    if (to - from > 4) return false;
+    const end = path[to - 1];
+    const choices: number[] = [];
+    function walk(cell: HidatoCell, left: number, mask: number) {
+      if (left === 1) {
+        if (areHidatoNeighbors(cell, end)) choices.push(mask);
+        return;
       }
+      for (let i = 0; i < hidden.length; i++) {
+        const other = hidden[i];
+        if (mask & (1 << i) || !areHidatoNeighbors(cell, other)) continue;
+        if (Math.max(Math.abs(other.row - end.row), Math.abs(other.col - end.col)) >= left)
+          continue;
+        walk(other, left - 1, mask | (1 << i));
+      }
+    }
+    walk(path[from - 1], to - from, 0);
+    if (!choices.length) return false;
+    if (to - from > 1) groups.push(choices);
+  }
+  groups.sort((a, b) => a.length - b.length);
+  let solutions = 0,
+    budget = 5000;
+  function visit(index: number, used: number) {
+    if (index === groups.length) {
+      solutions++;
       return;
     }
-
-    const distanceToEnd = Math.max(Math.abs(position.row - endCell.row), Math.abs(position.col - endCell.col));
-    if (distanceToEnd > remainingSteps) return;
-
-    getNeighborPositions(position, rows, cols).forEach((neighbor) => {
-      const key = cellId(neighbor.row, neighbor.col);
-      if (!allowedCellIds.has(key)) return;
-      const isEnd = neighbor.row === endCell.row && neighbor.col === endCell.col;
-      if (visited.has(key) && !isEnd) return;
-      if (isEnd && remainingSteps !== 1) return;
-
-      visited.add(key);
-      search(neighbor, remainingSteps - 1);
-      visited.delete(key);
-    });
-  }
-
-  search(fromCell, requiredSteps);
-  return solutions;
-}
-
-export function hasLocallyUniqueRevealedPath(puzzle: Pick<HidatoPuzzle, "cells" | "givenValues" | "rows" | "cols">) {
-  const anchors = [...puzzle.givenValues].sort((a, b) => a - b);
-
-  for (let index = 0; index < anchors.length - 1; index += 1) {
-    if (anchors[index + 1] - anchors[index] <= 1) continue;
-    if (countLocalSegmentSolutions(puzzle.cells, anchors[index], anchors[index + 1], puzzle.rows, puzzle.cols) !== 1) {
-      return false;
+    for (const candidate of groups[index]) {
+      if (solutions > 1 || --budget < 0) return;
+      if (!(candidate & used)) visit(index + 1, used | candidate);
     }
   }
-
-  return true;
+  visit(0, 0);
+  return solutions === 1 && budget >= 0;
 }
 
-function getTargetVisibleCount(total: number, config: HidatoConfig) {
-  const targetHidden = config.hiddenMin + Math.random() * (config.hiddenMax - config.hiddenMin);
-  return Math.max(2, Math.floor(total * (1 - targetHidden)));
-}
-
-function createGivenValues(total: number, config: HidatoConfig, cells: HidatoCell[], rows: number, cols: number) {
-  const targetVisibleCount = getTargetVisibleCount(total, config);
-  const maxVisibleCount = Math.floor(total * (1 - config.hiddenMin));
-  const givenValues = new Set([1, total]);
-
-  for (let value = 1; value <= total; value += config.anchorEvery) {
-    givenValues.add(value);
+function createGivenValues(config: HidatoConfig, cells: HidatoCell[]) {
+  const total = cells.length;
+  const hiddenCount = Math.floor(
+    total * (config.hiddenMin + Math.random() * (config.hiddenMax - config.hiddenMin)),
+  );
+  const given = new Set(cells.map((cell) => cell.value));
+  for (const value of shuffle(cells.map((cell) => cell.value))) {
+    if (value === 1 || value === total || (value - 1) % config.anchorEvery === 0) continue;
+    given.delete(value);
+    if (!hasUniqueHidatoSolution(cells, [...given])) given.add(value);
+    if (total - given.size === hiddenCount) break;
   }
-
-  while (givenValues.size < targetVisibleCount) {
-    givenValues.add(1 + randomInt(total));
-  }
-
-  let sorted = [...givenValues].sort((a, b) => a - b);
-  let guard = 0;
-
-  while (
-    guard < total &&
-    sorted.length < maxVisibleCount &&
-    !hasLocallyUniqueRevealedPath({ cells, givenValues: sorted, rows, cols })
-  ) {
-    guard += 1;
-    for (let index = 0; index < sorted.length - 1; index += 1) {
-      if (givenValues.size >= maxVisibleCount) break;
-      const fromValue = sorted[index];
-      const toValue = sorted[index + 1];
-      if (toValue - fromValue <= 1) continue;
-      if (countLocalSegmentSolutions(cells, fromValue, toValue, rows, cols) !== 1) {
-        givenValues.add(Math.floor((fromValue + toValue) / 2));
-      }
-    }
-    sorted = [...givenValues].sort((a, b) => a - b);
-  }
-
-  return sorted;
+  return [...given].sort((a, b) => a - b);
 }
 
 export function createHidatoPuzzle(difficulty: HidatoDifficulty): HidatoPuzzle {
@@ -357,14 +327,22 @@ export function createHidatoPuzzle(difficulty: HidatoDifficulty): HidatoPuzzle {
     value: index + 1,
     given: false,
   }));
-  const givenValues = createGivenValues(total, config, baseCells, config.rows, config.cols);
+  let givenValues = createGivenValues(config, baseCells);
+  for (
+    let retry = 0;
+    retry < 4 && total - givenValues.length < Math.ceil(total * config.hiddenMin);
+    retry++
+  ) {
+    const other = createGivenValues(config, baseCells);
+    if (other.length < givenValues.length) givenValues = other;
+  }
   const givenValueSet = new Set(givenValues);
   const cells = baseCells
     .map((cell) => ({
       ...cell,
       given: givenValueSet.has(cell.value),
     }))
-    .sort((a, b) => a.row === b.row ? a.col - b.col : a.row - b.row);
+    .sort((a, b) => (a.row === b.row ? a.col - b.col : a.row - b.row));
 
   return {
     id: `hidato-${difficulty}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -387,7 +365,11 @@ export function createInitialClickState(): HidatoClickState {
   };
 }
 
-export function applyHidatoCellClick(state: HidatoClickState, cell: Pick<HidatoCell, "value">, total: number): HidatoClickResult {
+export function applyHidatoCellClick(
+  state: HidatoClickState,
+  cell: Pick<HidatoCell, "value">,
+  total: number,
+): HidatoClickResult {
   if (cell.value !== state.nextValue) {
     return {
       state: {
@@ -458,7 +440,7 @@ export function createHidatoLineSegments(
       left: fromX,
       top: fromY,
       width: Math.sqrt(deltaX * deltaX + deltaY * deltaY),
-      angle: Math.atan2(deltaY, deltaX) * 180 / Math.PI,
+      angle: (Math.atan2(deltaY, deltaX) * 180) / Math.PI,
     });
   }
 

@@ -53,9 +53,10 @@ export default function MemoryChallengeStart() {
     setHighScore(readHighScore(mode, memoryN));
   }, [memoryN, mode]);
 
+  const [lures, changeVariant] = useState(false);
   const startGame = () => {
     const difficulty = memoryN >= 3 ? "hard" : "normal";
-    const run = createMemoryChallengeRun({ difficulty, mode, n: memoryN });
+    const run = createMemoryChallengeRun({ difficulty, mode, n: memoryN, lures });
     const url = `/pages/memory-challenge/play?${buildGameRouteQuery(run.runId, readGameRouteParams())}`;
     void (isGauntletPreset ? Taro.redirectTo({ url }) : Taro.navigateTo({ url }));
   };
@@ -79,6 +80,8 @@ export default function MemoryChallengeStart() {
       getRoundPoints={getMemoryChallengeRoundPoints}
       onModeChange={setMode}
       onMemoryNChange={setMemoryN}
+      lures={lures}
+      changeVariant={changeVariant}
       onStart={startGame}
     />
   );

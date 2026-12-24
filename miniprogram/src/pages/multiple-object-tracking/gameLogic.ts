@@ -192,3 +192,15 @@ export function advanceTracking(
   }
   return { circles, steps };
 }
+
+// Visibility only. Physics continues on the same clock, including collisions.
+export function hiddenDuringTracking(
+  elapsed: number,
+  difficulty: TrainingDifficulty,
+  completed: number,
+) {
+  const duration = TRACKING_DURATION[difficulty];
+  const windowMs = Math.min(470, (difficulty === "hard" ? 320 : 240) + completed * 25);
+  const centers = difficulty === "hard" || completed >= 3 ? [0.34, 0.7] : [0.5];
+  return centers.some((center) => Math.abs(elapsed - duration * center) < windowMs / 2);
+}

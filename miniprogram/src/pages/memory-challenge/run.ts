@@ -45,6 +45,7 @@ export interface MemoryChallengeRunState {
 export interface MemoryChallengeRunPayload {
   difficulty: TrainingDifficulty;
   mode: "shape" | "pet" | "calculation";
+  lures?: boolean;
   n: MemoryChallengeN;
   startedAt: number;
   state?: MemoryChallengeRunState;

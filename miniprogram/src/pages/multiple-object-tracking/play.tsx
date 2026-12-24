@@ -19,6 +19,7 @@ import {
   SPEED_STEP,
   STORAGE_KEY_PREFIX,
   advanceTracking,
+  hiddenDuringTracking,
   TRACKING_DURATION,
   type MovingCircle,
 } from "./gameLogic";
@@ -52,7 +53,7 @@ export default function MultipleObjectTrackingPlay() {
   const [run, setRun] = useState<MultipleObjectTrackingRun | null>(() =>
     readMultipleObjectTrackingRun(runId),
   );
-  const [best, setBest] = useState(() => run ? readBestScore(run.payload.difficulty) : 0);
+  const [best, setBest] = useState(() => (run ? readBestScore(run.payload.difficulty) : 0));
   const routeRun = run;
   const runRef = useRef(run);
   const circlesRef = useRef<MovingCircle[]>(run?.payload.circles ?? []);
@@ -62,6 +63,7 @@ export default function MultipleObjectTrackingPlay() {
   const initializedRef = useRef(false);
   const finishedRef = useRef(false);
   const allowSettledRef = useRef(false);
+  const [hidden, setHidden] = useState(false);
   const [circles, setCircles] = useState<MovingCircle[]>(run?.payload.circles ?? []);
 
   useEffect(() => {
@@ -148,6 +150,8 @@ export default function MultipleObjectTrackingPlay() {
         const elapsed = Date.now() - startedAt;
         frame = advanceTracking(frame, boardSize, Math.min(elapsed, duration));
         circlesRef.current = frame.circles;
+        if (current.payload.occlusion)
+          setHidden(hiddenDuringTracking(elapsed, difficulty, current.payload.score));
         setCircles(frame.circles);
         if (elapsed >= duration) {
           stopTracking(frame.circles);
@@ -325,9 +329,7 @@ export default function MultipleObjectTrackingPlay() {
             <Text className="status-label">连续得分</Text>
           </View>
           <View className="status-card">
-            <Text className="status-value">
-              {best}
-            </Text>
+            <Text className="status-value">{best}</Text>
             <Text className="status-label">最佳分数</Text>
           </View>
         </View>
@@ -356,6 +358,7 @@ export default function MultipleObjectTrackingPlay() {
               height: `${payload.boardSize.height}px`,
             }}
           >
+            {hidden && payload.phase === "tracking" && <Text className="phase-desc">预判轨迹</Text>}
             {circles.map((circle) => {
               const isSelected = payload.selectedIds.includes(circle.id);
               const isWrongPick = revealTargets && isSelected && !circle.isTarget;
@@ -374,6 +377,7 @@ export default function MultipleObjectTrackingPlay() {
                   style={{
                     width: `${CIRCLE_SIZE}px`,
                     height: `${CIRCLE_SIZE}px`,
+                    visibility: hidden && payload.phase === "tracking" ? "hidden" : "visible",
                     transform: `translate3d(${circle.x - CIRCLE_RADIUS}px, ${circle.y - CIRCLE_RADIUS}px, 0)`,
                   }}
                   onClick={() => toggleSelect(circle.id)}

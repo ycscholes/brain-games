@@ -1,4 +1,5 @@
 import { View, Text } from "@tarojs/components";
+import TrainingVariant from "../../../components/TrainingVariant";
 import { TrainingStart } from "../../../components/TrainingSurface";
 import {
   getTrainingDifficultyLabel,
@@ -23,6 +24,8 @@ export interface FarmCountStartPanelProps {
   onDifficultyChange: (difficulty: TrainingDifficulty) => void;
   onYardDifficultyChange: (difficulty: HeadCountDifficulty) => void;
   onSpeedDifficultyChange: (difficulty: HeadCountSpeedDifficulty) => void;
+  peak: boolean;
+  changeVariant: (active: boolean) => void;
   onStart: () => void;
 }
 
@@ -37,6 +40,8 @@ export default function FarmCountStartPanel({
   onDifficultyChange,
   onYardDifficultyChange,
   onSpeedDifficultyChange,
+  peak,
+  changeVariant,
   onStart,
 }: FarmCountStartPanelProps) {
   const renderSpeedDifficultyCard = (nextDifficulty: TrainingDifficulty, copy: string) => (
@@ -76,6 +81,15 @@ export default function FarmCountStartPanel({
       best={best}
       onStart={onStart}
     >
+      {!isGauntletPreset && mode === "yard" && (
+        <TrainingVariant
+          active={peak}
+          onChange={changeVariant}
+          classic="最后数量"
+          alternate="峰值清点"
+          tip="记住整个过程中最多同时在场的数量，初始数量也算。"
+        />
+      )}
       {!isGauntletPreset && (
         <View className="training-box">
           <Text className="training-heading">游戏模式</Text>
@@ -92,7 +106,7 @@ export default function FarmCountStartPanel({
               onClick={() => onModeChange("yard")}
             >
               <Text className="training-option">农场进出</Text>
-              <Text className="training-caption">观察宠物进出围栏，清点最后数量。</Text>
+              <Text className="training-caption">观察宠物进出围栏，追踪数量变化。</Text>
             </View>
           </View>
         </View>
@@ -106,7 +120,9 @@ export default function FarmCountStartPanel({
               <>
                 <Text className="training-rule">1. 每局 8 题，先记住围栏里的初始宠物数。</Text>
                 <Text className="training-rule">2. 宠物进出时不再显示总数，需要在心里清点。</Text>
-                <Text className="training-rule">3. 事件结束后从 4 个选项中选择剩余数量。</Text>
+                <Text className="training-rule">
+                  3. 事件结束后选出{peak ? "最多同时在场的数量" : "最后剩余的数量"}。
+                </Text>
               </>
             ) : (
               <>

@@ -13,7 +13,8 @@ import { buildPetDisplayPool } from "../pet/petDisplayPool";
 import MemoryChallengePlayPanel from "./components/MemoryChallengePlayPanel";
 import {
   addMemoryChallengeRoundScore,
-  createCalculationItem,
+  selectMemoryItem,
+  withMemoryLures,
   createNumericOptions,
   createVisualOptions,
   getMemoryChallengeModeRecord,
@@ -105,25 +106,31 @@ function useImageProbes() {
     };
   }, []);
 
-  const preloadImage = useCallback((url: string) => new Promise<boolean>((resolve, reject) => {
-    const id = ++nextId.current;
-    const finish = (ok: boolean) => {
-      if (!pending.current.delete(id)) return;
-      clearTimeout(timer);
-      setProbes((items) => items.filter((item) => item.id !== id));
-      resolve(ok);
-    };
-    const timer = setTimeout(() => finish(false), 8000);
-    pending.current.set(id, () => {
-      clearTimeout(timer);
-      reject(new Error("Page unloaded"));
-    });
-    setProbes((items) => [...items, { id, url, finish }]);
-  }), []);
+  const preloadImage = useCallback(
+    (url: string) =>
+      new Promise<boolean>((resolve, reject) => {
+        const id = ++nextId.current;
+        const finish = (ok: boolean) => {
+          if (!pending.current.delete(id)) return;
+          clearTimeout(timer);
+          setProbes((items) => items.filter((item) => item.id !== id));
+          resolve(ok);
+        };
+        const timer = setTimeout(() => finish(false), 8000);
+        pending.current.set(id, () => {
+          clearTimeout(timer);
+          reject(new Error("Page unloaded"));
+        });
+        setProbes((items) => [...items, { id, url, finish }]);
+      }),
+    [],
+  );
   return { probes, preloadImage };
 }
 
-async function resolvePetItems(preloadImage: (url: string) => Promise<boolean>): Promise<MemoryChallengeItem[]> {
+async function resolvePetItems(
+  preloadImage: (url: string) => Promise<boolean>,
+): Promise<MemoryChallengeItem[]> {
   const petData = syncPetData({ markChanged: false });
   const pets = buildPetDisplayPool(petData);
   return loadPetMemoryItemsFromAssets(
@@ -146,10 +153,6 @@ function getRewardPolicy(mode: MemoryChallengeMode, n: MemoryChallengeN): Traini
     applyDifficultyMultiplier: false,
     maxPoints: getMemoryChallengeRewardCap(mode, n),
   };
-}
-
-function pickRandomItem(items: MemoryChallengeItem[]) {
-  return items[Math.floor(Math.random() * items.length)];
 }
 
 function snapshotItem(item: MemoryChallengeItem): MemoryChallengeItemSnapshot {
@@ -311,34 +314,34 @@ export default function MemoryChallenge() {
 
   useEffect(() => clearTimers, [clearTimers]);
 
-  const createNextItem = useCallback((selectedMode: MemoryChallengeMode) => {
-    if (selectedMode === "calculation") {
-      return createCalculationItem();
-    }
-    return pickRandomItem(activePoolRef.current);
-  }, []);
-
+  const lures = routeRun?.payload.lures;
   const buildOptions = useCallback(
-    (selectedMode: MemoryChallengeMode, target: MemoryChallengeItem) => {
-      return selectedMode === "calculation"
-        ? createNumericOptions(Number(target.answerId))
-        : createVisualOptions(target, activePoolRef.current);
+    (
+      selectedMode: MemoryChallengeMode,
+      target: MemoryChallengeItem,
+      history: MemoryChallengeItem[],
+    ) => {
+      const choices =
+        selectedMode === "calculation"
+          ? createNumericOptions(Number(target.answerId))
+          : createVisualOptions(target, activePoolRef.current);
+      return lures ? withMemoryLures(choices, target, history) : choices;
     },
-    [],
+    [lures],
   );
 
   const startPlaying = useCallback(
     (currentHistory: MemoryChallengeItem[]) => {
       const selectedMode = activeModeRef.current;
       const selectedN = activeNRef.current;
-      const nextItem = createNextItem(selectedMode);
-      const nextHistory = [...currentHistory, nextItem];
+      const nextItem = selectMemoryItem(selectedMode, activePoolRef.current, currentHistory);
+      const nextHistory = [...currentHistory.slice(-selectedN - 1), nextItem];
       const target = getNBackTarget(nextHistory, selectedN);
       if (!target) return;
 
       historyRef.current = nextHistory;
       answerStartedAtRef.current = Date.now();
-      const nextOptions = buildOptions(selectedMode, target);
+      const nextOptions = buildOptions(selectedMode, target, nextHistory);
       setCurrentItem(nextItem);
       setTargetItem(target);
       setOptions(nextOptions);
@@ -361,7 +364,7 @@ export default function MemoryChallenge() {
         feedback: "none",
       });
     },
-    [buildOptions, createNextItem, persistRunState, round],
+    [buildOptions, persistRunState, round],
   );
 
   const beginSession = useCallback(
@@ -382,9 +385,9 @@ export default function MemoryChallenge() {
       scoreRef.current = 0;
       correctCountRef.current = 0;
 
-      const initialItems = Array.from({ length: selectedN }, () =>
-        selectedMode === "calculation" ? createCalculationItem() : pickRandomItem(initialPool),
-      );
+      const initialItems: MemoryChallengeItem[] = [];
+      for (let i = 0; i < selectedN; i++)
+        initialItems.push(selectMemoryItem(selectedMode, initialPool, initialItems));
 
       historyRef.current = initialItems;
       setScore(0);
@@ -473,7 +476,11 @@ export default function MemoryChallenge() {
     setIsLoadingPets(mode === "pet");
     try {
       const resolvedItems =
-        mode === "pet" ? (petItems.length > 0 ? petItems : await resolvePetItems(preloadImage)) : [];
+        mode === "pet"
+          ? petItems.length > 0
+            ? petItems
+            : await resolvePetItems(preloadImage)
+          : [];
       if (mode === "pet") setPetItems(resolvedItems);
       const pool = mode === "shape" ? SHAPE_ITEMS : mode === "pet" ? resolvedItems : [];
       const restoredHistory = persistedState.history
@@ -652,14 +659,14 @@ export default function MemoryChallenge() {
   const nextRound = useCallback(() => {
     const selectedMode = activeModeRef.current;
     const selectedN = activeNRef.current;
-    const nextItem = createNextItem(selectedMode);
-    const nextHistory = [...historyRef.current, nextItem];
+    const nextItem = selectMemoryItem(selectedMode, activePoolRef.current, historyRef.current);
+    const nextHistory = [...historyRef.current.slice(-selectedN - 1), nextItem];
     const target = getNBackTarget(nextHistory, selectedN);
     if (!target) return;
 
     historyRef.current = nextHistory;
     answerStartedAtRef.current = Date.now();
-    const nextOptions = buildOptions(selectedMode, target);
+    const nextOptions = buildOptions(selectedMode, target, nextHistory);
     const nextRoundNumber = round + 1;
     setCurrentItem(nextItem);
     setTargetItem(target);
@@ -682,7 +689,7 @@ export default function MemoryChallenge() {
       selectedId: null,
       feedback: "none",
     });
-  }, [buildOptions, createNextItem, persistRunState, round]);
+  }, [buildOptions, persistRunState, round]);
 
   useEffect(() => {
     if (!restoredTransientRef.current || gameState !== "playing" || feedback === "none") {
@@ -819,28 +826,34 @@ export default function MemoryChallenge() {
       ))}
       {isLoadingPets && <View>正在加载宠物图片…</View>}
       {petLoadFailed && !isLoadingPets && (
-        <View onClick={() => {
-          setPetLoadFailed(false);
-          void restoreGame();
-        }}
-        >宠物图片加载失败，点击重试</View>
+        <View
+          onClick={() => {
+            setPetLoadFailed(false);
+            void restoreGame();
+          }}
+        >
+          宠物图片加载失败，点击重试
+        </View>
       )}
-      {!petLoadFailed && !isLoadingPets && (gameState === "memorize" || gameState === "playing") && currentItem && (
-        <MemoryChallengePlayPanel
-          gameState={gameState}
-          modeIcon={MODE_CONFIG[activeModeRef.current].icon}
-          round={round}
-          score={score}
-          statusText={statusText}
-          currentItem={currentItem}
-          timeLeft={timeLeft}
-          answerTimeSeconds={ANSWER_TIME_SECONDS}
-          options={options}
-          selectedId={selectedId}
-          feedback={feedback}
-          onSelect={handleSelect}
-        />
-      )}
+      {!petLoadFailed &&
+        !isLoadingPets &&
+        (gameState === "memorize" || gameState === "playing") &&
+        currentItem && (
+          <MemoryChallengePlayPanel
+            gameState={gameState}
+            modeIcon={MODE_CONFIG[activeModeRef.current].icon}
+            round={round}
+            score={score}
+            statusText={statusText}
+            currentItem={currentItem}
+            timeLeft={timeLeft}
+            answerTimeSeconds={ANSWER_TIME_SECONDS}
+            options={options}
+            selectedId={selectedId}
+            feedback={feedback}
+            onSelect={handleSelect}
+          />
+        )}
     </View>
   );
 }

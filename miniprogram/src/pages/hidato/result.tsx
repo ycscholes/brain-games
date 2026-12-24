@@ -20,7 +20,7 @@ export default function HidatoResult() {
   }, [run]);
   if (!run || run.status !== "settled" || !run.result) return null;
   const restart = () => {
-    const nextRun = createHidatoRun(run.payload.difficulty);
+    const nextRun = createHidatoRun(run.payload.difficulty, Date.now(), run.payload.descending);
     void replaceWithGamePlay("hidato", nextRun.runId, readGameRouteParams());
   };
   return (
@@ -30,7 +30,7 @@ export default function HidatoResult() {
       points={run.result.awardedPoints}
       record={run.result.isNewBest}
       details={[
-        `${getTrainingDifficultyLabel(run.payload.difficulty)} · 用时 ${run.result.durationSeconds} 秒`,
+        `${run.payload.descending ? "倒数 · " : ""}${getTrainingDifficultyLabel(run.payload.difficulty)} · 用时 ${run.result.durationSeconds} 秒`,
         `误选 ${run.result.mistakeCount} 次 · 提示 ${run.result.hintCount} 次`,
       ]}
       onRestart={restart}

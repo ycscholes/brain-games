@@ -1,4 +1,5 @@
 import { Text, View } from "@tarojs/components";
+import TrainingVariant from "../../../components/TrainingVariant";
 import { TrainingStart } from "../../../components/TrainingSurface";
 import type { TrainingDifficulty } from "../../../utils/trainingStorage";
 import {
@@ -30,6 +31,8 @@ export interface MentalMathStartPanelProps {
   onModeChange: (mode: MentalMathGameMode) => void;
   onToggleCustomOperation: (operation: CustomMathOperation | "all") => void;
   onSelectCustomRange: (rangeId: CustomMathRangeId) => void;
+  missing: boolean;
+  changeVariant: (active: boolean) => void;
   onStart: () => void;
 }
 
@@ -47,6 +50,8 @@ export default function MentalMathStartPanel({
   onModeChange,
   onToggleCustomOperation,
   onSelectCustomRange,
+  missing,
+  changeVariant,
   onStart,
 }: MentalMathStartPanelProps) {
   const isCustomStage = selectedStageId === CUSTOM_MATH_STAGE_ID;
@@ -58,6 +63,15 @@ export default function MentalMathStartPanel({
       best={highScore}
       onStart={onStart}
     >
+      {!isGauntletPreset && (
+        <TrainingVariant
+          active={missing}
+          onChange={changeVariant}
+          classic="算结果"
+          alternate="填空挑战"
+          tip="例题 18 − ? = 7，选 11。空格可能出现在算式的不同位置。"
+        />
+      )}
       {!isGauntletPreset && (
         <View className="training-box">
           <Text className="training-heading">选择训练内容</Text>

@@ -1,4 +1,5 @@
 import { Text, View } from "@tarojs/components";
+import TrainingVariant from "../../../components/TrainingVariant";
 import { TrainingStart } from "../../../components/TrainingSurface";
 import type { MemoryChallengeMode, MemoryChallengeN } from "../gameLogic";
 
@@ -26,6 +27,8 @@ export interface MemoryChallengeStartPanelProps {
   getRoundPoints: (mode: MemoryChallengeMode, memoryN: MemoryChallengeN) => number;
   onModeChange: (mode: MemoryChallengeMode) => void;
   onMemoryNChange: (memoryN: MemoryChallengeN) => void;
+  lures: boolean;
+  changeVariant: (active: boolean) => void;
   onStart: () => void;
 }
 
@@ -41,6 +44,8 @@ export default function MemoryChallengeStartPanel({
   getRoundPoints,
   onModeChange,
   onMemoryNChange,
+  lures,
+  changeVariant,
   onStart,
 }: MemoryChallengeStartPanelProps) {
   const example = {
@@ -56,6 +61,15 @@ export default function MemoryChallengeStartPanel({
       disabled={isLoadingPets}
       onStart={onStart}
     >
+      {!isGauntletPreset && (
+        <TrainingVariant
+          active={lures}
+          onChange={changeVariant}
+          classic="经典回忆"
+          alternate="相邻干扰"
+          tip="选项会混入刚出现过的内容。记住先后顺序，别只凭熟悉感。"
+        />
+      )}
       <View className="training-box">
         <Text className="training-heading">游戏规则</Text>
         <Text className="training-rule">

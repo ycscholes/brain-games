@@ -1,7 +1,14 @@
 import { shuffle } from "../../utils/shuffle";
 import type { TrainingDifficulty } from "../../utils/trainingStorage";
 
-export type MathStageId = "G1A" | "G1B" | "G2_ADD" | "G2_MUL" | "G3_ADD" | "G4_MIXED_100" | "CUSTOM";
+export type MathStageId =
+  | "G1A"
+  | "G1B"
+  | "G2_ADD"
+  | "G2_MUL"
+  | "G3_ADD"
+  | "G4_MIXED_100"
+  | "CUSTOM";
 export type MathOperation = "add" | "subtract" | "multiply" | "divide" | "mixed";
 export type CustomMathOperation = Exclude<MathOperation, "mixed">;
 export type CustomMathRangeId = "within10" | "within20" | "within100" | "within10000" | "unlimited";
@@ -48,7 +55,12 @@ export const CUSTOM_OPERATION_OPTIONS: Array<{ id: CustomMathOperation | "all"; 
   { id: "all", label: "全选" },
 ];
 
-export const CUSTOM_RANGE_OPTIONS: Array<{ id: CustomMathRangeId; label: string; max: number; coefficient: number }> = [
+export const CUSTOM_RANGE_OPTIONS: Array<{
+  id: CustomMathRangeId;
+  label: string;
+  max: number;
+  coefficient: number;
+}> = [
   { id: "within10", label: "10 以内", max: 10, coefficient: 1 },
   { id: "within20", label: "20 以内", max: 20, coefficient: 1.1 },
   { id: "within100", label: "100 以内", max: 100, coefficient: 1.2 },
@@ -175,11 +187,18 @@ function formatCoefficient(coefficient: number) {
 export function getCustomMathProfile(config: CustomMathConfig): CustomMathProfile {
   const operations = uniqueOperations(config.operations);
   const range = getCustomRange(config.rangeId);
-  const strongestOperationWeight = Math.max(...operations.map((operation) => CUSTOM_OPERATION_WEIGHTS[operation]));
-  const operationCoefficient = Math.min(1.8, strongestOperationWeight + (operations.length - 1) * 0.1);
+  const strongestOperationWeight = Math.max(
+    ...operations.map((operation) => CUSTOM_OPERATION_WEIGHTS[operation]),
+  );
+  const operationCoefficient = Math.min(
+    1.8,
+    strongestOperationWeight + (operations.length - 1) * 0.1,
+  );
   const coefficient = formatCoefficient(range.coefficient * operationCoefficient);
   const difficulty = coefficient >= 1.5 ? "hard" : "normal";
-  const operationsLabel = operations.map((operation) => CUSTOM_OPERATION_LABELS[operation]).join("、");
+  const operationsLabel = operations
+    .map((operation) => CUSTOM_OPERATION_LABELS[operation])
+    .join("、");
 
   return {
     coefficient,
@@ -277,7 +296,10 @@ export function generateCustomMathProblem(config: CustomMathConfig): MathProblem
   }
 }
 
-export function generateMathProblem(stageId: MathStageId, customConfig = DEFAULT_CUSTOM_MATH_CONFIG): MathProblem {
+export function generateMathProblem(
+  stageId: MathStageId,
+  customConfig = DEFAULT_CUSTOM_MATH_CONFIG,
+): MathProblem {
   switch (stageId) {
     case "G1A":
       return Math.random() > 0.5 ? createAdditionProblem(10) : createSubtractionProblem(10);
@@ -301,15 +323,16 @@ export function generateMathProblem(stageId: MathStageId, customConfig = DEFAULT
     case "G2_ADD":
       return Math.random() > 0.5 ? createAdditionProblem(100) : createSubtractionProblem(100);
 
-    case "G2_MUL":
-      {
-        const a = randomInt(2, 9);
-        const b = randomInt(2, 9);
-        return { question: `${a} × ${b} = ?`, answer: a * b, operation: "multiply" };
-      }
+    case "G2_MUL": {
+      const a = randomInt(2, 9);
+      const b = randomInt(2, 9);
+      return { question: `${a} × ${b} = ?`, answer: a * b, operation: "multiply" };
+    }
 
     case "G3_ADD":
-      return Math.random() > 0.5 ? createAdditionProblem(10000, 100) : createSubtractionProblem(10000, 100);
+      return Math.random() > 0.5
+        ? createAdditionProblem(10000, 100)
+        : createSubtractionProblem(10000, 100);
 
     case "G4_MIXED_100":
       return createMixedHundredProblem();
@@ -339,4 +362,35 @@ export function generateMathOptions(correctAnswer: number): number[] {
   }
 
   return shuffle(options);
+}
+
+// All mixed-stage expressions use positive multipliers and divisors.
+// Hide an operand, never the same digit in every occurrence.
+export function missingOperand(problem: MathProblem, random = Math.random): MathProblem {
+  const expression = problem.question.split(" = ")[0];
+  const numbers = [...expression.matchAll(/\d+/g)];
+  const valid = numbers.filter((_, i) => {
+    if (
+      expression.startsWith("(") &&
+      i === 2 &&
+      Number(numbers[0][0]) + Number(numbers[1][0]) === 0
+    )
+      return false;
+    if (problem.operation === "multiply") return Number(numbers[1 - i]?.[0]) !== 0;
+    if (problem.operation === "divide" && i === 1) return problem.answer !== 0;
+    return true;
+  });
+  if (!valid.length) return problem;
+  const token = valid[Math.floor(random() * valid.length)];
+  const index = token.index!;
+  return {
+    ...problem,
+    question:
+      expression.slice(0, index) +
+      "?" +
+      expression.slice(index + token[0].length) +
+      " = " +
+      problem.answer,
+    answer: Number(token[0]),
+  };
 }

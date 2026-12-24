@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text } from "@tarojs/components";
 import Taro, { getCurrentInstance, useDidShow, useLoad, useUnload } from "@tarojs/taro";
+import { practiceAnswer, practiceKey } from "./practice";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { type TrainingDifficulty } from "../../utils/trainingStorage";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
@@ -47,22 +48,24 @@ export default function DigitSpan() {
       ? (getCurrentInstance().router?.params?.runId ?? "")
       : "";
   const params = getCurrentInstance().router?.params;
-  const reverse = !runId && params?.reverse === "1";
+  const practice = !runId && (params?.reverse === "1" || params?.ordered === "1");
+  const exercise = params?.ordered === "1" ? "ordered" : "reverse";
+  const exerciseLabel = exercise === "ordered" ? "排序" : "倒序";
   const routeRun = readDigitSpanRun(runId);
   const allowSettledRef = useRef(false);
 
   useEffect(() => {
     if (
-      !reverse &&
+      !practice &&
       shouldRedirectInvalidGameRun(runId, routeRun?.status, allowSettledRef.current)
     ) {
       void Taro.redirectTo({ url: "/pages/digit-span/index" });
     }
-  }, [reverse, routeRun, runId]);
+  }, [practice, routeRun, runId]);
 
   const persistedState = routeRun?.payload.state;
   const [phase, setPhase] = useState<Phase>(persistedState?.phase ?? "showing");
-  const rewardDifficulty: TrainingDifficulty = reverse
+  const rewardDifficulty: TrainingDifficulty = practice
     ? params?.difficulty === "hard"
       ? "hard"
       : "normal"
@@ -301,10 +304,10 @@ export default function DigitSpan() {
   }, [clearTimers, persistedState, persistRunState, rewardDifficulty, startGame]);
 
   useEffect(() => {
-    if ((!reverse && routeRun?.status !== "active") || autoStartedRef.current) return;
+    if ((!practice && routeRun?.status !== "active") || autoStartedRef.current) return;
     autoStartedRef.current = true;
     restoreGame();
-  }, [restoreGame, reverse, routeRun]);
+  }, [restoreGame, practice, routeRun]);
 
   const handleRouteBack = useCallback(() => {
     if (!runId || !routeRun || routeRun.status !== "active") return;
@@ -376,10 +379,15 @@ export default function DigitSpan() {
       return;
     }
 
-    const expected = reverse ? sequence.split("").reverse().join("") : sequence;
+    const expected = practice ? practiceAnswer(sequence, exercise) : sequence;
     if (inputValue === expected) {
       playCorrect();
       const nextScore = roundLength;
+      if (practice) {
+        const key = practiceKey(exercise, rewardDifficulty);
+        if (nextScore > (Number(Taro.getStorageSync(key)) || 0))
+          Taro.setStorageSync(key, nextScore);
+      }
       scoreRef.current = nextScore;
       setScore(nextScore);
       startRound(roundLength + 1, nextScore);
@@ -387,10 +395,10 @@ export default function DigitSpan() {
     }
 
     playWrong();
-    if (reverse) {
+    if (practice) {
       void Taro.showModal({
-        title: `倒序练习 · 已通过 ${score} 位`,
-        content: `原序列 ${sequence}\n倒序答案 ${expected}\n你的输入 ${inputValue}`,
+        title: `${exerciseLabel}练习 · 已通过 ${score} 位`,
+        content: `原序列 ${sequence}\n${exerciseLabel}答案 ${expected}\n你的输入 ${inputValue}`,
         confirmText: "再练本级",
         cancelText: "退出",
       }).then(({ confirm }) => {
@@ -415,8 +423,8 @@ export default function DigitSpan() {
           <Text className="status-label">已达成绩</Text>
         </View>
         <View className="status-card">
-          <Text className="status-value">{reverse ? "倒序" : best}</Text>
-          <Text className="status-label">{reverse ? "练习模式" : "历史最高"}</Text>
+          <Text className="status-value">{practice ? exerciseLabel : best}</Text>
+          <Text className="status-label">{practice ? "练习模式" : "历史最高"}</Text>
         </View>
       </View>
 
@@ -429,7 +437,11 @@ export default function DigitSpan() {
         ) : (
           <>
             <Text className="phase-label">
-              {reverse ? "从最后一位开始，倒序输入" : "请输入刚才看到的完整数字串"}
+              {practice
+                ? exercise === "ordered"
+                  ? "从小到大输入，保留重复数字"
+                  : "从最后一位开始，倒序输入"
+                : "请输入刚才看到的完整数字串"}
             </Text>
             <View className="input-preview">
               <Text>{inputValue || ""}</Text>

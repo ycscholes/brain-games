@@ -38,6 +38,7 @@ export default function BirdCountResult() {
     const nextRun = createBirdCountRun({
       difficulty: run.payload.difficulty,
       mode: run.payload.mode,
+      peak: run.payload.peak,
       yardSpeed: run.payload.yardSpeed,
     });
     void replaceWithGamePlay("bird-count", nextRun.runId, readGameRouteParams());
@@ -47,7 +48,7 @@ export default function BirdCountResult() {
       mistakes={run.payload.state?.review}
       score={run.result.score}
       modeTitle={modeTitle}
-      difficultyLabel={difficultyLabel}
+      difficultyLabel={(run.payload.peak ? "峰值 · " : "") + difficultyLabel}
       accuracyText={`${run.result.correctCount}/${totalQuestions}`}
       bestCombo={run.result.bestCombo}
       awardedPoints={run.result.awardedPoints}

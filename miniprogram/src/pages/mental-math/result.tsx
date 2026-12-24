@@ -37,6 +37,7 @@ export default function MentalMathResult() {
     const nextRun = createMentalMathRun({
       difficulty: run.payload.difficulty,
       mode: run.payload.mode,
+      missing: run.payload.missing,
       stageId: run.payload.stageId,
       customConfig: run.payload.customConfig,
     });
@@ -58,7 +59,7 @@ export default function MentalMathResult() {
       score={run.result.score}
       correctCount={run.result.correctCount}
       gameMode={run.payload.mode}
-      stageTitle={isCustom ? "自定义训练" : stage.name}
+      stageTitle={(run.payload.missing ? "填空 · " : "") + (isCustom ? "自定义训练" : stage.name)}
       stageShortName={isCustom ? customProfile.summary : stage.shortName}
       difficultyLabel={getTrainingDifficultyLabel(rewardDifficulty)}
       awardedPoints={run.result.awardedPoints}

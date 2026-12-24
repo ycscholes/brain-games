@@ -12,6 +12,7 @@ export interface HeadCountEvent {
 
 export interface HeadCountQuestion {
   id: string;
+  peak?: boolean;
   initialCount: number;
   events: HeadCountEvent[];
   answer: number;
@@ -83,9 +84,15 @@ export function getHeadCountEventCount(difficulty: HeadCountDifficulty, question
   return EVENT_COUNT_STEPS[difficulty][clampQuestionIndex(questionIndex)];
 }
 
-export function getHeadCountEventMs(speedDifficulty: HeadCountSpeedDifficulty, questionIndex: number) {
+export function getHeadCountEventMs(
+  speedDifficulty: HeadCountSpeedDifficulty,
+  questionIndex: number,
+) {
   const safeQuestionIndex = clampQuestionIndex(questionIndex);
-  return Math.max(620, EVENT_MS[speedDifficulty] - safeQuestionIndex * EVENT_MS_STEP[speedDifficulty]);
+  return Math.max(
+    620,
+    EVENT_MS[speedDifficulty] - safeQuestionIndex * EVENT_MS_STEP[speedDifficulty],
+  );
 }
 
 export function getHeadCountRewardDifficulty(
@@ -95,19 +102,24 @@ export function getHeadCountRewardDifficulty(
   return difficulty === "hard" || speedDifficulty === "fast" ? "hard" : "normal";
 }
 
-function createEvent(currentCount: number, difficulty: HeadCountDifficulty, previousDirection?: HeadCountDirection) {
+function createEvent(
+  currentCount: number,
+  difficulty: HeadCountDifficulty,
+  previousDirection?: HeadCountDirection,
+) {
   const canLeave = currentCount > 0;
   let direction: HeadCountDirection;
 
   if (!canLeave) {
     direction = "enter";
-  } else if (difficulty === "normal" && previousDirection) {
+  } else if (difficulty === "normal" && previousDirection && Math.random() < 0.5) {
     direction = previousDirection === "enter" ? "leave" : "enter";
   } else {
     direction = Math.random() > 0.5 ? "enter" : "leave";
   }
 
-  const maxDelta = direction === "leave" ? Math.min(MAX_DELTA[difficulty], currentCount) : MAX_DELTA[difficulty];
+  const maxDelta =
+    direction === "leave" ? Math.min(MAX_DELTA[difficulty], currentCount) : MAX_DELTA[difficulty];
   const delta = randomInt(1, Math.max(1, maxDelta));
   const signedDelta = direction === "enter" ? delta : -delta;
   const afterCount = currentCount + signedDelta;
@@ -133,7 +145,7 @@ export function createHeadCountOptions(answer: number) {
   ].filter((value) => value >= 0 && value !== answer);
 
   const uniqueOptions = new Set<number>([answer]);
-  candidates.forEach((value) => {
+  shuffle(candidates).forEach((value) => {
     if (uniqueOptions.size < 4) {
       uniqueOptions.add(value);
     }
@@ -178,6 +190,18 @@ export function createHeadCountQuestion(
     options: createHeadCountOptions(currentCount),
     eventMs: getHeadCountEventMs(speedDifficulty, safeQuestionIndex),
   };
+}
+
+export function asPeakQuestion(question: HeadCountQuestion): HeadCountQuestion {
+  const answer = Math.max(
+    question.initialCount,
+    ...question.events.map((event) => event.afterCount),
+  );
+  return { ...question, peak: true, answer, options: createHeadCountOptions(answer) };
+}
+
+export function yardTrace(question: HeadCountQuestion) {
+  return [question.initialCount, ...question.events.map((event) => event.afterCount)].join(" → ");
 }
 
 export function createHeadCountSession(

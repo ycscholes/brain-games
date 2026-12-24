@@ -40,6 +40,7 @@ export default function MemoryChallengeResult() {
       difficulty: run.payload.difficulty,
       mode,
       n: memoryN,
+      lures: run.payload.lures,
     });
     void replaceWithGamePlay("memory-challenge", nextRun.runId, readGameRouteParams());
   };
@@ -64,7 +65,7 @@ export default function MemoryChallengeResult() {
       mistakes={mistakes}
       score={run.result.score}
       correctCount={run.result.correctCount}
-      modeLabel={MODE_LABELS[mode]}
+      modeLabel={(run.payload.lures ? "相邻干扰 · " : "") + MODE_LABELS[mode]}
       memoryLabel={MEMORY_LABELS[memoryN]}
       awardedPoints={run.result.awardedPoints}
       rewardCap={getMemoryChallengeRewardCap(mode, memoryN)}

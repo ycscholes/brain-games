@@ -7,6 +7,7 @@ import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
 import { usePageShare } from "../../utils/share";
 import { buildGameRouteQuery, readGameRouteParams } from "../../utils/gameRoute";
 import { createNumberOrderRun } from "../number-order/run";
+import { practiceKey } from "./practice";
 import { createDigitSpanRun } from "./run";
 
 function readBest(stars: boolean, difficulty: TrainingDifficulty) {
@@ -24,7 +25,18 @@ export default function DigitSpanStart() {
   const [difficulty, setDifficulty] = useState<TrainingDifficulty>(preset?.difficulty ?? "normal");
   const [best, setBest] = useState(() => readBest(stars, difficulty));
   usePageShare(stars ? "pages/number-order/index" : "pages/digit-span/index");
-  useDidShow(() => setBest(readBest(stars, difficulty)));
+  const [records, setRecords] = useState([0, 0]);
+  const refreshRecords = () =>
+    setRecords(
+      (["reverse", "ordered"] as const).map(
+        (mode) => Number(Taro.getStorageSync(practiceKey(mode, difficulty))) || 0,
+      ),
+    );
+  useDidShow(() => {
+    setBest(readBest(stars, difficulty));
+    refreshRecords();
+  });
+  useEffect(refreshRecords, [difficulty]);
   useEffect(() => setBest(readBest(stars, difficulty)), [stars, difficulty]);
 
   function startGame() {
@@ -96,16 +108,27 @@ export default function DigitSpanStart() {
         </View>
       </View>
       {!stars && (
-        <View
-          className="training-choice"
-          onClick={() =>
-            void Taro.navigateTo({
-              url: `/pages/digit-span/play?reverse=1&difficulty=${difficulty}`,
-            })
-          }
-        >
-          <Text className="training-option">倒序练习</Text>
-          <Text className="training-caption">看到 3 8 2，输入 2 8 3 · 不计分</Text>
+        <View className="training-box">
+          <Text className="training-heading">顺序变换 · 练习不计分</Text>
+          <View className="training-choices">
+            {["reverse", "ordered"].map((mode, i) => (
+              <View
+                key={mode}
+                className="training-choice"
+                onClick={() =>
+                  void Taro.navigateTo({
+                    url: `/pages/digit-span/play?${mode}=1&difficulty=${difficulty}`,
+                  })
+                }
+              >
+                <Text className="training-option">{i ? "排序练习" : "倒序练习"}</Text>
+                <Text className="training-caption">{i ? "382 → 238" : "382 → 283"}</Text>
+                <Text className="training-caption">
+                  {records[i] ? `最长 ${records[i]} 位` : "待挑战"}
+                </Text>
+              </View>
+            ))}
+          </View>
         </View>
       )}
     </TrainingStart>

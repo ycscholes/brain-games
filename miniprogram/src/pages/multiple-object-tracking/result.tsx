@@ -34,6 +34,7 @@ export default function MultipleObjectTrackingResult() {
       run.payload.difficulty,
       Date.now(),
       run.payload.boardSize,
+      run.payload.occlusion,
     );
     void replaceWithGamePlay("multiple-object-tracking", nextRun.runId, readGameRouteParams());
   };
@@ -64,7 +65,7 @@ export default function MultipleObjectTrackingResult() {
       points={result.awardedPoints}
       record={result.isNewBest}
       details={[
-        `${getTrainingDifficultyLabel(run.payload.difficulty)} · 连续 ${result.score} 轮正确`,
+        `${run.payload.occlusion ? "隐踪 · " : ""}${getTrainingDifficultyLabel(run.payload.difficulty)} · 连续 ${result.score} 轮正确`,
         `末轮追踪 ${run.payload.targetCount} 个 · 漏选 ${missed.length} 个 · 误选 ${wrong.length} 个`,
         `历史最高 ${best} 分 · 下次挑战连对 ${best + 1} 轮`,
       ]}

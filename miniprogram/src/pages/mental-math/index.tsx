@@ -80,11 +80,13 @@ export default function MentalMathStart() {
     });
   };
 
+  const [missing, changeVariant] = useState(false);
   const startGame = () => {
     const difficulty = isCustomStage ? customProfile.difficulty : selectedStage.difficulty;
     const run = createMentalMathRun({
       difficulty,
       mode: gameMode,
+      missing,
       stageId: selectedStageId,
       customConfig: isCustomStage ? customConfig : undefined,
     });
@@ -115,6 +117,8 @@ export default function MentalMathStart() {
       onSelectCustomRange={(rangeId: CustomMathRangeId) =>
         setCustomConfig((current) => ({ ...current, rangeId }))
       }
+      missing={missing}
+      changeVariant={changeVariant}
       onStart={startGame}
     />
   );

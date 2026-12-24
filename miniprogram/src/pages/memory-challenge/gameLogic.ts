@@ -33,12 +33,7 @@ const ROUND_POINTS: Record<MemoryChallengeN, number> = {
   4: 8,
 };
 
-export const PET_MOOD_UNLOCK_ORDER: readonly PetSpriteMood[] = [
-  "idle",
-  "feed",
-  "cuddle",
-  "hungry",
-];
+export const PET_MOOD_UNLOCK_ORDER: readonly PetSpriteMood[] = ["idle", "feed", "cuddle", "hungry"];
 
 const PET_MOOD_NAME: Record<PetSpriteMood, string> = {
   idle: "待机",
@@ -70,10 +65,7 @@ async function mapWithConcurrency<T, Result>(
   };
 
   await Promise.all(
-    Array.from(
-      { length: Math.min(PET_IMAGE_LOAD_CONCURRENCY, values.length) },
-      () => worker(),
-    ),
+    Array.from({ length: Math.min(PET_IMAGE_LOAD_CONCURRENCY, values.length) }, () => worker()),
   );
   return results;
 }
@@ -83,12 +75,12 @@ async function resolvePreloadedPetImage(
   preloadImage: (url: string) => Promise<boolean>,
 ): Promise<string> {
   const imageSrc = await resolveImage();
-  if (imageSrc && await preloadImage(imageSrc)) {
+  if (imageSrc && (await preloadImage(imageSrc))) {
     return imageSrc;
   }
 
   const refreshedImageSrc = await resolveImage({ forceRefresh: true, failedUrl: imageSrc });
-  return refreshedImageSrc && await preloadImage(refreshedImageSrc) ? refreshedImageSrc : "";
+  return refreshedImageSrc && (await preloadImage(refreshedImageSrc)) ? refreshedImageSrc : "";
 }
 
 function randomInteger(maxInclusive: number, random: () => number) {
@@ -208,9 +200,7 @@ export function getNBackTarget(
   return targetIndex >= 0 ? history[targetIndex] : null;
 }
 
-export function createCalculationItem(
-  random: () => number = Math.random,
-): MemoryChallengeItem {
+export function createCalculationItem(random: () => number = Math.random): MemoryChallengeItem {
   const isAddition = random() >= 0.5;
   const first = randomInteger(10, random);
   const second = randomInteger(10, random);
@@ -311,4 +301,48 @@ export function getMemoryChallengeModeRecord(
   n: MemoryChallengeN,
 ): string {
   return `${mode}:M${n}`;
+}
+
+export function selectMemoryItem(
+  mode: MemoryChallengeMode,
+  pool: MemoryChallengeItem[],
+  history: MemoryChallengeItem[],
+) {
+  const recent = history.slice(-2).map((item) => item.answerId);
+  if (mode === "calculation") {
+    let item = createCalculationItem();
+    for (let i = 0; i < 10 && recent.includes(item.answerId); i++) item = createCalculationItem();
+    return item;
+  }
+  const fresh = pool.filter((item) => !recent.includes(item.answerId));
+  const choices = fresh.length
+    ? fresh
+    : pool.filter((item) => item.answerId !== recent[recent.length - 1]);
+  const available = choices.length ? choices : pool;
+  return available[Math.floor(Math.random() * available.length)];
+}
+
+export function withMemoryLures(
+  options: MemoryChallengeOption[],
+  target: MemoryChallengeItem,
+  history: MemoryChallengeItem[],
+) {
+  const selected = new Map<string, MemoryChallengeOption>();
+  const correct = options.find((item) => item.id === target.answerId);
+  if (!correct) return options;
+  selected.set(correct.id, correct);
+  for (const item of shuffleMemoryOptions(history)) {
+    if (selected.size >= 3) break;
+    if (!selected.has(item.answerId))
+      selected.set(item.answerId, {
+        id: item.answerId,
+        label: item.answerLabel,
+        imageSrc: item.imageSrc,
+      });
+  }
+  for (const option of options) {
+    if (selected.size >= options.length) break;
+    if (!selected.has(option.id)) selected.set(option.id, option);
+  }
+  return shuffleMemoryOptions([...selected.values()]);
 }
