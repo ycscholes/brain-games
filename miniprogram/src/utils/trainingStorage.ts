@@ -26,6 +26,7 @@ export type {
 const TRAINING_STORAGE_KEY = "training_records_v1";
 const SETTINGS_STORAGE_KEY = "app_settings_v1";
 const SCORING_VERSION_KEY = "scoring_version";
+export const FLIP_LIGHTS_BEST_MOVES_KEY = "flip_lights_best_moves_v1";
 export const FLIP_LIGHTS_CLEARED_KEY = "flip_lights_cleared_v1";
 const MAX_RECORDS = 120;
 const SETTINGS_VERSION = 2;
@@ -238,7 +239,6 @@ const TRAINING_POINT_RATES: Record<string, number> = {
   "head-count": 1,
   "word-scramble": 1,
   "bird-count": 1,
-  "color-trap": 1,
   "spatial-rotation": 1,
   hidato: 1,
   "tents-camp": 1,
@@ -498,7 +498,7 @@ export function saveAppSettings(
 }
 
 export function clearProductData() {
-  const gameSpecificKeys: string[] = [FLIP_LIGHTS_CLEARED_KEY];
+  const gameSpecificKeys: string[] = [FLIP_LIGHTS_CLEARED_KEY, FLIP_LIGHTS_BEST_MOVES_KEY];
 
   for (let timeDifficulty = 1; timeDifficulty <= 4; timeDifficulty += 1) {
     for (let memoryDifficulty = 1; memoryDifficulty <= 4; memoryDifficulty += 1) {
@@ -530,6 +530,8 @@ export function clearProductData() {
     gameSpecificKeys.push(`color_trap_best_${difficulty}`);
     gameSpecificKeys.push(`spatial_rotation_best_${difficulty}`);
     gameSpecificKeys.push(`triad_match_best_${difficulty}`);
+    gameSpecificKeys.push(`sumplete_grid_best_${difficulty}`);
+    gameSpecificKeys.push(`sumplete_recent_${difficulty}`);
     gameSpecificKeys.push(`hidato_best_${difficulty}`);
     gameSpecificKeys.push(`code_breaker_best_${difficulty}`);
     gameSpecificKeys.push(`traffic_escape_best_${difficulty}`);

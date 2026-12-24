@@ -6,11 +6,12 @@ import FlipLightsIcon from "../../components/FlipLightsIcon";
 import { goToGamePlay } from "../../utils/gameRoute";
 import { usePageShare } from "../../utils/share";
 import { FLIP_LIGHTS_LEVELS, FLIP_LIGHTS_TIERS } from "./gameLogic";
-import { createFlipLightsRun, readFlipLightsProgress } from "./run";
+import { createFlipLightsRun, readBestMoves, readFlipLightsProgress } from "./run";
 import "./index.scss";
 
 export default function FlipLightsStart() {
   usePageShare("pages/flip-lights/index");
+  const [best, setBest] = useState(readBestMoves);
   const [progress, setProgress] = useState(readFlipLightsProgress);
   const [tierIndex, setTierIndex] = useState(0);
   const [selectedNumber, setSelectedNumber] = useState<number>();
@@ -24,6 +25,7 @@ export default function FlipLightsStart() {
     const current = readFlipLightsProgress();
     if (current[tierIndex] !== cleared) setSelectedNumber(undefined);
     setProgress(current);
+    setBest(readBestMoves());
   });
 
   function start() {
@@ -91,6 +93,7 @@ export default function FlipLightsStart() {
               const completed = number <= cleared;
               const active = selected.id === id;
               const status = locked ? "未解锁" : completed ? "已通关" : "已解锁";
+              const record = best[id] === target ? "最优" : best[id] ? `最佳${best[id]}步` : "";
               return (
                 <Button
                   key={id}
@@ -102,12 +105,13 @@ export default function FlipLightsStart() {
                         : "flip-level"
                   }
                   disabled={locked}
-                  ariaLabel={`第 ${number} 关，目标 ${target} 步，${status}${active ? "，已选择" : ""}`}
+                  ariaLabel={`第 ${number} 关，目标 ${target} 步，${status} ${record}${active ? "，已选择" : ""}`}
                   onClick={() => setSelectedNumber(number)}
                 >
                   <Text>{number}</Text>
+                  {record && <Text className="flip-best">{record}</Text>}
                   {locked && <View className="flip-level-lock" />}
-                  {completed && <View className="flip-level-check" />}
+                  {completed && !record && <View className="flip-level-check" />}
                 </Button>
               );
             })}

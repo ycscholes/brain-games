@@ -27,13 +27,16 @@ describe("gameCatalog", () => {
   test("all games includes the requested games in category-first order and excludes retired entries", () => {
     const allGameIds = ALL_GAME_ITEMS.map((game) => game.id);
 
-    expect(allGameIds).toContain("spatial-rotation");
+    expect(allGameIds).toHaveLength(14);
+    expect(ALL_GAME_ITEMS.filter((g) => !HOME_GAME_ITEMS.includes(g)).map((g) => g.id))
+      .toEqual(["multiple-object-tracking", "flip-lights", "game-gauntlet"]);
+    expect(allGameIds).not.toContain("spatial-rotation");
     expect(allGameIds).not.toContain("triad-match");
     expect(allGameIds).toContain("hidato");
     expect(allGameIds).not.toContain("code-breaker");
     expect(allGameIds).not.toContain("inequality-grid");
     expect(allGameIds).toContain("tents-camp");
-    expect(allGameIds).toContain("sumplete-grid");
+    expect(allGameIds).not.toContain("sumplete-grid");
     expect(allGameIds).toContain("traffic-escape");
     expect(allGameIds).toContain("netwalk");
     expect(allGameIds).toContain("loop-line");
@@ -92,14 +95,16 @@ describe("gameCatalog", () => {
   test("gauntlet candidate pool includes playable single games only", () => {
     const candidateIds = GAUNTLET_CANDIDATE_GAMES.map((game) => game.id);
 
-    expect(candidateIds).toHaveLength(17);
+    expect(candidateIds).toHaveLength(12);
     expect(new Set(candidateIds).size).toBe(candidateIds.length);
     expect(candidateIds).not.toContain("triad-match");
     expect(candidateIds).toContain("hidato");
     expect(candidateIds).not.toContain("code-breaker");
     expect(candidateIds).not.toContain("inequality-grid");
     expect(candidateIds).toContain("tents-camp");
-    expect(candidateIds).toContain("sumplete-grid");
+    for (const id of ["sumplete-grid", "pattern-completion", "color-trap", "number-order", "spatial-rotation"]) {
+      expect(candidateIds).not.toContain(id);
+    }
     expect(candidateIds).toContain("traffic-escape");
     expect(candidateIds).toContain("netwalk");
     expect(candidateIds).toContain("loop-line");
@@ -165,6 +170,10 @@ test("catalog search combines topics, spacing and levels across the whole catalo
   expect(ids("24点")).toEqual(["twenty-four"]);
   expect(ids("nback")).toEqual(["memory-challenge"]);
   expect(ids("记忆 轻松")).toEqual(["digit-span"]);
+  for (const keyword of ["星链回响", "顺序记忆", "数字广度记忆"]) {
+    expect(ids(keyword)).toEqual(["digit-span"]);
+  }
+  expect(getGameById("number-order")?.url).toBe("/pages/digit-span/index?mode=stars");
   expect(ids("词语拼盘")).toEqual([]);
   expect(groupGames(ALL_GAME_ITEMS, "识谱", "轻松")).toEqual([]);
   expect(ids("识谱")).toEqual([]);

@@ -1,3 +1,4 @@
+import { shuffle } from "../../utils/shuffle";
 import type { TrainingDifficulty } from "../../utils/trainingStorage";
 
 export type PatternShape = "circle" | "square" | "triangle" | "diamond";
@@ -292,19 +293,21 @@ export function scorePatternQuestion(params: PatternScoreParams): PatternScoreRe
 export function createDualAttributeSequenceQuestion(
   index: number,
   difficulty: TrainingDifficulty,
+  variant = 0,
 ): PatternQuestion {
-  const shapes = rotate(SHAPES, index);
-  const colors = rotate(COLORS, index + 1);
+  // With five cells, both cycles must be visible on either side of the gap.
+  const shapes = rotate(SHAPES, index).slice(0, variant % 2 ? 3 : 2);
+  const colors = rotate(COLORS, index + 1).slice(0, variant % 2 ? 2 : 3);
   const sizes = rotate(SIZES, index % SIZES.length);
   const isHard = difficulty === "hard";
   const fullCells = Array.from({ length: 5 }, (_, step) =>
     createVisualOption({
       shape: pickByIndex(shapes, step),
-      colorName: pickByIndex(colors, isHard ? Math.floor(step / 2) + step : step),
+      colorName: pickByIndex(colors, step),
       size: isHard ? pickByIndex(sizes, step) : "medium",
     }),
   );
-  const missingIndex = isHard && index % 2 === 0 ? 3 : 4;
+  const missingIndex = pickByIndex([4, 3, 1], variant);
   const answer = fullCells[missingIndex];
   const colorOnly = createVisualOption({
     shape: pickByIndex(SHAPES, SHAPES.indexOf(answer.shape) + 1),
@@ -328,20 +331,20 @@ export function createDualAttributeSequenceQuestion(
     family: "dual-attribute-sequence",
     difficulty: isHard ? 6 : 3,
     title: isHard ? "双线索错位推进" : "同时观察两条线索",
-    prompt: "形状和颜色都在变化，找出同时满足两条规律的缺口。",
+    prompt: "形状和颜色各自循环，找出同时满足规律的缺口。",
     fullCells,
     columns: 5,
     missingIndex,
     answer,
     distractors: [colorOnly, shapeOnly, sizeTrap],
     partialDistractorIds: [colorOnly.id, shapeOnly.id],
-    hint: "先分别看形状和颜色，它们不是同一步变化。",
-    ruleSummary: "形状一格一变，颜色按另一条节奏推进。",
+    hint: "分别试试每两格和每三格重复一次。",
+    ruleSummary: `形状每 ${shapes.length} 格重复，颜色每 ${colors.length} 格重复。${isHard ? "大小每三格重复。" : ""}`,
     explanationTitle: "双属性序列",
     explanation: `缺口必须同时满足形状推进到${SHAPE_LABEL_MAP[answer.shape]}，颜色推进到${COLOR_LABEL_MAP[answer.colorName]}。`,
     ruleCount: isHard ? 3 : 2,
     distractorExplanations: {
-      [colorOnly.id]: "这个选项颜色对了，但形状提前走了一步。",
+      [colorOnly.id]: "这个选项颜色对了，但形状没有接上。",
       [shapeOnly.id]: "这个选项形状对了，但颜色没有接上对应节奏。",
       [sizeTrap.id]: "这个选项形状和颜色对了，但大小不符合本题节奏。",
     },
@@ -351,9 +354,10 @@ export function createDualAttributeSequenceQuestion(
 export function createRowColumnMatrixQuestion(
   index: number,
   difficulty: TrainingDifficulty,
+  variant = 0,
 ): PatternQuestion {
   const isHard = difficulty === "hard";
-  const columns = isHard ? 3 : 3;
+  const columns = 3;
   const rows = isHard ? 3 : 2;
   const shapes = rotate(SHAPES.slice(0, 3), index);
   const colors = rotate(COLORS.slice(0, 4), index + 2);
@@ -367,7 +371,7 @@ export function createRowColumnMatrixQuestion(
       count: isHard ? pickByIndex(counts, row + column) : 1,
     });
   });
-  const missingIndex = isHard ? 4 : 5;
+  const missingIndex = pickByIndex(isHard ? [4, 1, 3, 5, 7] : [1, 2, 3, 4], variant);
   const answer = fullCells[missingIndex];
   const row = Math.floor(missingIndex / columns);
   const column = missingIndex % columns;
@@ -401,7 +405,7 @@ export function createRowColumnMatrixQuestion(
     distractors: [rowOnly, columnOnly, countTrap],
     partialDistractorIds: [rowOnly.id, columnOnly.id, countTrap.id],
     hint: "先横向看一遍，再纵向检查缺口。",
-    ruleSummary: isHard ? "形状、颜色和数量都由行列位置决定。" : "形状按列推进，颜色沿行列斜向推进。",
+    ruleSummary: isHard ? "形状、颜色和数量都由行列位置决定。" : "同一条从右上到左下的斜线，形状和颜色相同。",
     explanationTitle: "行列矩阵",
     explanation: `缺口位于第 ${row + 1} 行第 ${column + 1} 列，因此需要${COLOR_LABEL_MAP[answer.colorName]}${SHAPE_LABEL_MAP[answer.shape]}${answer.count > 1 ? `，数量为 ${answer.count}` : ""}。`,
     ruleCount: isHard ? 3 : 2,
@@ -416,6 +420,7 @@ export function createRowColumnMatrixQuestion(
 export function createCountSizeTransformQuestion(
   index: number,
   difficulty: TrainingDifficulty,
+  variant = 0,
 ): PatternQuestion {
   const isHard = difficulty === "hard";
   const shape = pickByIndex(SHAPES, index + 1);
@@ -423,6 +428,7 @@ export function createCountSizeTransformQuestion(
   const counts = rotate([1, 2, 3], index);
   const sizes = rotate(SIZES, index + 1);
   const positions = rotate(CARDINAL_POSITIONS, index);
+  if (variant % 2) positions.reverse();
   const fullCells = Array.from({ length: 5 }, (_, step) =>
     createVisualOption({
       shape,
@@ -432,7 +438,7 @@ export function createCountSizeTransformQuestion(
       position: isHard ? pickByIndex(positions, step) : "center",
     }),
   );
-  const missingIndex = isHard ? 2 : 4;
+  const missingIndex = pickByIndex(isHard ? [2, 3, 1] : [4, 3, 1], variant);
   const answer = fullCells[missingIndex];
   const countOnly = createVisualOption({
     shape,
@@ -485,28 +491,30 @@ export function createCountSizeTransformQuestion(
 export function createPositionShiftQuestion(
   index: number,
   difficulty: TrainingDifficulty,
+  variant = 0,
 ): PatternQuestion {
   const isHard = difficulty === "hard";
   const positions = rotate(isHard ? CORNER_POSITIONS : CARDINAL_POSITIONS, index);
-  const colors = rotate(COLORS, index + 1);
+  if (variant % 2) positions.reverse();
+  const colors = rotate(COLORS, index + 1).slice(0, isHard ? 3 : 2);
   const shape = pickByIndex(SHAPES, index + 2);
   const fullCells = Array.from({ length: 5 }, (_, step) =>
     createVisualOption({
-      shape: isHard ? pickByIndex(SHAPES, index + step) : shape,
+      shape: isHard ? pickByIndex(SHAPES, index + (step % 2)) : shape,
       colorName: pickByIndex(colors, isHard ? step : Math.floor(step / 2)),
       position: pickByIndex(positions, step),
     }),
   );
-  const missingIndex = isHard ? 3 : 4;
+  const missingIndex = pickByIndex(isHard ? [3, 1, 4] : [4, 1, 3], variant);
   const answer = fullCells[missingIndex];
   const positionOnly = createVisualOption({
-    shape: pickByIndex(SHAPES, index + missingIndex + 1),
+    shape: pickByIndex(SHAPES, SHAPES.indexOf(answer.shape) + 1),
     colorName: answer.colorName,
     position: answer.position,
   });
   const colorOnly = createVisualOption({
     shape: answer.shape,
-    colorName: pickByIndex(colors, missingIndex + 1),
+    colorName: pickByIndex(COLORS, COLORS.indexOf(answer.colorName) + 1),
     position: answer.position,
   });
   const wrongPosition = createVisualOption({
@@ -529,7 +537,7 @@ export function createPositionShiftQuestion(
     distractors: [positionOnly, colorOnly, wrongPosition],
     partialDistractorIds: [positionOnly.id, colorOnly.id, wrongPosition.id],
     hint: "观察图形在格子里的位置移动方向。",
-    ruleSummary: isHard ? "位置绕角移动，颜色和形状也同步推进。" : "位置按固定方向循环移动。",
+    ruleSummary: isHard ? "位置绕角移动，颜色每三格重复，形状交替。" : "位置按固定方向移动，颜色每两格切换一次。",
     explanationTitle: "位置移动",
     explanation: `缺口处位置应在${POSITION_LABEL_MAP[answer.position]}，同时保持${COLOR_LABEL_MAP[answer.colorName]}${SHAPE_LABEL_MAP[answer.shape]}。`,
     ruleCount: isHard ? 3 : 2,
@@ -541,33 +549,25 @@ export function createPositionShiftQuestion(
   });
 }
 
-export function createPatternQuestion(difficulty: TrainingDifficulty, index: number): PatternQuestion {
-  const normalFactories = [
-    createDualAttributeSequenceQuestion,
-    createCountSizeTransformQuestion,
-    createRowColumnMatrixQuestion,
-    createDualAttributeSequenceQuestion,
-    createCountSizeTransformQuestion,
-    createRowColumnMatrixQuestion,
-    createPositionShiftQuestion,
-    createPositionShiftQuestion,
-  ];
-  const hardFactories = [
-    createDualAttributeSequenceQuestion,
-    createRowColumnMatrixQuestion,
-    createPositionShiftQuestion,
-    createRowColumnMatrixQuestion,
-    createCountSizeTransformQuestion,
-    createPositionShiftQuestion,
-    createDualAttributeSequenceQuestion,
-    createCountSizeTransformQuestion,
-  ];
-  const factories = difficulty === "hard" ? hardFactories : normalFactories;
-  const factory = factories[index] ?? createDualAttributeSequenceQuestion;
+const PATTERN_FACTORIES = [
+  createDualAttributeSequenceQuestion,
+  createRowColumnMatrixQuestion,
+  createCountSizeTransformQuestion,
+  createPositionShiftQuestion,
+];
 
-  return factory(index, difficulty);
-}
-
-export function generatePatternSession(difficulty: TrainingDifficulty): PatternQuestion[] {
-  return Array.from({ length: PATTERN_SESSION_LENGTH }, (_, index) => createPatternQuestion(difficulty, index));
+export function generatePatternSession(
+  difficulty: TrainingDifficulty,
+  random: () => number = Math.random,
+): PatternQuestion[] {
+  // Each pair has different starting attributes and different gaps.
+  const questions = PATTERN_FACTORIES.flatMap((factory) => {
+    const start = Math.floor(random() * 60);
+    const variant = Math.floor(random() * 6);
+    return [factory(start, difficulty, variant), factory(start + 1, difficulty, variant + 1)];
+  });
+  return shuffle(questions, random).map((question) => ({
+    ...question,
+    options: shuffle(question.options, random),
+  }));
 }

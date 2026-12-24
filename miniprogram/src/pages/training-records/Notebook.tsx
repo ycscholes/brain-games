@@ -1,7 +1,7 @@
 import { Input, Text, View, Image } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useEffect, useState } from "react";
-import { GAME_TITLE_MAP, getGameById } from "../../config/gameCatalog";
+import { GAME_TITLE_MAP, getGameById, getTrainingEntryId } from "../../config/gameCatalog";
 import { day, due, review } from "../../domain/training/plan";
 import { ReviewShapes } from "../../components/TrainingSurface";
 import { isReviewableCard, matches, practiceMode, type Card, type Book } from "../../domain/training/notebook";
@@ -9,7 +9,7 @@ import { readBook, saveBook, reportBookError } from "../../utils/notebook";
 
 export default function Notebook({ initial }: { initial: string }) {
   const [book, setBook] = useState<Book>({ cards: [], runs: [] });
-  const [game, setGame] = useState(initial);
+  const [game, setGame] = useState(initial === "number-order" ? "digit-span" : initial);
   const [tab, setTab] = useState("due");
   const done = tab === "done";
   const [active, setActive] = useState<Card | null>(null);
@@ -36,7 +36,7 @@ export default function Notebook({ initial }: { initial: string }) {
   }, []);
   // Keep the complete book for writes, including cards from unavailable games.
   const visibleCards = book.cards.filter(isReviewableCard);
-  const group = visibleCards.filter((c) => game === "all" || game === c.gameId);
+  const group = visibleCards.filter((c) => game === "all" || game === getTrainingEntryId(c.gameId));
   const today = day(new Date());
   const pending = group.filter((c) => due(c, today)).sort((a, b) => b.count - a.count);
   const future = group
@@ -92,7 +92,6 @@ export default function Notebook({ initial }: { initial: string }) {
           </Text>
         </View>
         <Text className="training-heading">{active.prompt}</Text>
-        {active.gameId === "color-trap" && <Text className="training-note">{active.note}</Text>}
         {active.letters && (
           <Text className="training-note">备选字　{active.letters.join("　")}</Text>
         )}
@@ -153,7 +152,7 @@ export default function Notebook({ initial }: { initial: string }) {
             {active.expectedImage && (
               <Image className="training-review-image" src={active.expectedImage} />
             )}
-            {active.gameId !== "color-trap" && <Text className="training-note">{active.note}</Text>}
+            <Text className="training-note">{active.note}</Text>
             {checked && !correct && (
               <View className="training-primary" onClick={() => open(active)}>
                 重新作答
@@ -182,7 +181,7 @@ export default function Notebook({ initial }: { initial: string }) {
         复习间隔为 1、3、7、14 天。答错从今天重新开始，提前练习不提前升级。
       </Text>
       <View className="book-filters">
-        {["all", ...new Set(visibleCards.map((c) => c.gameId))].map((id) => (
+        {["all", ...new Set(visibleCards.map((c) => getTrainingEntryId(c.gameId)))].map((id) => (
           <View
             key={id}
             className={game === id ? "book-selected" : "book-chip"}
@@ -191,7 +190,7 @@ export default function Notebook({ initial }: { initial: string }) {
               setLimit(10);
             }}
           >
-            {id === "all" ? "全部" : GAME_TITLE_MAP[id as Card["gameId"]]}
+            {id === "all" ? "全部" : id === "digit-span" ? "顺序记忆" : GAME_TITLE_MAP[id as Card["gameId"]]}
           </View>
         ))}
       </View>

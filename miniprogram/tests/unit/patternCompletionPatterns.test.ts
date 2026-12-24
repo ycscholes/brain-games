@@ -158,3 +158,23 @@ describe("pattern-completion scoring", () => {
     expect(getAwardedPoints("pattern-completion", 40, "hard")).toBe(60);
   });
 });
+
+test.each(["normal", "hard"] as const)("%s varies the board, gap and answer position", (difficulty) => {
+  const sessions = Array.from({ length: 60 }, (_, seed) =>
+    generatePatternSession(difficulty, () => (seed + 0.5) / 60),
+  );
+  for (const session of sessions) {
+    expect(new Set(session.map((q) => JSON.stringify(q.cells))).size).toBe(8);
+    for (const q of session) {
+      expectValidQuestion(q);
+      expect(q.partialDistractorIds.every((id) => id !== q.answer.id)).toBe(true);
+    }
+  }
+  const boards = new Set(sessions.map((s) => JSON.stringify(s.map((q) => q.cells))));
+  expect(boards.size).toBeGreaterThan(20);
+  for (const family of new Set(sessions[0].map((q) => q.family))) {
+    const cases = sessions.flat().filter((q) => q.family === family);
+    expect(new Set(cases.map((q) => q.missingIndex)).size).toBeGreaterThan(1);
+    expect(new Set(cases.map((q) => getOptionIds(q).indexOf(q.answer.id))).size).toBe(4);
+  }
+});

@@ -58,7 +58,7 @@ function renderShape(cells: SpatialRotationCell[]) {
 }
 
 export default function SpatialRotationPlay() {
-  usePageShare("pages/spatial-rotation/index");
+  usePageShare("pages/index/index");
   const runId =
     typeof getCurrentInstance().router?.params?.runId === "string"
       ? (getCurrentInstance().router?.params?.runId ?? "")

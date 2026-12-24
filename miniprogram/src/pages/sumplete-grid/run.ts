@@ -1,3 +1,4 @@
+import Taro from "@tarojs/taro";
 import type { ReviewEntry } from "../../domain/training/review";
 import type { GameSettlementInput, GameSettlementResult } from "../../domain/training/settlement";
 import type { TrainingDifficulty } from "../../domain/training/types";
@@ -40,7 +41,11 @@ export interface SumpleteGridRunResult {
 export type SumpleteGridRun = GameRun<SumpleteGridRunPayload, SumpleteGridRunResult>;
 
 export function createSumpleteGridRun(difficulty: TrainingDifficulty, startedAt = Date.now()) {
-  const puzzle = createSumpleteGridPuzzle(difficulty);
+  const key = `sumplete_recent_${difficulty}`;
+  const stored = Taro.getStorageSync(key);
+  const recent = Array.isArray(stored) ? stored.slice(-10) : [];
+  const puzzle = createSumpleteGridPuzzle(difficulty, recent);
+  Taro.setStorageSync(key, [...recent.slice(-9), puzzle.id]);
   return createGameRun("sumplete-grid", {
     difficulty,
     puzzle,

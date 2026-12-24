@@ -21,19 +21,15 @@ export const SHARE_PAGE_PATHS = [
   "pages/digit-span/index",
   "pages/digit-span/result",
   "pages/multiple-object-tracking/index",
-  "pages/pattern-completion/index",
   "pages/number-order/index",
   "pages/head-count/index",
   "pages/bird-count/index",
   "pages/bird-count/result",
-  "pages/color-trap/index",
-  "pages/spatial-rotation/index",
   "pages/hidato/index",
   "pages/hidato/result",
   "pages/tents-camp/index",
   "pages/tents-camp/result",
   "pages/flip-lights/index",
-  "pages/sumplete-grid/index",
   "pages/traffic-escape/index",
   "pages/traffic-escape/result",
   "pages/netwalk/index",
@@ -104,20 +100,16 @@ export const SHARE_PAGE_CONTENT: Record<SharePagePath, SharePageContent> = {
     timelineTitle: "24 点训练成绩",
   },
   "pages/digit-span/index": {
-    title: "来测数字广度记忆",
-    timelineTitle: "数字广度记忆训练",
+    title: "来挑战顺序记忆，记数字、连星链",
+    timelineTitle: "顺序记忆训练",
   },
   "pages/digit-span/result": {
     title: "我完成了一局数字广度记忆，来挑战我的分数",
-    timelineTitle: "数字广度记忆训练成绩",
+    timelineTitle: "顺序记忆训练成绩",
   },
   "pages/multiple-object-tracking/index": {
     title: "来做追踪任务，练专注观察",
     timelineTitle: "追踪任务专注训练",
-  },
-  "pages/pattern-completion/index": {
-    title: "来找规律，练观察和推理",
-    timelineTitle: "找规律推理训练",
   },
   "pages/number-order/index": {
     title: "来玩星链回响，练路径记忆",
@@ -134,14 +126,6 @@ export const SHARE_PAGE_CONTENT: Record<SharePagePath, SharePageContent> = {
   "pages/bird-count/result": {
     title: "我完成了一局农场清点，来挑战我的分数",
     timelineTitle: "农场清点训练成绩",
-  },
-  "pages/color-trap/index": {
-    title: "来玩颜色陷阱，练选择注意",
-    timelineTitle: "颜色陷阱注意力训练",
-  },
-  "pages/spatial-rotation/index": {
-    title: "来玩旋影辨形，练空间推理",
-    timelineTitle: "旋影辨形空间训练",
   },
   "pages/hidato/index": {
     title: "来玩连数迷阵，练逻辑路径推理",
@@ -160,10 +144,6 @@ export const SHARE_PAGE_CONTENT: Record<SharePagePath, SharePageContent> = {
     timelineTitle: "帐篷营地训练成绩",
   },
   "pages/flip-lights/index": { title: "来翻灯电台，一起熄灭棋盘上的灯", timelineTitle: "翻灯电台" },
-  "pages/sumplete-grid/index": {
-    title: "来玩删数求和，练数字约束推理",
-    timelineTitle: "删数求和数理训练",
-  },
   "pages/traffic-escape/index": {
     title: "来玩车阵突围，练空间规划",
     timelineTitle: "车阵突围空间规划训练",

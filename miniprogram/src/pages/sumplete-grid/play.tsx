@@ -36,7 +36,7 @@ function formatTime(totalSeconds: number) {
 }
 
 export default function SumpleteGridPlay() {
-  usePageShare("pages/sumplete-grid/index");
+  usePageShare("pages/index/index");
   const runId =
     typeof getCurrentInstance().router?.params?.runId === "string"
       ? (getCurrentInstance().router?.params?.runId ?? "")

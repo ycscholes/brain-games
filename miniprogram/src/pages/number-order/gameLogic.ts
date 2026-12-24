@@ -151,7 +151,7 @@ export function createNumberOrderQuestion(
     x: position.x,
     y: position.y,
     colorGroup: index % 2 === 0 ? "teal" as const : "gold" as const,
-    brightness: sequenceRankByPointIndex.has(index) ? "bright" as const : "normal" as const,
+    brightness: "normal" as const,
   }));
   const answerIds = sequencePointIndexes.map((pointIndex) => points[pointIndex].id);
   const question = {

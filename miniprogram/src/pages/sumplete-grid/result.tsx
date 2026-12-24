@@ -15,7 +15,7 @@ function formatTime(totalSeconds: number) {
 }
 
 export default function SumpleteGridResult() {
-  usePageShare("pages/sumplete-grid/index");
+  usePageShare("pages/index/index");
   const runId = getCurrentInstance().router?.params?.runId ?? "";
   const [run] = useState(() => readSumpleteGridRun(runId));
   const isGauntletPreset = readGameGauntletModePreset() !== null;
@@ -45,7 +45,7 @@ export default function SumpleteGridResult() {
       <StickerShareButton
         gameTitle="删数求和"
         score={result.score}
-        pagePath="pages/sumplete-grid/index"
+        pagePath="pages/index/index"
         isGauntlet={isGauntletPreset}
       />
     </TrainingResult>

@@ -203,15 +203,11 @@ describe("sticker publishing", () => {
   test("renders the score share action on every ordinary game result screen", () => {
     const pageFiles = [
       "mental-math/components/MentalMathResultPanel.tsx",
-      "pattern-completion/components/PatternResultPanel.tsx",
       "digit-span/result.tsx",
       "twenty-four/result.tsx",
       "rock-paper-scissors/result.tsx",
-      "color-trap/result.tsx",
-      "spatial-rotation/result.tsx",
       "hidato/result.tsx",
       "tents-camp/result.tsx",
-      "sumplete-grid/result.tsx",
       "traffic-escape/result.tsx",
       "netwalk/result.tsx",
       "loop-line/result.tsx",

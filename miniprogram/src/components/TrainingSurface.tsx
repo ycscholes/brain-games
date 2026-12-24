@@ -36,7 +36,7 @@ export function TrainingStart({
           <Text className="training-tag">{game?.skill}</Text>
           <Text className="training-time">{game?.duration}</Text>
         </View>
-        <Text className="training-title">{GAME_TITLE_MAP[gameId]}</Text>
+        <Text className="training-title">{game?.title ?? GAME_TITLE_MAP[gameId]}</Text>
         <Text className="training-lead">{subtitle}</Text>
         {best != null && <Text className="training-best">当前设置最高分　{best}</Text>}
       </View>

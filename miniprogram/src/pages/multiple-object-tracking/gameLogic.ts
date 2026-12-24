@@ -177,3 +177,18 @@ export const stepCircles = (
 
   return nextCircles;
 };
+
+// Speeds use 60 Hz ticks. A missed render must not slow the circles while the clock runs.
+export function advanceTracking(
+  frame: { circles: MovingCircle[]; steps: number },
+  boardSize: BoardSize,
+  elapsedMs: number,
+) {
+  const steps = Math.floor((elapsedMs * 60) / 1000);
+  if (steps <= frame.steps) return frame;
+  let circles = frame.circles;
+  for (let tick = frame.steps; tick < steps; tick++) {
+    circles = stepCircles(circles, 1, boardSize);
+  }
+  return { circles, steps };
+}

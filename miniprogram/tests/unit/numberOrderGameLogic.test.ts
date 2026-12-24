@@ -12,6 +12,12 @@ import {
   type NumberOrderQuestion,
 } from "../../src/pages/number-order/gameLogic";
 
+test("the base brightness of a star does not reveal whether it belongs to the path", () => {
+  for (const q of createNumberOrderSession("hard")) {
+    expect(q.points.every((p) => p.brightness === "normal")).toBe(true);
+  }
+});
+
 function makeQuestion(answerIds: string[]): NumberOrderQuestion {
   const points: NumberOrderPoint[] = [
     { id: "star-a", value: 1, x: 20, y: 20, colorGroup: "teal", brightness: "bright" },

@@ -11,7 +11,7 @@ import PatternStartPanel from "./components/PatternStartPanel";
 const STORAGE_KEY_PREFIX = "pattern_completion_best";
 
 export default function PatternCompletionStart() {
-  usePageShare("pages/pattern-completion/index");
+  usePageShare("pages/index/index");
   const gauntletPreset = readGameGauntletModePreset();
   const isGauntletPreset = gauntletPreset !== null;
   const [rewardDifficulty, setRewardDifficulty] = useState<TrainingDifficulty>(

@@ -243,15 +243,13 @@ export default function NumberOrderPlay() {
     const current = runRef.current;
     if (!current || current.status !== "active" || finishedRef.current) return;
     clearTimers();
-    const settlement = abandonNumberOrderRun(runId, {
+    abandonNumberOrderRun(runId, {
       gameId: "number-order",
       score: 0,
       durationSeconds: Math.max(1, Math.round((Date.now() - current.payload.startedAt) / 1000)),
       difficulty: current.payload.difficulty,
       outcome: "interrupted",
     });
-    if (!settlement) return;
-    void Taro.navigateBack().catch(() => Taro.redirectTo({ url: "/pages/number-order/index" }));
   }, [clearTimers, runId]);
   useUnload(backToStart);
 
@@ -376,7 +374,7 @@ export default function NumberOrderPlay() {
             return (
               <View
                 key={point.id}
-                className={`star-node star-node-${point.colorGroup} star-node-${point.brightness} ${tapped ? "star-node-tapped" : ""} ${wrongTap ? "star-node-wrong" : ""} ${activeEcho ? "star-node-echo-active" : ""}`}
+                className={`star-node star-node-${point.colorGroup} ${shouldShowValue && answerRank >= 0 ? "star-node-bright" : ""} ${tapped ? "star-node-tapped" : ""} ${wrongTap ? "star-node-wrong" : ""} ${activeEcho ? "star-node-echo-active" : ""}`}
                 style={{ left: `${point.x}%`, top: `${point.y}%` }}
                 onClick={() => handlePointTap(point.id)}
               >

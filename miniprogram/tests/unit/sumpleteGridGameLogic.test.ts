@@ -65,3 +65,26 @@ describe("sumplete-grid game logic", () => {
     expect(scoreSumpleteGrid({ difficulty: "hard", elapsedSeconds: 500, mistakes: 20 })).toBe(8);
   });
 });
+
+test.each(["normal", "hard"] as const)("%s has 40 different boards with exactly one solution each", (difficulty) => {
+  const pool = getSumpleteGridPuzzlePool(difficulty);
+  expect(new Set(pool.map((puzzle) => JSON.stringify(puzzle.values))).size).toBe(40);
+  for (const puzzle of pool) {
+    const { size, values, rowTargets, colTargets } = puzzle;
+    let solutions = 0;
+    function visit(row: number, remaining: number[]) {
+      if (row === size) {
+        if (remaining.every((sum) => sum === 0)) solutions++;
+        return;
+      }
+      for (let mask = 0; mask < 2 ** size; mask++) {
+        const kept = values[row].map((n, col) => (mask & (1 << col) ? n : 0));
+        if (kept.reduce((a, b) => a + b, 0) !== rowTargets[row]) continue;
+        const next = remaining.map((sum, col) => sum - kept[col]);
+        if (next.every((sum) => sum >= 0)) visit(row + 1, next);
+      }
+    }
+    visit(0, colTargets);
+    expect({ id: puzzle.id, solutions }).toEqual({ id: puzzle.id, solutions: 1 });
+  }
+});

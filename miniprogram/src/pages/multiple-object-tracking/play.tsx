@@ -18,7 +18,7 @@ import {
   PREVIEW_DURATION,
   SPEED_STEP,
   STORAGE_KEY_PREFIX,
-  stepCircles,
+  advanceTracking,
   TRACKING_DURATION,
   type MovingCircle,
 } from "./gameLogic";
@@ -59,8 +59,6 @@ export default function MultipleObjectTrackingPlay() {
   const phaseRef = useRef(run?.payload.phase ?? "preview");
   const frameRef = useRef<number | null>(null);
   const previewTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastFrameTimeRef = useRef(0);
-  const trackingStartedAtRef = useRef(0);
   const initializedRef = useRef(false);
   const finishedRef = useRef(false);
   const allowSettledRef = useRef(false);
@@ -115,8 +113,6 @@ export default function MultipleObjectTrackingPlay() {
         cancelFrame(frameRef.current);
         frameRef.current = null;
       }
-      lastFrameTimeRef.current = 0;
-      trackingStartedAtRef.current = 0;
       const current = runRef.current;
       if (!current || current.status !== "active") return;
       persist({
@@ -142,25 +138,19 @@ export default function MultipleObjectTrackingPlay() {
         });
       }
       phaseRef.current = "tracking";
-      lastFrameTimeRef.current = 0;
-      trackingStartedAtRef.current = resume ? current.payload.phaseStartedAt : Date.now();
+      const { boardSize, difficulty } = current.payload;
+      const startedAt = resume ? current.payload.phaseStartedAt : Date.now();
+      const duration = TRACKING_DURATION[difficulty];
+      let frame = { circles: current.payload.circles, steps: 0 };
 
-      const animate = (timestamp: number) => {
+      const animate = () => {
         if (phaseRef.current !== "tracking") return;
-        if (!lastFrameTimeRef.current) lastFrameTimeRef.current = timestamp;
-        const dt = Math.min((timestamp - lastFrameTimeRef.current) / 16.67, 1.8);
-        lastFrameTimeRef.current = timestamp;
-        const nextCircles = stepCircles(
-          circlesRef.current,
-          dt,
-          runRef.current?.payload.boardSize ?? { width: 300, height: 222 },
-        );
-        circlesRef.current = nextCircles;
-        setCircles(nextCircles);
-        const elapsed = Date.now() - trackingStartedAtRef.current;
-        const difficulty = runRef.current?.payload.difficulty ?? "normal";
-        if (elapsed >= TRACKING_DURATION[difficulty]) {
-          stopTracking(nextCircles);
+        const elapsed = Date.now() - startedAt;
+        frame = advanceTracking(frame, boardSize, Math.min(elapsed, duration));
+        circlesRef.current = frame.circles;
+        setCircles(frame.circles);
+        if (elapsed >= duration) {
+          stopTracking(frame.circles);
           return;
         }
         frameRef.current = requestFrame(animate);

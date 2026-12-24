@@ -86,7 +86,7 @@ export const GameList = memo(function GameList({ items, records, query, level }:
                     </>
                   ) : (
                     <Text className="score-line game-invite">
-                      {game.showBestScore ? "试试第一局" : "随机挑战 3 局"}
+                      {game.id === "digit-span" ? "选择记忆模式" : game.showBestScore ? "试试第一局" : "随机挑战 3 局"}
                     </Text>
                   )}
                 </View>

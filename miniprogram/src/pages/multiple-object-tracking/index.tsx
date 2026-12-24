@@ -59,8 +59,8 @@ export default function MultipleObjectTrackingStart() {
     >
       <View className="training-box">
         <Text className="training-heading">游戏规则</Text>
-        <Text className="training-rule">1. 每局从 2 个目标圆圈开始，先短暂高亮提示。</Text>
-        <Text className="training-rule">2. 所有圆圈统一外观后移动 5 秒，并带有碰撞反弹。</Text>
+        <Text className="training-rule">1. 先记住高亮的 {INITIAL_TARGET_COUNT[rewardDifficulty]} 个目标圆圈。</Text>
+        <Text className="training-rule">2. 圆圈会移动 {TRACKING_DURATION[rewardDifficulty] / 1000} 秒，碰撞时会反弹。</Text>
         <Text className="training-rule">3. 停止后点击选出目标并提交，必须全部正确才算过关。</Text>
         <Text className="training-rule">
           4. 每轮成功后自动进入下一轮，目标数最多 4 个，速度持续提升。

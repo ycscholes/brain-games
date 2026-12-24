@@ -58,7 +58,7 @@ export default function PatternResultPanel({
       <StickerShareButton
         gameTitle="找规律"
         score={finalScore}
-        pagePath="pages/pattern-completion/index"
+        pagePath="pages/index/index"
         isGauntlet={isGauntlet}
       />
     </TrainingResult>

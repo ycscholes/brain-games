@@ -44,7 +44,7 @@ const formatElapsed = (elapsedMs: number) => {
 };
 
 export default function PatternCompletionPlay() {
-  usePageShare("pages/pattern-completion/index");
+  usePageShare("pages/index/index");
   const runId =
     typeof getCurrentInstance().router?.params?.runId === "string"
       ? (getCurrentInstance().router?.params?.runId ?? "")

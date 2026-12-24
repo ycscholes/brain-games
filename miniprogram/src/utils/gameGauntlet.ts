@@ -147,7 +147,7 @@ export function readGameGauntletSession(sessionId?: string) {
   // Replace only unavailable pending legs, keeping earlier results and the shared difficulty.
   if (session.status === "active") {
     for (const [index, id] of session.gameIds.entries()) {
-      if (session.results[index] || getGameById(id)?.canAppearInGauntlet) continue;
+      if (session.results[index] || GAUNTLET_CANDIDATE_GAMES.some((game) => game.id === id)) continue;
       const seed = `${session.id}:replacement:${index}`;
       const [game] = selectWeightedUniqueGauntletGames(
         GAUNTLET_CANDIDATE_GAMES.filter((candidate) => !session.gameIds.includes(candidate.id)),

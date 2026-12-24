@@ -15,7 +15,8 @@ export interface Book {
 
 // Legacy IDs such as head-count still have reviewable cards outside the public catalog.
 export function isReviewableCard(card: Card) {
-  return card.gameId !== "music-theory" && card.gameId !== "word-scramble";
+  return !["music-theory", "color-trap", "word-scramble", "pattern-completion", "pattern",
+    "sumplete-grid", "spatial-rotation"].includes(card.gameId);
 }
 
 export function practiceMode(game: TrainingGameId, choices?: string[]) {
@@ -23,7 +24,6 @@ export function practiceMode(game: TrainingGameId, choices?: string[]) {
   switch (game) {
     case "mental-math":
     case "word-scramble":
-    case "color-trap":
     case "rock-paper-scissors":
     case "spatial-rotation":
       return "answer";

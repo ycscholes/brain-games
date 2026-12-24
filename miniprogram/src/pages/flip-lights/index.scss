@@ -102,6 +102,7 @@
     display: flex;
     min-width: 0;
     min-height: 84px;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
     border: 1px solid #dbeae5;
@@ -110,6 +111,12 @@
     color: var(--flip-accent);
     font-size: 30px;
     line-height: 1.2;
+  }
+
+  .flip-best {
+    margin-top: 3px;
+    font-size: 20px;
+    font-weight: 600;
   }
 
   .flip-level-selected {

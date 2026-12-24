@@ -15,7 +15,7 @@ const formatElapsed = (elapsedMs: number) => {
 };
 
 export default function PatternCompletionResult() {
-  usePageShare("pages/pattern-completion/index");
+  usePageShare("pages/index/index");
   const runId = getCurrentInstance().router?.params?.runId ?? "";
   const [run] = useState(() => readPatternCompletionRun(runId));
   const isGauntletPreset = readGameGauntletModePreset() !== null;

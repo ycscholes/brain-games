@@ -64,26 +64,26 @@ export const GAME_CATALOG = [
     skill: "规律推理",
     level: "轻松",
     isHot: false,
-    showInAllGames: true,
-    canAppearInGauntlet: true,
+    showInAllGames: false,
+    canAppearInGauntlet: false,
     showBestScore: true,
     recommendationWeight: 1,
     gauntletModeWeight: 1,
   },
   {
     id: "digit-span",
-    title: "数字广度记忆",
+    title: "顺序记忆",
     badge: "记忆",
     cardClass: "card-digit",
     url: "/pages/digit-span/index",
     category: "memory",
     duration: "1-3 分钟",
-    skill: "短时记忆",
+    skill: "数字与星链",
     level: "轻松",
     isHot: true,
     showInAllGames: true,
     canAppearInGauntlet: true,
-    showBestScore: true,
+    showBestScore: false,
     recommendationWeight: 2,
     gauntletModeWeight: 1,
   },
@@ -122,23 +122,6 @@ export const GAME_CATALOG = [
     gauntletModeWeight: 1,
   },
   {
-    id: "color-trap",
-    title: "颜色陷阱",
-    badge: "注意",
-    cardClass: "card-color-trap",
-    url: "/pages/color-trap/index",
-    category: "memory",
-    duration: "约 1 分钟",
-    skill: "选择注意",
-    level: "标准",
-    isHot: false,
-    showInAllGames: true,
-    canAppearInGauntlet: true,
-    showBestScore: true,
-    recommendationWeight: 1,
-    gauntletModeWeight: 1,
-  },
-  {
     id: "spatial-rotation",
     title: "旋影辨形",
     badge: "空间",
@@ -149,8 +132,8 @@ export const GAME_CATALOG = [
     skill: "空间推理",
     level: "标准",
     isHot: false,
-    showInAllGames: true,
-    canAppearInGauntlet: true,
+    showInAllGames: false,
+    canAppearInGauntlet: false,
     showBestScore: true,
     recommendationWeight: 1,
     gauntletModeWeight: 1,
@@ -200,8 +183,8 @@ export const GAME_CATALOG = [
     skill: "约束推理",
     level: "进阶",
     isHot: false,
-    showInAllGames: true,
-    canAppearInGauntlet: true,
+    showInAllGames: false,
+    canAppearInGauntlet: false,
     showBestScore: true,
     recommendationWeight: 1,
     gauntletModeWeight: 1,
@@ -268,8 +251,8 @@ export const GAME_CATALOG = [
     skill: "路径记忆",
     level: "标准",
     isHot: false,
-    showInAllGames: true,
-    canAppearInGauntlet: true,
+    showInAllGames: false,
+    canAppearInGauntlet: false,
     showBestScore: true,
     recommendationWeight: 1,
     gauntletModeWeight: 1,
@@ -440,7 +423,7 @@ export const GAME_TITLE_MAP: Record<TrainingGameId, string> = {
   "head-count": "农场清点",
   "word-scramble": "词语拼盘",
   "bird-count": "农场清点",
-  "color-trap": "颜色陷阱",
+  "color-trap": "颜色陷阱", // 仅用于历史训练记录
   "spatial-rotation": "旋影辨形",
   hidato: "连数迷阵",
   "tents-camp": "帐篷营地",
@@ -453,8 +436,14 @@ export const GAME_TITLE_MAP: Record<TrainingGameId, string> = {
   "game-gauntlet": "游戏大闯关",
 };
 
+export function getTrainingEntryId(id: TrainingGameId) {
+  return id === "number-order" ? "digit-span" : id;
+}
+
 export function getGameById(gameId: TrainingGameId) {
-  return ALL_GAME_ITEMS.find((game) => game.id === gameId) ?? null;
+  const game = ALL_GAME_ITEMS.find((item) => item.id === getTrainingEntryId(gameId));
+  if (game && gameId === "number-order") return { ...game, url: game.url + "?mode=stars" };
+  return game ?? null;
 }
 
 function normalizeSearch(value: string) {
@@ -467,7 +456,8 @@ export function groupGames(items: GameCatalogItem[], query: string, level?: Game
     ...category,
     games: items.filter((game) => {
       if (game.category !== category.id || (level && game.level !== level)) return false;
-      const fields = [game.title, game.badge, game.skill, game.duration, game.level, category.title]
+      const aliases = game.id === "digit-span" ? ["数字广度记忆", "星链回响", "路径记忆", "短时记忆"] : [];
+      const fields = [game.title, game.badge, game.skill, game.duration, game.level, category.title, ...aliases]
         .map(normalizeSearch);
       return terms.every((term) => fields.some((field) => field.includes(term)));
     }),

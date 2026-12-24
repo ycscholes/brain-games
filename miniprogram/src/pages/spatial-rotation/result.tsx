@@ -10,7 +10,7 @@ import { SPATIAL_ROTATION_TOTAL_PUZZLES } from "./gameLogic";
 import { createSpatialRotationRun, readSpatialRotationRun } from "./run";
 
 export default function SpatialRotationResult() {
-  usePageShare("pages/spatial-rotation/index");
+  usePageShare("pages/index/index");
   const runId = getCurrentInstance().router?.params?.runId ?? "";
   const [run] = useState(() => readSpatialRotationRun(runId));
   const isGauntletPreset = readGameGauntletModePreset() !== null;
@@ -40,7 +40,7 @@ export default function SpatialRotationResult() {
       <StickerShareButton
         gameTitle="旋影辨形"
         score={run.result.score}
-        pagePath="pages/spatial-rotation/index"
+        pagePath="pages/index/index"
         isGauntlet={isGauntletPreset}
       />
     </TrainingResult>

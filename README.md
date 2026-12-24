@@ -7,26 +7,21 @@ Cici的脑部锻炼是一个基于 Taro 和 React 的跨端脑力训练项目，
 | 游戏 | 训练方向 | 路由 | 说明 |
 | --- | --- | --- | --- |
 | 速算挑战 | 计算速度与准确性 | `/pages/mental-math/index` | [游戏说明](miniprogram/src/pages/mental-math/README.md) |
-| 找规律 | 多规则视觉推理 | `/pages/pattern-completion/index` | [游戏说明](miniprogram/src/pages/pattern-completion/README.md) |
-| 数字广度记忆 | 短时数字记忆 | `/pages/digit-span/index` | [游戏说明](miniprogram/src/pages/digit-span/README.md) |
+| 顺序记忆 | 数字广度与星链回响 | `/pages/digit-span/index` | [游戏说明](miniprogram/src/pages/digit-span/README.md) |
 | 24 点 | 算术组合 | `/pages/twenty-four/index` | [游戏说明](miniprogram/src/pages/twenty-four/README.md) |
 | 逆向猜拳 | 抑制控制与反应 | `/pages/rock-paper-scissors/index` | [游戏说明](miniprogram/src/pages/rock-paper-scissors/README.md) |
-| 颜色陷阱 | 选择注意 | `/pages/color-trap/index` | — |
-| 旋影辨形 | 空间推理 | `/pages/spatial-rotation/index` | — |
 | 连数迷阵 | 逻辑路径 | `/pages/hidato/index` | — |
 | 帐篷营地 | 约束推理 | `/pages/tents-camp/index` | — |
 | 翻灯电台 | 步骤规划 | `/pages/flip-lights/index` | — |
-| 删数求和 | 约束推理 | `/pages/sumplete-grid/index` | — |
 | 车阵突围 | 空间规划 | `/pages/traffic-escape/index` | — |
 | 网络回路 | 网络规划 | `/pages/netwalk/index` | — |
 | 环线谜踪 | 单环约束推理 | `/pages/loop-line/index` | — |
-| 星链回响 | 路径工作记忆 | `/pages/number-order/index` | [游戏说明](miniprogram/src/pages/number-order/README.md) |
 | 奇趣记忆 | N-Back 图形记忆 | `/pages/memory-challenge/index` | [游戏说明](miniprogram/src/pages/memory-challenge/README.md) |
 | 追踪任务 | 多目标视觉追踪 | `/pages/multiple-object-tracking/index` | [游戏说明](miniprogram/src/pages/multiple-object-tracking/README.md) |
 | 农场清点 | 选择性计数与动态计数 | `/pages/bird-count/index` | [游戏说明](miniprogram/src/pages/bird-count/README.md) |
 | 游戏大闯关 | 综合训练 | `/pages/game-gauntlet/index` | — |
 
-[词语拼盘](miniprogram/src/pages/word-scramble/README.md)已隐藏，保留源码与历史记录，不注册页面。音符小探险已移除，仅保留历史成绩名称。
+[星链回响](miniprogram/src/pages/number-order/README.md)已并入顺序记忆，保留独立成绩和分享兼容入口。找规律、删数求和、旋影辨形和词语拼盘保留源码与历史记录，不注册页面。音符小探险和颜色陷阱已移除，历史成绩仍可查看。
 
 `/pages/head-count/index` 是农场清点中“农场进出”模式的[兼容路由](miniprogram/src/pages/head-count/README.md)，不作为独立公开目录游戏列出。
 

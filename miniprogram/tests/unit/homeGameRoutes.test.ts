@@ -41,7 +41,15 @@ describe("home game three-page route contract", () => {
 
   test("unregisters removed and hidden pages but keeps the word game source", () => {
     const config = readFileSync(resolve(process.cwd(), "src/app.config.ts"), "utf8");
-    expect(config).not.toContain("pages/music-theory/");
+    for (const id of ["music-theory", "sumplete-grid", "pattern-completion", "spatial-rotation", "color-trap"]) {
+      expect(config).not.toContain(`pages/${id}/`);
+    }
+    for (const route of ["index", "play", "result"]) {
+      expect(config).toContain(`pages/number-order/${route}`);
+    }
+    const start = readFileSync(resolve(root, "digit-span/index.tsx"), "utf8");
+    expect(start).toContain("createNumberOrderRun");
+    expect(start).toContain("createDigitSpanRun");
     expect(config).not.toContain("pages/word-scramble/");
     expect(existsSync(resolve(root, "word-scramble/index.tsx"))).toBe(true);
   });

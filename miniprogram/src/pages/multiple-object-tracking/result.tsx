@@ -29,7 +29,7 @@ export default function MultipleObjectTrackingResult() {
         (run.payload.difficulty === "normal" ? Taro.getStorageSync(STORAGE_KEY_PREFIX) : 0),
     ) || result.score;
   const restart = () => {
-    const nextRun = createMultipleObjectTrackingRun(run.payload.difficulty);
+    const nextRun = createMultipleObjectTrackingRun(run.payload.difficulty, Date.now(), run.payload.boardSize);
     void replaceWithGamePlay("multiple-object-tracking", nextRun.runId, readGameRouteParams());
   };
 
@@ -60,6 +60,7 @@ export default function MultipleObjectTrackingResult() {
       record={result.isNewBest}
       details={[
         `${getTrainingDifficultyLabel(run.payload.difficulty)} · 连续 ${result.score} 轮正确`,
+        `末轮追踪 ${run.payload.targetCount} 个 · 漏选 ${missed.length} 个 · 误选 ${wrong.length} 个`,
         `历史最高 ${best} 分`,
       ]}
       onRestart={restart}

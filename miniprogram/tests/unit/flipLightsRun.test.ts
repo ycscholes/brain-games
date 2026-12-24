@@ -19,6 +19,7 @@ import {
   getFlipLightsRunLevel,
   pressFlipLightsSwitch,
   readFlipLightsCleared,
+  readBestMoves,
   readFlipLightsProgress,
   readFlipLightsRun,
 } from "../../src/pages/flip-lights/run";
@@ -58,6 +59,14 @@ test("clearing a board unlocks exactly the next level and settles once", () => {
   expect(replay.payload.board).toBe(first.payload.board);
   pressFlipLightsSwitch(replay.runId, 0);
   expect(readFlipLightsCleared(0)).toBe(1);
+});
+
+test("tracks the fewest moves per current board and keeps it after slower replays", () => {
+  for (const [moves, expected] of [[[4, 4, 0], 3], [[0], 1], [[4, 4, 0], 1]] as const) {
+    const run = createFlipLightsRun(1)!;
+    for (const cell of moves) pressFlipLightsSwitch(run.runId, cell);
+    expect(readBestMoves()).toEqual({ 1: expected });
+  }
 });
 
 test("persists active moves and records one zero-score interruption without unlocking", () => {
@@ -131,6 +140,7 @@ test("the older 7×7 campaign keeps its target, large cell indices and tier prog
   expect(completed).toMatchObject({ status: "settled", result: { moves: 30, score: 50 } });
   expect(readFlipLightsRun(last.runId)).toMatchObject({ status: "settled" });
   expect(readFlipLightsProgress()).toEqual([8, 3, 10]);
+  expect(readBestMoves()).toEqual({});
 });
 
 test("an existing numeric-board run continues with its original rules", () => {
@@ -187,6 +197,7 @@ test("the new final level keeps its 5×5 layout and 12-move target after saving 
     target: 12,
   });
   expect(readFlipLightsProgress()).toEqual([8, 3, 10]);
+  expect(readBestMoves()).toEqual({ 30: 12 });
 });
 
 test("an older numeric level keeps its original target after saving presses", () => {

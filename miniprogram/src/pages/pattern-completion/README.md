@@ -6,7 +6,7 @@
 
 ## 入口与状态
 
-- 路由：`/pages/pattern-completion/index`
+- 已隐藏，原路由：`/pages/pattern-completion/index`
 - `gameId`：`pattern-completion`
 - 状态：开始、答题、规律揭示、结算
 
@@ -14,7 +14,7 @@
 
 每局固定 8 题。玩家观察序列或矩阵中的缺口，从四个视觉选项中选择答案。作答后页面展示正确答案、规律解释和干扰项错误原因，再进入下一题。
 
-当前题库只保留四类视觉多规则：
+每局四类规则各两题，随机改变起始属性、缺口、移动方向或循环长度，并重排题序与选项。
 
 - 双属性序列：形状、颜色或大小按不同节奏推进。
 - 行列矩阵：缺口同时满足横向和纵向规则。
@@ -45,4 +45,4 @@
 
 ## 实现与测试
 
-`patterns.ts` 定义题型、生成器、解释文本、干扰项和计分；`index.tsx` 管理流程与存储。`tests/unit/patternCompletionPatterns.test.ts` 覆盖会话分布、答案唯一性、难度和计分。
+`patterns.ts` 定义题型、生成器、解释文本、干扰项和计分；`play.tsx` 与 `run.ts` 管理流程与存储。`tests/unit/patternCompletionPatterns.test.ts` 覆盖会话分布、答案唯一性、难度和计分。

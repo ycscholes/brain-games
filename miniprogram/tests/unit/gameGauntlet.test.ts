@@ -101,9 +101,14 @@ describe("gameGauntlet", () => {
     expect(Taro.setStorageSync).toHaveBeenCalled();
   });
 
-  test("replaces unavailable pending legs consistently without losing earned progress", () => {
+  test.each([
+    ["music-theory", "word-scramble"],
+    ["number-order", "color-trap"],
+    ["pattern-completion", "sumplete-grid"],
+    ["spatial-rotation", "word-scramble"],
+  ] as const)("replaces pending %s and %s legs without losing progress", (first, second) => {
     const old = createGameGauntletSession("old-preview");
-    old.gameIds = ["mental-math", "music-theory", "word-scramble"];
+    old.gameIds = ["mental-math", first, second];
     old.legs = old.gameIds.map((gameId) => ({ gameId, modePreset: { difficulty: old.difficulty } }));
     old.results.push({ gameId: "mental-math", score: 20, awardedPoints: 20, outcome: "completed" });
     old.currentLegIndex = 1;

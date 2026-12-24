@@ -19,14 +19,8 @@ jest.mock("../../src/services/gameSettlementService", () => ({
 
 import Taro from "@tarojs/taro";
 import {
-  abandonColorTrapRun,
-  createColorTrapRun,
-  readColorTrapRun,
-  settleColorTrapCompletion,
-  updateColorTrapRun,
-} from "../../src/pages/color-trap/run";
-import {
   abandonSpatialRotationRun,
+  updateSpatialRotationRun,
   createSpatialRotationRun,
   readSpatialRotationRun,
   settleSpatialRotationCompletion,
@@ -39,13 +33,6 @@ import {
 } from "../../src/pages/word-scramble/run";
 
 const games = [
-  {
-    id: "color-trap",
-    create: createColorTrapRun,
-    read: readColorTrapRun,
-    settle: settleColorTrapCompletion,
-    abandon: abandonColorTrapRun,
-  },
   {
     id: "spatial-rotation",
     create: createSpatialRotationRun,
@@ -68,10 +55,10 @@ describe("routed quiz game runs", () => {
   });
 
   test("a mistake survives settlement and remains isolated to its local run", () => {
-    const run = createColorTrapRun("normal");
-    const review = [{ prompt: "红色的蓝字", given: "蓝", expected: "红" }];
-    updateColorTrapRun(run.runId, { state: { ...run.payload.state, review } });
-    settleColorTrapCompletion(
+    const run = createSpatialRotationRun("normal");
+    const review = [{ prompt: "旋转后的图形", given: "A", expected: "C" }];
+    updateSpatialRotationRun(run.runId, { state: { ...run.payload.state, review } });
+    settleSpatialRotationCompletion(
       run.runId,
       {
         score: 24,
@@ -83,19 +70,19 @@ describe("routed quiz game runs", () => {
         isNewBest: false,
       },
       {
-        gameId: "color-trap",
+        gameId: "spatial-rotation",
         score: 24,
         durationSeconds: 12,
         difficulty: "normal",
         outcome: "completed",
       },
     );
-    const saved = readColorTrapRun(run.runId);
+    const saved = readSpatialRotationRun(run.runId);
     expect(saved?.status).toBe("settled");
     expect(saved?.payload.state.review).toEqual(review);
     expect(saved?.result).not.toHaveProperty("review");
-    const next = createColorTrapRun("normal");
-    expect(readColorTrapRun(next.runId)?.payload.state.review).toBeUndefined();
+    const next = createSpatialRotationRun("normal");
+    expect(readSpatialRotationRun(next.runId)?.payload.state.review).toBeUndefined();
   });
 
   test.each(games)("$id persists active state and settles exactly once", (game) => {
@@ -156,12 +143,10 @@ describe("routed quiz game runs", () => {
 });
 
 describe("routed quiz game route contract", () => {
-  test("registers all quiz pages and uses the shared result component", () => {
+  test("keeps hidden quiz sources without registering any routes", () => {
     const config = readFileSync(resolve(process.cwd(), "src/app.config.ts"), "utf8");
-    for (const gameId of ["color-trap", "spatial-rotation"]) {
-      expect(config).toContain(`pages/${gameId}/index`);
-      expect(config).toContain(`pages/${gameId}/play`);
-      expect(config).toContain(`pages/${gameId}/result`);
+    for (const { id: gameId } of games) {
+      expect(config).not.toContain(`pages/${gameId}/`);
       expect(
         readFileSync(resolve(process.cwd(), `src/pages/${gameId}/play.tsx`), "utf8"),
       ).toContain("useUnload");

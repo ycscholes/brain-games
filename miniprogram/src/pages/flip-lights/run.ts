@@ -8,7 +8,7 @@ import {
   updateGameRun,
   updateSettledGameRunResult,
 } from "../../utils/gameFlowSession";
-import { FLIP_LIGHTS_CLEARED_KEY } from "../../utils/trainingStorage";
+import { FLIP_LIGHTS_BEST_MOVES_KEY, FLIP_LIGHTS_CLEARED_KEY } from "../../utils/trainingStorage";
 import {
   FLIP_LIGHTS_TIERS,
   flip,
@@ -41,6 +41,18 @@ interface RunResult {
   moves: number;
   score: number;
   awardedPoints: number;
+}
+
+export function readBestMoves(): Record<number, number> {
+  const raw = Taro.getStorageSync(FLIP_LIGHTS_BEST_MOVES_KEY);
+  const best: Record<number, number> = {};
+  for (const { levels } of FLIP_LIGHTS_TIERS) {
+    for (const { id, target } of levels) {
+      const moves = raw?.[id];
+      if (Number.isSafeInteger(moves) && moves >= target) best[id] = moves;
+    }
+  }
+  return best;
 }
 
 export function readFlipLightsProgress() {
@@ -197,6 +209,13 @@ export function pressFlipLightsSwitch(runId: string, cell: number) {
   if (level.number > progress[level.tierIndex]) {
     progress[level.tierIndex] = level.number;
     Taro.setStorageSync(FLIP_LIGHTS_CLEARED_KEY, progress);
+  }
+  if (payload.compact && !payload.legacy) {
+    const best = readBestMoves();
+    if (moves < (best[level.id] ?? Infinity)) {
+      best[level.id] = moves;
+      Taro.setStorageSync(FLIP_LIGHTS_BEST_MOVES_KEY, best);
+    }
   }
   const completed = updateSettledGameRunResult<StoredRunPayload, RunResult>(GAME_ID, runId, {
     awardedPoints,

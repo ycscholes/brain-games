@@ -17,7 +17,7 @@ function readBestScore(difficulty: TrainingDifficulty) {
 }
 
 export default function SpatialRotationStart() {
-  usePageShare("pages/spatial-rotation/index");
+  usePageShare("pages/index/index");
   const gauntletPreset = readGameGauntletModePreset();
   const isGauntletPreset = gauntletPreset !== null;
   const [difficulty, setDifficulty] = useState<TrainingDifficulty>(

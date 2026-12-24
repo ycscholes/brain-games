@@ -1,3 +1,4 @@
+import { EXTRA_BOARDS } from "./boards";
 import type { TrainingDifficulty } from "../../utils/trainingStorage";
 
 export type SumpleteGridDifficulty = TrainingDifficulty;
@@ -163,13 +164,26 @@ export function cellKey(row: number, col: number) {
 }
 
 export function getSumpleteGridPuzzlePool(difficulty: SumpleteGridDifficulty) {
-  return (difficulty === "hard" ? HARD_PUZZLES : NORMAL_PUZZLES).map(hydratePuzzle);
+  const base = difficulty === "hard" ? HARD_PUZZLES : NORMAL_PUZZLES;
+  const size = base[0].size;
+  const extra = EXTRA_BOARDS[difficulty].map(([digits, mask], index) => {
+    const rows = (text: string) => Array.from({ length: size }, (_, row) =>
+      text.slice(row * size, (row + 1) * size).split(""),
+    );
+    return {
+      id: `sumplete-grid-${difficulty}-${base.length + index + 1}`,
+      size,
+      values: rows(digits).map((row) => row.map(Number)),
+      solution: rows(mask).map((row) => row.map((bit) => bit === "1")),
+    };
+  });
+  return [...base, ...extra].map(hydratePuzzle);
 }
 
-export function createSumpleteGridPuzzle(difficulty: SumpleteGridDifficulty) {
+export function createSumpleteGridPuzzle(difficulty: SumpleteGridDifficulty, recent: string[] = []) {
   const pool = getSumpleteGridPuzzlePool(difficulty);
-  const index = Math.floor(Math.random() * pool.length);
-  return pool[index] ?? pool[0];
+  const available = pool.filter((p) => !recent.includes(p.id));
+  return available[Math.floor(Math.random() * available.length)] ?? pool[0];
 }
 
 export function createSumpleteGridCells(puzzle: SumpleteGridPuzzle): SumpleteGridCell[] {

@@ -260,13 +260,6 @@
     var(--surface-card);
 }
 
-.card-color-trap {
-  --game-card-background:
-    radial-gradient(circle at 40% 24%, rgba(225, 77, 67, 0.16), transparent 30%),
-    radial-gradient(circle at 76% 18%, rgba(47, 155, 106, 0.14), transparent 28%),
-    var(--surface-card);
-}
-
 .card-spatial-rotation {
   --game-card-background:
     radial-gradient(circle at 38% 22%, rgba(43, 139, 162, 0.18), transparent 32%),
@@ -487,11 +480,6 @@
 .card-bird-count .game-badge {
   background: rgba(15, 159, 143, 0.16);
   color: #0f766e;
-}
-
-.card-color-trap .game-badge {
-  background: rgba(47, 155, 106, 0.16);
-  color: #167249;
 }
 
 .card-spatial-rotation .game-badge {

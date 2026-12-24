@@ -6,7 +6,7 @@
 
 ## 入口与状态
 
-- 路由：`/pages/number-order/index`
+- 入口：顺序记忆 → 星链回响（`/pages/digit-span/index?mode=stars`），原分享路径保留兼容跳转
 - `gameId`：`number-order`
 - 状态：开始、准备、闪现、作答、回放、结算
 
@@ -34,4 +34,4 @@
 
 ## 实现与测试
 
-`gameLogic.ts` 负责星点布局、闪现序列、路径验证、回放文本和计分；`index.tsx` 负责阶段和渲染。`tests/unit/numberOrderGameLogic.test.ts` 覆盖生成范围、路径判断和计分。
+`gameLogic.ts` 负责星点布局、闪现序列、路径验证、回放文本和计分；`play.tsx` 负责阶段和渲染。`tests/unit/numberOrderGameLogic.test.ts` 覆盖生成范围、路径判断和计分。

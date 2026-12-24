@@ -1,4 +1,4 @@
-import { ALL_GAME_ITEMS, GAME_CATEGORIES, GAME_GAUNTLET_ID } from "../../config/gameCatalog";
+import { ALL_GAME_ITEMS, GAME_CATEGORIES, GAME_GAUNTLET_ID, getTrainingEntryId } from "../../config/gameCatalog";
 import type { TrainingRecord } from "./types";
 import { isReviewableCard, type Card } from "./notebook";
 
@@ -33,11 +33,11 @@ export function dailyPlan(records: TrainingRecord[], cards: Card[], now = new Da
     return r.outcome === "completed" && when <= now && day(when) >= start;
   });
   const played = new Set(
-    recent.filter((r) => day(new Date(r.playedAt)) === today).map((r) => r.gameId),
+    recent.filter((r) => day(new Date(r.playedAt)) === today).map((r) => getTrainingEntryId(r.gameId)),
   );
   const stats = games.map((game) => {
-    const sessions = recent.filter((r) => r.gameId === game.id);
-    const pending = cards.filter((c) => c.gameId === game.id && !c.mastered);
+    const sessions = recent.filter((r) => getTrainingEntryId(r.gameId) === game.id);
+    const pending = cards.filter((c) => getTrainingEntryId(c.gameId) === game.id && !c.mastered);
     const repeat = pending.filter((c) => c.count > 1).length;
     const ready = pending.filter((c) => due(c, today)).length;
     return {

@@ -116,3 +116,15 @@ describe("sumplete-grid run", () => {
     ).toBeNull();
   });
 });
+
+test("each difficulty skips its ten most recent boards across new runs", () => {
+  mockStorage.clear();
+  for (const difficulty of ["normal", "hard"] as const) {
+    const seen: string[] = [];
+    for (let i = 0; i < 45; i++) {
+      const id = createSumpleteGridRun(difficulty).payload.puzzle.id;
+      expect(seen.slice(-10)).not.toContain(id);
+      seen.push(id);
+    }
+  }
+});
