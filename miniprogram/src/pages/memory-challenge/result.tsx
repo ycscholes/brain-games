@@ -4,7 +4,7 @@ import { goBackToGameStart, readGameRouteParams, replaceWithGamePlay } from "../
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
 import { usePageShare } from "../../utils/share";
 import { SHAPE_ITEMS } from "./shapes";
-import { getMemoryChallengeRewardCap } from "./gameLogic";
+import { memoryError, getMemoryChallengeRewardCap } from "./gameLogic";
 import MemoryChallengeResultPanel from "./components/MemoryChallengeResultPanel";
 import { createMemoryChallengeRun, readMemoryChallengeRun } from "./run";
 
@@ -57,6 +57,7 @@ export default function MemoryChallengeResult() {
             expectedImage: SHAPE_ITEMS.find((item) => item.id === state.targetItem?.id)?.imageSrc,
             given: state.options.find((item) => item.id === state.selectedId)?.label ?? "超时",
             expected: state.targetItem.answerLabel,
+            note: memoryError(state.history, state.selectedId, memoryN),
           },
         ]
       : [];

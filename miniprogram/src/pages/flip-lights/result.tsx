@@ -66,7 +66,7 @@ export default function FlipLightsResult() {
       details={[
         nextLevel
           ? `${level.tierLabel} · 第 ${level.number} 关完成`
-          : `${level.tierLabel} 10 关全部完成！`,
+          : `${level.tierLabel} 20 关全部完成！`,
         `实际 ${result.moves} 步　·　目标 ${level.target} 步`,
         excess > 0 ? `再少 ${excess} 步就能拿满分` : "正好达成目标，满分通关！",
       ]}

@@ -5,6 +5,7 @@ export type HeadCountSpeedDifficulty = "slow" | "standard" | "fast";
 export type HeadCountDirection = "enter" | "leave";
 
 export interface HeadCountEvent {
+  dog?: boolean;
   delta: number;
   direction: HeadCountDirection;
   afterCount: number;
@@ -12,6 +13,7 @@ export interface HeadCountEvent {
 
 export interface HeadCountQuestion {
   id: string;
+  cats?: boolean;
   peak?: boolean;
   initialCount: number;
   events: HeadCountEvent[];
@@ -201,7 +203,10 @@ export function asPeakQuestion(question: HeadCountQuestion): HeadCountQuestion {
 }
 
 export function yardTrace(question: HeadCountQuestion) {
-  return [question.initialCount, ...question.events.map((event) => event.afterCount)].join(" → ");
+  return [
+    question.initialCount,
+    ...question.events.map((event) => (event.dog ? "狗不计" : event.afterCount)),
+  ].join(" → ");
 }
 
 export function createHeadCountSession(
@@ -238,4 +243,40 @@ export function scoreHeadCountQuestion(params: {
     comboBonus,
     score: BASE_CORRECT_SCORE + speedBonus + comboBonus,
   };
+}
+
+// The original count and all original events are cats. Dog traffic is separate.
+export function catsOnly(q: HeadCountQuestion): HeadCountQuestion {
+  const events = [...q.events];
+  const first = randomInt(0, events.length - 2);
+  const last = randomInt(first + 1, events.length - 1);
+  const count = randomInt(1, 2);
+  events.splice(last + 1, 0, {
+    dog: true,
+    direction: "leave",
+    delta: count,
+    afterCount: q.events[last].afterCount,
+  });
+  events.splice(first, 0, {
+    dog: true,
+    direction: "enter",
+    delta: count + 1,
+    afterCount: first ? q.events[first - 1].afterCount : q.initialCount,
+  });
+  const options = createHeadCountOptions(q.answer);
+  if (!options.includes(q.answer + 1))
+    options[options.findIndex((v) => v !== q.answer)] = q.answer + 1;
+  return { ...q, cats: true, events, options: shuffle(options) };
+}
+export function peakSession(difficulty: HeadCountDifficulty, speed: HeadCountSpeedDifficulty) {
+  return createHeadCountSession(difficulty, speed).map((original, i) => {
+    if (i === 0 || i === 5) return asPeakQuestion(original);
+    let q = original;
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const max = Math.max(...q.events.map((e) => e.afterCount));
+      if (max > q.initialCount && max > q.answer) break;
+      q = createHeadCountQuestion(difficulty, i, speed);
+    }
+    return asPeakQuestion(q);
+  });
 }

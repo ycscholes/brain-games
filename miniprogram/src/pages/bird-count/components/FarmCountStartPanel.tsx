@@ -1,5 +1,4 @@
 import { View, Text } from "@tarojs/components";
-import TrainingVariant from "../../../components/TrainingVariant";
 import { TrainingStart } from "../../../components/TrainingSurface";
 import {
   getTrainingDifficultyLabel,
@@ -24,8 +23,8 @@ export interface FarmCountStartPanelProps {
   onDifficultyChange: (difficulty: TrainingDifficulty) => void;
   onYardDifficultyChange: (difficulty: HeadCountDifficulty) => void;
   onSpeedDifficultyChange: (difficulty: HeadCountSpeedDifficulty) => void;
-  peak: boolean;
-  changeVariant: (active: boolean) => void;
+  variant: number;
+  changeVariant: (active: number) => void;
   onStart: () => void;
 }
 
@@ -40,7 +39,7 @@ export default function FarmCountStartPanel({
   onDifficultyChange,
   onYardDifficultyChange,
   onSpeedDifficultyChange,
-  peak,
+  variant,
   changeVariant,
   onStart,
 }: FarmCountStartPanelProps) {
@@ -82,13 +81,28 @@ export default function FarmCountStartPanel({
       onStart={onStart}
     >
       {!isGauntletPreset && mode === "yard" && (
-        <TrainingVariant
-          active={peak}
-          onChange={changeVariant}
-          classic="最后数量"
-          alternate="峰值清点"
-          tip="记住整个过程中最多同时在场的数量，初始数量也算。"
-        />
+        <View className="training-box">
+          <View className="training-choices training-three">
+            {["最后数量", "峰值清点", "只数小猫"].map((label, i) => (
+              <View
+                key={label}
+                className={"training-choice " + (variant === i ? "training-chosen" : "")}
+                onClick={() => changeVariant(i)}
+              >
+                <Text className="training-option">{label}</Text>
+              </View>
+            ))}
+          </View>
+          <Text className="training-rule">
+            {
+              [
+                "算出最后留在围栏里的数量。",
+                "初始数量也算，记住最多同时在场的数量。",
+                "开始时全是猫。小狗进出不用算，只记最后的小猫数量。",
+              ][variant]
+            }
+          </Text>
+        </View>
       )}
       {!isGauntletPreset && (
         <View className="training-box">
@@ -121,7 +135,13 @@ export default function FarmCountStartPanel({
                 <Text className="training-rule">1. 每局 8 题，先记住围栏里的初始宠物数。</Text>
                 <Text className="training-rule">2. 宠物进出时不再显示总数，需要在心里清点。</Text>
                 <Text className="training-rule">
-                  3. 事件结束后选出{peak ? "最多同时在场的数量" : "最后剩余的数量"}。
+                  3. 事件结束后选出
+                  {variant === 2
+                    ? "最后的小猫数量"
+                    : variant === 1
+                      ? "最多同时在场的数量"
+                      : "最后剩余的数量"}
+                  。
                 </Text>
               </>
             ) : (

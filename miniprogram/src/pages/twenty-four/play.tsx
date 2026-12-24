@@ -1,7 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text } from "@tarojs/components";
 import Taro, { getCurrentInstance, useDidShow, useLoad, useUnload } from "@tarojs/taro";
-import { MASTERY_KEY, drawPractice, firstStep, handKey, readMastery } from "./practice";
+import {
+  MASTERY_KEY,
+  REVIEW_KEY,
+  readPending,
+  packs,
+  packNames,
+  drawPractice,
+  firstStep,
+  handKey,
+  readMastery,
+} from "./practice";
 import { addMistake } from "../../domain/training/review";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { usePageShare } from "../../utils/share";
@@ -55,6 +65,9 @@ export default function TwentyFour() {
       ? (getCurrentInstance().router?.params?.runId ?? "")
       : "";
   const practice = !runId && getCurrentInstance().router?.params?.practice === "1";
+  const pack = getCurrentInstance().router?.params?.pack;
+  const [pending, setPending] = useState(() => readPending(Taro.getStorageSync(REVIEW_KEY)));
+  const pool = pack === "review" ? pending : packs[Number(pack)];
   const fractions = practice && getCurrentInstance().router?.params?.pack === "fractions";
   const recent = useRef<string[]>([]);
   const routeRun = readTwentyFourRun(runId);
@@ -76,7 +89,7 @@ export default function TwentyFour() {
     () =>
       persistedState?.round ??
       (practice
-        ? drawPractice(readMastery(Taro.getStorageSync(MASTERY_KEY)), fractions)
+        ? drawPractice(readMastery(Taro.getStorageSync(MASTERY_KEY)), fractions, [], pool)
         : generateRound()),
   );
   const [phase] = useState<Phase>("playing");
@@ -277,12 +290,29 @@ export default function TwentyFour() {
   }, [routeRun, runId]);
   useUnload(handleRouteBack);
 
+  function track(done = false) {
+    const key = handKey(round);
+    const list = readPending(Taro.getStorageSync(REVIEW_KEY)).filter((k) => k !== key);
+    if (!done) list.unshift(key);
+    Taro.setStorageSync(REVIEW_KEY, list);
+    setPending(list);
+  }
   const nextRound = () => {
     if (advancing.current) clearTimeout(advancing.current);
     advancing.current = null;
     recent.current = [handKey(round), ...recent.current.slice(0, 3)];
+    const remaining = pack === "review" ? readPending(Taro.getStorageSync(REVIEW_KEY)) : pool;
+    if (practice && pack === "review" && !remaining?.length) {
+      void Taro.navigateBack();
+      return;
+    }
     const nextGeneratedRound = practice
-      ? drawPractice(readMastery(Taro.getStorageSync(MASTERY_KEY)), fractions, recent.current)
+      ? drawPractice(
+          readMastery(Taro.getStorageSync(MASTERY_KEY)),
+          fractions,
+          recent.current,
+          remaining,
+        )
       : generateRound();
     setRound(nextGeneratedRound);
     setTokens([]);
@@ -301,6 +331,8 @@ export default function TwentyFour() {
 
   const showHint = () => {
     if (phase !== "playing") return;
+    if (advancing.current) return;
+    track();
     setHintUsed(true);
     const step = firstStep(round.solution);
     const nextFeedback =
@@ -453,6 +485,7 @@ export default function TwentyFour() {
       playCorrect();
       if (!hintUsed) {
         const mastered = readMastery(Taro.getStorageSync(MASTERY_KEY));
+        track(true);
         mastered.add(handKey(round));
         Taro.setStorageSync(MASTERY_KEY, Array.from(mastered));
       }
@@ -500,6 +533,7 @@ export default function TwentyFour() {
       return;
     }
 
+    track();
     playWrong();
     review.current = addMistake(review.current, {
       prompt: round.cards.map((card) => card.value).join("、") + " 凑 24",
@@ -526,7 +560,12 @@ export default function TwentyFour() {
         <View className="tf-play">
           {practice ? (
             <Text className="tf-status-label">
-              {fractions ? "分数难题" : "不限时练习"} · 已完成 {solvedCount} 题 · 不计分
+              {pack === "review"
+                ? "待巩固 " + pending.length
+                : fractions
+                  ? "分数难题"
+                  : packNames[Number(pack)] || "不限时练习"}{" "}
+              · 已完成 {solvedCount} 题 · 不计分
             </Text>
           ) : (
             <View className="tf-status-row">
@@ -594,7 +633,15 @@ export default function TwentyFour() {
             <View className="tf-submit-button" onClick={submitExpression}>
               <Text className="tf-submit-button-text">提交答案</Text>
             </View>
-            <View className="tf-skip-button" onClick={nextRound}>
+            <View
+              className="tf-skip-button"
+              onClick={() => {
+                if (!advancing.current) {
+                  track();
+                  nextRound();
+                }
+              }}
+            >
               <Text className="tf-skip-button-text">换一题</Text>
             </View>
             <View className="tf-hint-button" onClick={showHint}>

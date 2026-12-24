@@ -34,7 +34,8 @@ import {
   type PetCountIdentity,
 } from "./gameLogic";
 import {
-  asPeakQuestion,
+  catsOnly,
+  peakSession,
   yardTrace,
   createHeadCountSession,
   getHeadCountRewardDifficulty,
@@ -652,19 +653,30 @@ export default function FarmCount() {
     [beginSpeedQuestion, clearTimers, difficulty, persistRunState, petDisplayPool, resetRoundState],
   );
 
+  const cats = routeRun?.payload.cats;
   const peak = routeRun?.payload.peak;
   const startYardGame = useCallback(() => {
     clearTimers();
     preloadRunIdRef.current += 1;
-    const session = createHeadCountSession(yardDifficulty, speedDifficulty);
-    const nextQuestions = peak ? session.map(asPeakQuestion) : session;
+    const session = peak
+      ? peakSession(yardDifficulty, speedDifficulty)
+      : createHeadCountSession(yardDifficulty, speedDifficulty);
+    const nextQuestions = cats ? session.map(catsOnly) : session;
     resetRoundState();
     finishedRef.current = false;
     startedAtRef.current = Date.now();
     setYardQuestions(nextQuestions);
     setSpeedQuestions([]);
     beginYardQuestion(0, nextQuestions);
-  }, [beginYardQuestion, clearTimers, peak, resetRoundState, speedDifficulty, yardDifficulty]);
+  }, [
+    beginYardQuestion,
+    clearTimers,
+    cats,
+    peak,
+    resetRoundState,
+    speedDifficulty,
+    yardDifficulty,
+  ]);
 
   const startGame = useCallback(() => {
     playTap();
@@ -862,7 +874,7 @@ export default function FarmCount() {
     result.correct ? playCorrect() : playWrong();
     if (!result.correct)
       review.current = addMistake(review.current, {
-        prompt: `第${currentIndex + 1}题 · ${yardQuestion.peak ? "最多" : "最后"}在场数量`,
+        prompt: `第${currentIndex + 1}题 · ${yardQuestion.cats ? "小猫最后" : yardQuestion.peak ? "最多" : "最后"}在场数量`,
         note: yardTrace(yardQuestion),
         given: String(answer),
         expected: String(yardQuestion.answer),

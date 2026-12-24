@@ -186,11 +186,14 @@ export default function FarmCountPlayArea({
               {phase === "ready"
                 ? "记住初始数量"
                 : phase === "playing-event"
-                  ? formatYardEvent(yardEvent)
+                  ? (yardQuestion.cats ? (yardEvent?.dog ? "小狗" : "小猫") : "") +
+                    formatYardEvent(yardEvent)
                   : phase === "answering"
-                    ? yardQuestion.peak
-                      ? "最多同时有几只"
-                      : "现在还剩几只"
+                    ? yardQuestion.cats
+                      ? "还有几只小猫"
+                      : yardQuestion.peak
+                        ? "最多同时有几只"
+                        : "现在还剩几只"
                     : lastYardResult?.correct
                       ? "回答正确"
                       : "正确数量"}
@@ -198,9 +201,11 @@ export default function FarmCountPlayArea({
             <Text className="prompt-copy">
               {phase === "feedback"
                 ? `正确答案 ${yardQuestion.answer} · 本题 +${lastYardResult?.score ?? 0}`
-                : yardQuestion.peak
-                  ? "记住最多同时在场的数量"
-                  : "在心里更新数量，不需要点击"}
+                : yardQuestion.cats
+                  ? "只数小猫，小狗不计"
+                  : yardQuestion.peak
+                    ? "记住最多同时在场的数量"
+                    : "在心里更新数量，不需要点击"}
             </Text>
           </View>
 
@@ -219,7 +224,9 @@ export default function FarmCountPlayArea({
               </Text>
               <View className="yard-pet-row">
                 {Array.from({ length: Math.min(staticPetCount, 10) }, (_, index) => {
-                  const petItem = getPetDisplayItemForIndex(petDisplayPool, index);
+                  const petItem = yardQuestion.cats
+                    ? { skin: "cat" as const, assetRef: undefined }
+                    : getPetDisplayItemForIndex(petDisplayPool, index);
                   return (
                     <View key={`yard-pet-${index}`} className="yard-pet-token">
                       <CountPetSprite
@@ -235,10 +242,12 @@ export default function FarmCountPlayArea({
               {phase === "playing-event" && yardEvent ? (
                 <View className={`moving-yard-layer moving-yard-layer-${yardEvent.direction}`}>
                   {movingPets.map((petIndex) => {
-                    const petItem = getPetDisplayItemForIndex(
-                      petDisplayPool,
-                      eventIndex + petIndex,
-                    );
+                    const petItem = yardQuestion.cats
+                      ? {
+                          skin: yardEvent.dog ? ("dog" as const) : ("cat" as const),
+                          assetRef: undefined,
+                        }
+                      : getPetDisplayItemForIndex(petDisplayPool, eventIndex + petIndex);
                     return (
                       <View
                         key={`event-${eventIndex}-${petIndex}`}
@@ -407,7 +416,7 @@ export default function FarmCountPlayArea({
           <Text className="feedback-title">{lastResult?.correct ? "计数准确" : "正确答案"}</Text>
           <Text className="feedback-copy">
             {mode === "yard"
-              ? `${yardQuestion?.peak ? "最多" : "围栏里"} ${yardQuestion?.answer ?? 0} 只 · 本题 +${lastYardResult?.score ?? 0}`
+              ? `${yardQuestion?.cats ? "小猫" : yardQuestion?.peak ? "最多" : "围栏里"} ${yardQuestion?.answer ?? 0} 只 · 本题 +${lastYardResult?.score ?? 0}`
               : `${speedTargetPetName} ${speedQuestion?.answer ?? 0} 只 · 本题 +${lastSpeedResult?.score ?? 0}`}
           </Text>
         </View>

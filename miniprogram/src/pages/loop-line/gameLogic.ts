@@ -30,6 +30,7 @@ export interface LoopLineState {
 }
 
 export interface LoopLineBoardStatus {
+  prematureLoop: boolean;
   selectedEdgeCount: number;
   unsatisfiedClueKeys: string[];
   overfilledClueKeys: string[];
@@ -64,9 +65,15 @@ export function loopLineEdgeKey(edge: LoopLineEdge) {
 
 function edgeNodes(edge: LoopLineEdge): [LoopLineNode, LoopLineNode] {
   if (edge.direction === "horizontal") {
-    return [{ row: edge.row, col: edge.col }, { row: edge.row, col: edge.col + 1 }];
+    return [
+      { row: edge.row, col: edge.col },
+      { row: edge.row, col: edge.col + 1 },
+    ];
   }
-  return [{ row: edge.row, col: edge.col }, { row: edge.row + 1, col: edge.col }];
+  return [
+    { row: edge.row, col: edge.col },
+    { row: edge.row + 1, col: edge.col },
+  ];
 }
 
 function edgesFromNodes(nodes: number[][]) {
@@ -136,16 +143,23 @@ export function createLoopLineState(): LoopLineState {
 
 export const loopSize = (difficulty: LoopLineDifficulty) => deck[difficulty].length;
 
-export function createLoopLinePuzzle(difficulty: LoopLineDifficulty, index = Math.floor(Math.random()*loopSize(difficulty))) {
+export function createLoopLinePuzzle(
+  difficulty: LoopLineDifficulty,
+  index = Math.floor(Math.random() * loopSize(difficulty)),
+) {
   const size = difficulty === "hard" ? 6 : 5;
   const [path, hidden] = deck[difficulty][index];
-  return createPuzzle(`loop-${difficulty}-${index}`, difficulty, size,
-    path.map(i => [Math.floor(i/(size+1)), i%(size+1)]),
-    hidden.map(i => `${Math.floor(i/size)}:${i%size}`));
+  return createPuzzle(
+    `loop-${difficulty}-${index}`,
+    difficulty,
+    size,
+    path.map((i) => [Math.floor(i / (size + 1)), i % (size + 1)]),
+    hidden.map((i) => `${Math.floor(i / size)}:${i % size}`),
+  );
 }
 
 export function getLoopLinePuzzlePool(difficulty: LoopLineDifficulty) {
-  return deck[difficulty].map((_,i) => createLoopLinePuzzle(difficulty,i));
+  return deck[difficulty].map((_, i) => createLoopLinePuzzle(difficulty, i));
 }
 
 export function cycleLoopLineEdge(state: LoopLineState, edge: LoopLineEdge): LoopLineState {
@@ -165,14 +179,18 @@ export function cycleLoopLineEdge(state: LoopLineState, edge: LoopLineEdge): Loo
   return { selectedEdges: [...state.selectedEdges, key], blockedEdges: state.blockedEdges };
 }
 
-export function getLoopLineBoardStatus(puzzle: LoopLinePuzzle, state: LoopLineState): LoopLineBoardStatus {
+export function getLoopLineBoardStatus(
+  puzzle: LoopLinePuzzle,
+  state: LoopLineState,
+): LoopLineBoardStatus {
   const selectedEdgeKeys = new Set(state.selectedEdges);
   const nodeDegrees = new Map<string, number>();
   const nodeNeighbors = new Map<string, Set<string>>();
 
   state.selectedEdges.forEach((key) => {
-    const edge = puzzle.solutionEdges.find((item) => loopLineEdgeKey(item) === key)
-      ?? parseLoopLineEdgeKey(key);
+    const edge =
+      puzzle.solutionEdges.find((item) => loopLineEdgeKey(item) === key) ??
+      parseLoopLineEdgeKey(key);
     if (!edge) return;
     const [from, to] = edgeNodes(edge);
     const fromKey = nodeKey(from);
@@ -198,7 +216,8 @@ export function getLoopLineBoardStatus(puzzle: LoopLinePuzzle, state: LoopLineSt
     .filter(([, degree]) => degree > 2)
     .map(([key]) => key);
   const activeNodes = [...nodeDegrees.keys()];
-  const allNodesDegreeTwo = activeNodes.length > 0 && activeNodes.every((key) => nodeDegrees.get(key) === 2);
+  const allNodesDegreeTwo =
+    activeNodes.length > 0 && activeNodes.every((key) => nodeDegrees.get(key) === 2);
   const visited = new Set<string>();
 
   if (activeNodes[0]) {
@@ -213,13 +232,24 @@ export function getLoopLineBoardStatus(puzzle: LoopLinePuzzle, state: LoopLineSt
     }
   }
 
+  const solved =
+    allNodesDegreeTwo && visited.size === activeNodes.length && unsatisfiedClueKeys.length === 0;
+  const seen = new Set<string>();
+  function hasCycle(key: string, parent?: string): boolean {
+    if (seen.has(key)) return true;
+    seen.add(key);
+    return [...(nodeNeighbors.get(key) ?? [])].some(
+      (next) => next !== parent && hasCycle(next, key),
+    );
+  }
   return {
+    prematureLoop: !solved && activeNodes.some((key) => !seen.has(key) && hasCycle(key)),
     selectedEdgeCount: state.selectedEdges.length,
     unsatisfiedClueKeys,
     overfilledClueKeys,
     openNodeKeys,
     branchNodeKeys,
-    solved: allNodesDegreeTwo && visited.size === activeNodes.length && unsatisfiedClueKeys.length === 0,
+    solved,
   };
 }
 
@@ -227,7 +257,11 @@ function parseLoopLineEdgeKey(key: string): LoopLineEdge | null {
   const [direction, rawRow, rawCol] = key.split(":");
   const row = Number(rawRow);
   const col = Number(rawCol);
-  if ((direction !== "horizontal" && direction !== "vertical") || !Number.isInteger(row) || !Number.isInteger(col)) {
+  if (
+    (direction !== "horizontal" && direction !== "vertical") ||
+    !Number.isInteger(row) ||
+    !Number.isInteger(col)
+  ) {
     return null;
   }
   return { direction, row, col };
@@ -235,21 +269,33 @@ function parseLoopLineEdgeKey(key: string): LoopLineEdge | null {
 
 export function canExtend(state: LoopLineState, edge: LoopLineEdge) {
   if (!state.selectedEdges.length) return true;
-  const degrees = new Map<string,number>();
+  const degrees = new Map<string, number>();
   for (const key of state.selectedEdges) {
     const used = parseLoopLineEdgeKey(key);
-    if (used) for (const node of edgeNodes(used).map(nodeKey)) degrees.set(node,(degrees.get(node) ?? 0)+1);
+    if (used)
+      for (const node of edgeNodes(used).map(nodeKey))
+        degrees.set(node, (degrees.get(node) ?? 0) + 1);
   }
-  const ends = edgeNodes(edge).map(node => degrees.get(nodeKey(node)) ?? 0);
-  return ends.includes(1) && !ends.includes(2) && !state.selectedEdges.includes(loopLineEdgeKey(edge));
+  const ends = edgeNodes(edge).map((node) => degrees.get(nodeKey(node)) ?? 0);
+  return (
+    ends.includes(1) && !ends.includes(2) && !state.selectedEdges.includes(loopLineEdgeKey(edge))
+  );
 }
 
 export function getLoopLineHint(puzzle: LoopLinePuzzle, state: LoopLineState, continuous = false) {
   const selectedEdgeKeys = new Set(state.selectedEdges);
   const solution = new Set(puzzle.solutionEdges.map(loopLineEdgeKey));
-  const extra = state.selectedEdges.find(key => !solution.has(key));
-  if (extra) return parseLoopLineEdgeKey(continuous ? state.selectedEdges[state.selectedEdges.length-1] : extra);
-  return puzzle.solutionEdges.find((edge) => !selectedEdgeKeys.has(loopLineEdgeKey(edge)) && (!continuous || canExtend(state,edge))) ?? null;
+  const extra = state.selectedEdges.find((key) => !solution.has(key));
+  if (extra)
+    return parseLoopLineEdgeKey(
+      continuous ? state.selectedEdges[state.selectedEdges.length - 1] : extra,
+    );
+  return (
+    puzzle.solutionEdges.find(
+      (edge) =>
+        !selectedEdgeKeys.has(loopLineEdgeKey(edge)) && (!continuous || canExtend(state, edge)),
+    ) ?? null
+  );
 }
 
 export function scoreLoopLineGame(input: LoopLineScoreInput) {
@@ -260,4 +306,12 @@ export function scoreLoopLineGame(input: LoopLineScoreInput) {
   const hintPenalty = Math.max(0, input.hintCount) * 4;
   const minimumScore = input.difficulty === "hard" ? 16 : 12;
   return Math.max(minimumScore, baseScore - timePenalty - hintPenalty);
+}
+
+export function toggleEdge(state: LoopLineState, key: string, mark: boolean): LoopLineState {
+  const selectedEdges = state.selectedEdges.filter((k) => k !== key);
+  const blockedEdges = state.blockedEdges.filter((k) => k !== key);
+  if (mark && !state.blockedEdges.includes(key)) blockedEdges.push(key);
+  if (!mark && !state.selectedEdges.includes(key)) selectedEdges.push(key);
+  return { selectedEdges, blockedEdges };
 }

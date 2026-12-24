@@ -61,6 +61,9 @@ export default function LoopLineStart() {
             <Text className="training-option">一笔成环</Text>
           </View>
         </View>
+        {!challenge && (
+          <Text className="training-rule">任选一边画线或标记排除，再点取消。红点表示分叉。</Text>
+        )}
         {challenge && (
           <Text className="training-rule">从任意一边起笔，只能沿两个端点续画。走错可撤销。</Text>
         )}

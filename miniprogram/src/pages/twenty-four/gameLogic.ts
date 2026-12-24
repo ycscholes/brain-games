@@ -31,22 +31,17 @@ function getPrecedence(operator: Operator) {
 }
 
 export function getPointsForSolvedRound(solvedCount: number) {
-  const safeSolvedCount = Number.isFinite(solvedCount)
-    ? Math.max(0, Math.floor(solvedCount))
-    : 0;
-  return BASE_POINTS_PER_SOLVED_ROUND
-    + Math.floor(safeSolvedCount / SOLVED_ROUNDS_PER_POINT_INCREASE);
+  const safeSolvedCount = Number.isFinite(solvedCount) ? Math.max(0, Math.floor(solvedCount)) : 0;
+  return (
+    BASE_POINTS_PER_SOLVED_ROUND + Math.floor(safeSolvedCount / SOLVED_ROUNDS_PER_POINT_INCREASE)
+  );
 }
 
-export function getPointsForAttempt(
-  solvedCount: number,
-  isCorrect: boolean,
-  hintUsed: boolean,
-) {
+export function getPointsForAttempt(solvedCount: number, isCorrect: boolean, hintUsed: boolean) {
   return isCorrect && !hintUsed ? getPointsForSolvedRound(solvedCount) : 0;
 }
 
-export function solveTwentyFour(values: number[]): string | null {
+export function solveTwentyFour(values: number[], tier = 3): string | null {
   const search = (items: Array<{ value: number; expression: string }>): string | null => {
     if (items.length === 1) {
       return Math.abs(items[0].value - 24) < EPSILON ? items[0].expression : null;
@@ -60,9 +55,18 @@ export function solveTwentyFour(values: number[]): string | null {
         const right = items[rightIndex];
         const rest = items.filter((_, index) => index !== leftIndex && index !== rightIndex);
         const candidates = [
-          { value: left.value + right.value, expression: `(${left.expression}+${right.expression})` },
-          { value: left.value - right.value, expression: `(${left.expression}-${right.expression})` },
-          { value: left.value * right.value, expression: `(${left.expression}×${right.expression})` },
+          {
+            value: left.value + right.value,
+            expression: `(${left.expression}+${right.expression})`,
+          },
+          {
+            value: left.value - right.value,
+            expression: `(${left.expression}-${right.expression})`,
+          },
+          {
+            value: left.value * right.value,
+            expression: `(${left.expression}×${right.expression})`,
+          },
         ];
 
         if (Math.abs(right.value) > EPSILON) {
@@ -72,7 +76,11 @@ export function solveTwentyFour(values: number[]): string | null {
           });
         }
 
-        for (const candidate of candidates) {
+        for (const [index, candidate] of candidates.entries()) {
+          // +, −, ×, ÷ in order. Keep practice hints within the selected pack.
+          if (tier === 0 && index === 1) continue;
+          if (tier < 2 && index === 3) continue;
+          if (tier < 3 && (!Number.isInteger(candidate.value) || candidate.value < 0)) continue;
           const result = search([...rest, candidate]);
           if (result) return result;
         }
@@ -87,10 +95,7 @@ export function solveTwentyFour(values: number[]): string | null {
 
 export function generateRound(): GeneratedRound {
   for (let attempt = 0; attempt < 200; attempt += 1) {
-    const values = Array.from(
-      { length: 4 },
-      () => randomInt(MIN_CARD_VALUE, MAX_CARD_VALUE),
-    );
+    const values = Array.from({ length: 4 }, () => randomInt(MIN_CARD_VALUE, MAX_CARD_VALUE));
     const solution = solveTwentyFour(values);
     if (solution) {
       return {
@@ -110,7 +115,7 @@ export function canAppend(tokens: Token[], next: Token["type"] | "(" | ")") {
   const last = tokens[tokens.length - 1];
   const afterValue = last?.type === "number" || last?.value === ")";
   if (next === ")") {
-    const depth = tokens.reduce((n,t) => n + (t.value === "(" ? 1 : t.value === ")" ? -1 : 0), 0);
+    const depth = tokens.reduce((n, t) => n + (t.value === "(" ? 1 : t.value === ")" ? -1 : 0), 0);
     return afterValue && depth > 0;
   }
   return next === "operator" ? afterValue : !afterValue;
@@ -119,7 +124,8 @@ export function canAppend(tokens: Token[], next: Token["type"] | "(" | ")") {
 export function evaluateExpression(tokens: Token[]): number | null {
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];
-    if (!canAppend(tokens.slice(0,i), token.type === "paren" ? token.value : token.type)) return null;
+    if (!canAppend(tokens.slice(0, i), token.type === "paren" ? token.value : token.type))
+      return null;
   }
   const values: number[] = [];
   const operators: Array<Operator | "("> = [];

@@ -392,16 +392,13 @@ export interface HomeGameGroup {
 }
 
 export const HOME_GAME_GROUPS: HomeGameGroup[] = [
+  { id: "reasoning", gameIds: ["traffic-escape", "flip-lights", "netwalk"] },
+  { id: "memory", gameIds: ["memory-challenge", "bird-count", "digit-span"] },
   { id: "math", gameIds: ["mental-math", "twenty-four"] },
-  {
-    id: "memory",
-    gameIds: ["digit-span", "memory-challenge", "bird-count"],
-  },
-  { id: "reasoning", gameIds: ["traffic-escape", "flip-lights", "hidato"] },
 ];
-
-const HOME_GAME_IDS = new Set(HOME_GAME_GROUPS.flatMap((group) => group.gameIds));
-export const HOME_GAME_ITEMS = ALL_GAME_ITEMS.filter((game) => HOME_GAME_IDS.has(game.id));
+export const HOME_GAME_ITEMS = HOME_GAME_GROUPS.flatMap((group) =>
+  group.gameIds.map((id) => ALL_GAME_ITEMS.find((game) => game.id === id)!),
+);
 
 export const HOT_GAME_ITEMS = GAME_CATALOG.filter((game) => game.isHot);
 export const GAUNTLET_CANDIDATE_GAMES = GAME_CATALOG.filter((game) => game.canAppearInGauntlet);
@@ -451,7 +448,13 @@ function normalizeSearch(value: string) {
 
 export function groupGames(items: GameCatalogItem[], query: string, level?: GameLevel) {
   const terms = query.trim().split(/\s+/).map(normalizeSearch);
-  return GAME_CATEGORIES.map((category) => ({
+  const categories = items === HOME_GAME_ITEMS
+    ? HOME_GAME_GROUPS.map(({ id }) => ({
+        id,
+        title: id === "reasoning" ? "趣味推理" : id === "memory" ? "记忆与专注" : "计算与数理",
+      }))
+    : GAME_CATEGORIES;
+  return categories.map((category) => ({
     ...category,
     games: items.filter((game) => {
       if (game.category !== category.id || (level && game.level !== level)) return false;

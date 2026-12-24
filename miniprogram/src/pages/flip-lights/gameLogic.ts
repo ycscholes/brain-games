@@ -44,6 +44,36 @@ const BOARDS = [
   ["1101100001101111100010100", 10],
   ["1001101100101000000100111", 11],
   ["1010101000111100010111010", 12],
+  ["100110110", 5],
+  ["010111111", 5],
+  ["110101010", 5],
+  ["100111011", 5],
+  ["001000100", 6],
+  ["101101111", 6],
+  ["100010000", 6],
+  ["011101001", 6],
+  ["111100100", 7],
+  ["101001001", 7],
+  ["0011011111101100", 6],
+  ["0000111111110000", 6],
+  ["1001000101000010", 6],
+  ["0100010101010100", 6],
+  ["0110110111111110", 6],
+  ["0000111010111011", 6],
+  ["0101001110000010", 6],
+  ["0001110001011000", 6],
+  ["1001000101100101", 7],
+  ["1011011011001001", 7],
+  ["0000010001100001011101100", 12],
+  ["1000001110001100111100000", 12],
+  ["0010001111100010010111111", 12],
+  ["1100011100111100011110111", 12],
+  ["1001100001010100111000101", 12],
+  ["1100111001001011011001010", 12],
+  ["1101011110011111011001110", 12],
+  ["0110011001011101100001000", 12],
+  ["1011111111011110101101110", 12],
+  ["0010101111000000001000101", 12],
 ] as const;
 
 const TIER_DEFINITIONS = [
@@ -52,22 +82,22 @@ const TIER_DEFINITIONS = [
   { label: "高级", columns: 5, difficulty: "hard" },
 ] as const;
 
-const LEVELS_PER_TIER = 10;
-
-export const FLIP_LIGHTS_LEVELS = BOARDS.map(([board, target], index) => ({
-  id: index + 1,
-  tierIndex: Math.floor(index / LEVELS_PER_TIER),
-  number: (index % LEVELS_PER_TIER) + 1,
-  columns: TIER_DEFINITIONS[Math.floor(index / LEVELS_PER_TIER)].columns,
-  board,
-  target,
-}));
-
+// Keep IDs 1–30 stable for saved runs and personal records.
+export const FLIP_LIGHTS_LEVELS = BOARDS.map(([board, target], index) => {
+  const tierIndex = Math.floor((index % 30) / 10);
+  return {
+    id: index + 1,
+    tierIndex,
+    number: (index % 10) + 1 + (index >= 30 ? 10 : 0),
+    columns: TIER_DEFINITIONS[tierIndex].columns,
+    board,
+    target,
+  };
+});
 export const FLIP_LIGHTS_TIERS = TIER_DEFINITIONS.map((tier, index) => ({
   ...tier,
-  levels: FLIP_LIGHTS_LEVELS.slice(index * LEVELS_PER_TIER, (index + 1) * LEVELS_PER_TIER),
+  levels: FLIP_LIGHTS_LEVELS.filter((level) => level.tierIndex === index),
 }));
-
 export function getFlipLightsLevel(id: number) {
   return FLIP_LIGHTS_LEVELS[id - 1];
 }
@@ -100,7 +130,7 @@ export function localDay(date = new Date()) {
 }
 
 export function dailyLights(tierIndex: number, day: number) {
-  const {columns, levels} = FLIP_LIGHTS_TIERS[tierIndex];
+  const { columns, levels } = FLIP_LIGHTS_TIERS[tierIndex];
   let seed = Math.imul(day + 1, 2654435761) + columns;
   const size = columns * columns;
   // Start from darkness so every board is reachable. Reject short alternate solutions.
@@ -111,9 +141,9 @@ export function dailyLights(tierIndex: number, day: number) {
       if (seed < 0x80000000) board = flip(board, columns, cell);
     }
     const target = shortestSolution(board, columns)?.length ?? 0;
-    if (target >= [3,5,8][tierIndex] && !levels.some(level => level.board === board))
-      return {day, board, target};
+    if (target >= [3, 5, 8][tierIndex] && !levels.some((level) => level.board === board))
+      return { day, board, target };
   }
   const fallback = levels[levels.length - 1];
-  return {day, board: fallback.board, target: fallback.target};
+  return { day, board: fallback.board, target: fallback.target };
 }

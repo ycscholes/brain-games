@@ -18,6 +18,7 @@ import {
   createLoopLinePuzzle,
   createLoopLineState,
   cycleLoopLineEdge,
+  toggleEdge,
   getLoopLineBoardStatus,
   getLoopLineHint,
   loopLineEdgeKey,
@@ -85,6 +86,7 @@ export default function LoopLinePage() {
   );
   const [elapsedSeconds, setElapsedSeconds] = useState(persistedState?.elapsedSeconds ?? 0);
   const [hintCount, setHintCount] = useState(persistedState?.hintCount ?? 0);
+  const [mark, setMark] = useState(false);
   const [hintKey, setHintKey] = useState("");
   const [feedback, setFeedback] = useState(
     "先从 0 与 3 附近开始，让每个数字刚好被对应数量的线段围住。",
@@ -251,7 +253,9 @@ export default function LoopLinePage() {
       setFeedback("只能从端点续画，走错请点撤销。");
       return;
     }
-    const nextState = cycleLoopLineEdge(boardState, edge);
+    const nextState = challenge
+      ? cycleLoopLineEdge(boardState, edge)
+      : toggleEdge(boardState, loopLineEdgeKey(edge), mark);
     const nextStatus = getLoopLineBoardStatus(puzzle, nextState);
     if (challenge && !nextStatus.solved && !nextStatus.openNodeKeys.length) {
       setFeedback("还没满足全部线索，暂时不能封口。");
@@ -280,7 +284,9 @@ export default function LoopLinePage() {
       persistRunState(puzzle, nextState, hintCount, nextElapsedSeconds, nextFeedback);
       return;
     }
-    const nextFeedback = `还有 ${nextStatus.unsatisfiedClueKeys.length} 个数字待满足，当前有 ${nextStatus.openNodeKeys.length} 个回路端点。`;
+    const nextFeedback = nextStatus.prematureLoop
+      ? "已提前闭环，切回画线，再点一条已画的边拆开。"
+      : `还有 ${nextStatus.unsatisfiedClueKeys.length} 个数字待满足，当前有 ${nextStatus.openNodeKeys.length} 个回路端点。`;
     setFeedback(nextFeedback);
     persistRunState(puzzle, nextState, hintCount, nextElapsedSeconds, nextFeedback);
   };
@@ -389,7 +395,13 @@ export default function LoopLinePage() {
                 <View
                   key={`dot-${row}-${col}`}
                   className="loop-line-dot"
-                  style={{ gridRowStart: row * 2 + 1, gridColumnStart: col * 2 + 1 }}
+                  style={{
+                    ...(status.branchNodeKeys.includes(row + ":" + col)
+                      ? { background: "#d94232", boxShadow: "0 0 0 3px #ffc4bb" }
+                      : {}),
+                    gridRowStart: row * 2 + 1,
+                    gridColumnStart: col * 2 + 1,
+                  }}
                 />
               )),
             )}
@@ -427,6 +439,19 @@ export default function LoopLinePage() {
             })}
           </View>
 
+          {!challenge && (
+            <View className="training-choices">
+              {["画线", "排除 ×"].map((label, i) => (
+                <View
+                  key={label}
+                  className={"training-choice " + (mark === !!i ? "training-chosen" : "")}
+                  onClick={() => setMark(!!i)}
+                >
+                  <Text className="training-option">{label}</Text>
+                </View>
+              ))}
+            </View>
+          )}
           <Text className="loop-line-feedback">
             {challenge ? "一笔成环 · " : ""}
             {feedback}

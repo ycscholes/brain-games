@@ -1,3 +1,4 @@
+import groups from "./packs.json";
 import { shuffle } from "../../utils/shuffle";
 import { solveTwentyFour, type GeneratedRound } from "./gameLogic";
 
@@ -38,14 +39,26 @@ export function readMastery(raw: unknown) {
   return new Set<string>(Array.isArray(raw) ? raw.filter((key) => typeof key === "string") : []);
 }
 
-export function drawPractice(mastered: Set<string>, fractions: boolean, recent: string[] = []) {
-  const hands = shuffle(fractions ? FRACTION_HANDS : allHands());
+export const REVIEW_KEY = "twenty_four_review_v1";
+export const packs = [...groups, FRACTION_HANDS];
+export const packNames = ["加乘入门", "减法构造", "整除进阶", "分数难题"];
+export function readPending(raw: unknown) {
+  return [...readMastery(raw)].filter((key) => packs.some((pack) => pack.includes(key)));
+}
+export function drawPractice(
+  mastered: Set<string>,
+  fractions: boolean,
+  recent: string[] = [],
+  pool?: string[],
+) {
+  const hands = shuffle(pool?.length ? [...pool] : fractions ? [...FRACTION_HANDS] : packs.flat());
   // Keep skipped hands in rotation, but allow a second pass after the deck is complete.
   const rank = (key: string) => (recent.includes(key) ? 2 : 0) + Number(mastered.has(key));
   hands.sort((a, b) => rank(a) - rank(b));
   for (const key of hands) {
     const values = shuffle(key.split(",").map(Number));
-    const solution = solveTwentyFour(values);
+    const tier = packs.findIndex((pack) => pack.includes(key));
+    const solution = solveTwentyFour(values, tier);
     if (solution)
       return { cards: values.map((value) => ({ value, label: String(value) })), solution };
   }

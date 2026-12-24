@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Text, View } from "@tarojs/components";
-import Taro from "@tarojs/taro";
+import Taro, { useDidShow } from "@tarojs/taro";
+import { PERFECT_KEY, perfectBoards } from "./gameLogic";
 import { TrainingStart } from "../../components/TrainingSurface";
 import { getTrainingDifficultyLabel, type TrainingDifficulty } from "../../utils/trainingStorage";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
@@ -23,6 +24,8 @@ export default function NetwalkStart() {
   const isGauntletPreset = preset !== null;
   const [challenge, setChallenge] = useState(false);
   const [difficulty, setDifficulty] = useState<TrainingDifficulty>(preset?.difficulty ?? "normal");
+  const [perfect, setPerfect] = useState<string[]>([]);
+  useDidShow(() => setPerfect([...perfectBoards(Taro.getStorageSync(PERFECT_KEY))]));
   const [best, setBest] = useState(0);
 
   useEffect(() => setBest(readBest(difficulty)), [difficulty]);
@@ -74,8 +77,11 @@ export default function NetwalkStart() {
         {challenge && (
           <Text className="training-rule">隐藏通电颜色和数量，靠接口方向接通全网。</Text>
         )}
-        <Text className="training-rule">每档 96 盘 · 全部玩过再进入下一轮</Text>
-        <Text className="training-rule">1. 点击蓝色线路节点，每次顺时针旋转 90°。</Text>
+        <Text className="training-rule">
+          完美接通 {perfect.filter((id) => id.startsWith("network-" + difficulty + "-")).length} /
+          96 · 不用提示，用最少次数接通
+        </Text>
+        <Text className="training-rule">1. 先看边角，接口不能朝外。点击顺时针旋转 90°。</Text>
         <Text className="training-rule">2. 接口必须两边同时对齐，才能点亮一条线路。</Text>
         <Text className="training-rule">
           3. 全部节点接回琥珀服务器即通关；少旋转、少提示得分更高。

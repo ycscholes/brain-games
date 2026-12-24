@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { COACH, readDrills, updateDrills, chooseProblem, expressionKey, weakest } from "./coach";
 import { addMistake } from "../../domain/training/review";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
@@ -212,20 +213,23 @@ export default function MentalMath() {
 
   // 下一题
   const missing = routeRun?.payload.missing;
+  const shownAt = useRef(Date.now());
   const recentQuestions = useRef<string[]>([]);
   const nextProblem = useCallback(
     (nextTimeLeft = timeLeft) => {
-      let problem = generateMathProblem(selectedStageId, customConfig);
-      for (
-        let retry = 0;
-        retry < 8 && recentQuestions.current.includes(problem.question);
-        retry++
-      ) {
-        problem = generateMathProblem(selectedStageId, customConfig);
-      }
-      recentQuestions.current = [...recentQuestions.current.slice(-4), problem.question];
+      const focus =
+        !gauntletPreset && !missing && Math.random() < 1 / 3
+          ? weakest(readDrills(Taro.getStorageSync(COACH)))
+          : undefined;
+      let problem = chooseProblem(
+        () => generateMathProblem(selectedStageId, customConfig),
+        recentQuestions.current,
+        focus,
+      );
+      recentQuestions.current = [...recentQuestions.current.slice(-4), expressionKey(problem)];
       if (missing) problem = missingOperand(problem);
       const opts = generateMathOptions(problem.answer);
+      shownAt.current = Date.now();
       setCurrentProblem(problem);
       setOptions(opts);
       setSelectedAnswer(null);
@@ -241,7 +245,7 @@ export default function MentalMath() {
         clockStartedAt: startedAtRef.current,
       });
     },
-    [customConfig, missing, persistRunState, selectedStageId, timeLeft],
+    [customConfig, gauntletPreset, missing, persistRunState, selectedStageId, timeLeft],
   );
 
   // 开始新游戏
@@ -394,6 +398,20 @@ export default function MentalMath() {
     if (gameMode === "timed" && Date.now() - startedAtRef.current >= 30000) return handleGameOver();
     setSelectedAnswer(answer);
 
+    const elapsed = Date.now() - shownAt.current;
+    if (!gauntletPreset) {
+      const list = readDrills(Taro.getStorageSync(COACH));
+      if (
+        elapsed >= 6000 ||
+        answer !== currentProblem.answer ||
+        list.some((d) => d.problem.question === currentProblem.question)
+      ) {
+        Taro.setStorageSync(
+          COACH,
+          updateDrills(list, currentProblem, answer === currentProblem.answer, elapsed),
+        );
+      }
+    }
     if (answer === currentProblem.answer) {
       // Correct answer
       setFeedback("correct");

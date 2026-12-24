@@ -29,7 +29,7 @@ describe("gameCatalog", () => {
 
     expect(allGameIds).toHaveLength(14);
     expect(ALL_GAME_ITEMS.filter((g) => !HOME_GAME_ITEMS.includes(g)).map((g) => g.id))
-      .toEqual(["multiple-object-tracking", "rock-paper-scissors", "tents-camp", "netwalk", "loop-line", "game-gauntlet"]);
+      .toEqual(["hidato", "multiple-object-tracking", "rock-paper-scissors", "tents-camp", "loop-line", "game-gauntlet"]);
     expect(allGameIds).not.toContain("spatial-rotation");
     expect(allGameIds).not.toContain("triad-match");
     expect(allGameIds).toContain("hidato");
@@ -61,10 +61,11 @@ describe("gameCatalog", () => {
 
   test("keeps eight distinct home games across three groups", () => {
     expect(HOME_GAME_GROUPS.map(group => group.gameIds)).toEqual([
+      ["traffic-escape", "flip-lights", "netwalk"],
+      ["memory-challenge", "bird-count", "digit-span"],
       ["mental-math", "twenty-four"],
-      ["digit-span", "memory-challenge", "bird-count"],
-      ["traffic-escape", "flip-lights", "hidato"],
     ]);
+    expect(HOME_GAME_ITEMS.map(g=>g.id)).toEqual(HOME_GAME_GROUPS.flatMap(g=>g.gameIds));
     expect(HOME_GAME_ITEMS).toHaveLength(8);
   });
 

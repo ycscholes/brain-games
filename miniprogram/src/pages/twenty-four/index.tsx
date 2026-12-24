@@ -2,7 +2,15 @@ import { useEffect, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { TrainingStart } from "../../components/TrainingSurface";
-import { MASTERY_KEY, readMastery, FRACTION_HANDS, SOLVABLE_COUNT } from "./practice";
+import {
+  MASTERY_KEY,
+  readMastery,
+  REVIEW_KEY,
+  readPending,
+  packs,
+  packNames,
+  SOLVABLE_COUNT,
+} from "./practice";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
 import { usePageShare } from "../../utils/share";
 import { buildGameRouteQuery, readGameRouteParams } from "../../utils/gameRoute";
@@ -15,6 +23,10 @@ export default function TwentyFourStart() {
   usePageShare("pages/twenty-four/index");
   const preset = readGameGauntletModePreset();
   const [mastered, setMastered] = useState(() => readMastery(Taro.getStorageSync(MASTERY_KEY)));
+  const [pending, setPending] = useState<string[]>([]);
+  useDidShow(() => {
+    setPending(readPending(Taro.getStorageSync(REVIEW_KEY)));
+  });
   useDidShow(() => setMastered(readMastery(Taro.getStorageSync(MASTERY_KEY))));
   const [best, setBest] = useState(0);
 
@@ -66,17 +78,37 @@ export default function TwentyFourStart() {
         <Text className="training-rule">
           独立解出 {mastered.size} / {SOLVABLE_COUNT} 组 · 优先出新题，使用提示不计入。
         </Text>
-        <View
-          className="training-choice"
-          onClick={() =>
-            void Taro.navigateTo({ url: "/pages/twenty-four/play?practice=1&pack=fractions" })
-          }
-        >
-          <Text className="training-option">
-            分数难题 · {FRACTION_HANDS.filter((key) => mastered.has(key)).length} / 10
-          </Text>
-          <Text className="training-caption">每题都需要分数中间值，试试在除法里加括号</Text>
-        </View>
+        {pending.length > 0 && (
+          <View
+            className="training-choice training-chosen"
+            onClick={() =>
+              void Taro.navigateTo({ url: "/pages/twenty-four/play?practice=1&pack=review" })
+            }
+          >
+            <Text className="training-option">待巩固 · {pending.length} 组</Text>
+            <Text className="training-caption">换题、答错或看提示后收录，独立解出即移除</Text>
+          </View>
+        )}
+        {[0, 2].map((start) => (
+          <View key={start} className="training-choices">
+            {[start, start + 1].map((i) => (
+              <View
+                key={i}
+                className="training-choice"
+                onClick={() =>
+                  void Taro.navigateTo({
+                    url: "/pages/twenty-four/play?practice=1&pack=" + (i === 3 ? "fractions" : i),
+                  })
+                }
+              >
+                <Text className="training-option">{packNames[i]}</Text>
+                <Text className="training-caption">
+                  {packs[i].filter((key) => mastered.has(key)).length} / {packs[i].length}
+                </Text>
+              </View>
+            ))}
+          </View>
+        ))}
       </View>
     </TrainingStart>
   );

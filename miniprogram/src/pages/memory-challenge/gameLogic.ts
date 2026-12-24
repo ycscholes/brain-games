@@ -326,13 +326,14 @@ export function withMemoryLures(
   options: MemoryChallengeOption[],
   target: MemoryChallengeItem,
   history: MemoryChallengeItem[],
+  limit = 2,
 ) {
   const selected = new Map<string, MemoryChallengeOption>();
   const correct = options.find((item) => item.id === target.answerId);
   if (!correct) return options;
   selected.set(correct.id, correct);
   for (const item of shuffleMemoryOptions(history)) {
-    if (selected.size >= 3) break;
+    if (selected.size >= Math.min(options.length, 1 + limit)) break;
     if (!selected.has(item.answerId))
       selected.set(item.answerId, {
         id: item.answerId,
@@ -345,4 +346,14 @@ export function withMemoryLures(
     if (!selected.has(option.id)) selected.set(option.id, option);
   }
   return shuffleMemoryOptions([...selected.values()]);
+}
+
+export function memoryError(history: { answerId: string }[], choice: string | null, n: number) {
+  if (!choice) return "时间到了。试着每出现一题，就在心里移走最早的一题。";
+  const positions = history
+    .map((item, i) => (item.answerId === choice ? history.length - 1 - i : -1))
+    .filter((v) => v >= 0);
+  if (!positions.length) return "选项不在最近的序列里，留意内容差异。";
+  const source = positions.map((v) => (v ? "前 " + v + " 题" : "当前题")).join("、");
+  return "你选的是" + source + "的内容，目标是前 " + n + " 题。";
 }

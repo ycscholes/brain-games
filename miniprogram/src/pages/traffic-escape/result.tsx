@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import Taro, { getCurrentInstance } from "@tarojs/taro";
+import RouteReview from "./RouteReview";
 import { TrainingResult } from "../../components/TrainingSurface";
 import StickerShareButton from "../../components/stickers/StickerShareButton";
 import { usePageShare } from "../../utils/share";
@@ -52,6 +53,7 @@ export default function TrafficEscapeResult() {
       }}
       onRestart={restart}
     >
+      <RouteReview puzzle={run.payload.puzzle} />
       <StickerShareButton
         gameTitle="车阵突围"
         score={result.score}

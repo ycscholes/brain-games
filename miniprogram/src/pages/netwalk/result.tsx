@@ -31,6 +31,14 @@ export default function NetwalkResult() {
       record={run.result.isNewBest}
       details={[
         run.payload.challenge ? "断电布线" : "经典",
+        ...(run.payload.state
+          ? [
+              !run.result.hintCount &&
+              run.result.moveCount === run.payload.state.puzzle.minimumMoves
+                ? "完美接通 · 没有多余旋转"
+                : "目标 " + run.payload.state.puzzle.minimumMoves + " 次 · 不用提示",
+            ]
+          : []),
         `${getTrainingDifficultyLabel(run.payload.difficulty)} · 全网已接通`,
         `旋转 ${run.result.moveCount} 次 · 使用提示 ${run.result.hintCount} 次`,
       ]}

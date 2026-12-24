@@ -147,7 +147,15 @@ export default function FlipLightsStart() {
             选中第 {improve.number} 关 · 挑战少走 {best[improve.id] - improve.target} 步
           </Button>
         )}
-        <Text className="training-rule">目标为最少步数，每多一步扣 3 分，超出仍可通关。</Text>
+        <Text className="training-rule">
+          {selected.number <= 3
+            ? "先看角落，按角只翻动三格。"
+            : selected.number <= 10
+              ? "同一格按两次会抵消，按键顺序不影响结果。"
+              : selected.number <= 15
+                ? "进阶 · 先试第一行，再点亮灯正下方的格子，逐行清空。"
+                : "进阶 · 末行还有亮灯？换一组首行按法，再逐行向下推。"}
+        </Text>
       </View>
     </TrainingStart>
   );

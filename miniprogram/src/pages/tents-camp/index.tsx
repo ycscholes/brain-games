@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
+import Lesson from "./Lesson";
 import { TrainingStart } from "../../components/TrainingSurface";
 import { getTrainingDifficultyLabel, type TrainingDifficulty } from "../../utils/trainingStorage";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
@@ -52,6 +53,7 @@ export default function TentsCampStart() {
       best={best}
       onStart={startGame}
     >
+      {!isGauntletPreset && <Lesson />}
       <View className="training-box">
         <View className="training-choices">
           <View

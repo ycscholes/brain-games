@@ -325,7 +325,14 @@ export default function MemoryChallenge() {
         selectedMode === "calculation"
           ? createNumericOptions(Number(target.answerId))
           : createVisualOptions(target, activePoolRef.current);
-      return lures ? withMemoryLures(choices, target, history) : choices;
+      return lures
+        ? withMemoryLures(
+            choices,
+            target,
+            history,
+            correctCountRef.current < 3 ? 1 : correctCountRef.current < 8 ? 2 : 3,
+          )
+        : choices;
     },
     [lures],
   );

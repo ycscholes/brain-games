@@ -9,6 +9,9 @@ import { usePageShare } from "../../utils/share";
 import { playComplete, playCorrect, playTap } from "../../services/audio/audioFeedbackService";
 import {
   networkSize,
+  arrangeNetworks,
+  perfectBoards,
+  PERFECT_KEY,
   createNetwalkPuzzle,
   createNetwalkState,
   getConnectedNetwalkTileIds,
@@ -105,6 +108,11 @@ export default function Netwalk() {
     (nextState: NetwalkState, nextHintCount: number) => {
       if (!puzzle || completedRef.current) return;
       completedRef.current = true;
+      if (!nextHintCount && nextState.moveCount === puzzle.minimumMoves) {
+        const perfect = perfectBoards(Taro.getStorageSync(PERFECT_KEY));
+        perfect.add(puzzle.id);
+        Taro.setStorageSync(PERFECT_KEY, [...perfect]);
+      }
       playComplete();
       const durationSeconds = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000));
       const nextScore = scoreNetwalkGame({
@@ -153,7 +161,9 @@ export default function Netwalk() {
     playTap();
     const nextPuzzle = createNetwalkPuzzle(
       difficulty,
-      nextPuzzles("netwalk", difficulty, networkSize(difficulty))[0],
+      nextPuzzles("netwalk", difficulty, networkSize(difficulty), 1, (order) =>
+        arrangeNetworks(order, difficulty),
+      )[0],
     );
     const nextNetworkState = createNetwalkState(nextPuzzle);
     completedRef.current = false;
@@ -352,7 +362,9 @@ export default function Netwalk() {
 
           <View className="netwalk-controls-card">
             <Text className="netwalk-controls-title">
-              {locking ? "点击节点锁定或解锁" : `顺时针旋转 90° · 最少 ${puzzle.minimumMoves} 次`}
+              {locking
+                ? "点击节点锁定或解锁"
+                : `${puzzle.solutionTiles.filter((t) => t.connections.length >= 3).length} 个分岔 · 最少 ${puzzle.minimumMoves} 次`}
             </Text>
             <View className="netwalk-secondary-button" onClick={() => setLocking(!locking)}>
               <Text className="netwalk-secondary-button-text">

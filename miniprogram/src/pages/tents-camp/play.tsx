@@ -17,7 +17,7 @@ import {
   TENTS_CAMP_TOTAL_PUZZLES,
   coordKey,
   countSelectedByAxis,
-  campConflict,
+  campReason,
   campSize,
   createTentsCampSession,
   isTentSolutionCell,
@@ -467,7 +467,7 @@ export default function TentsCamp() {
           <Text className="camp-title">
             {challenge
               ? "推算两个问号 · 每棵树对应一顶帐篷"
-              : campConflict(currentPuzzle, selectedTents) || "每棵树旁搭一顶帐篷"}
+              : campReason(currentPuzzle, selectedTents, excluded)}
           </Text>
           <View className="board-panel">
             <View className="corner-count" />

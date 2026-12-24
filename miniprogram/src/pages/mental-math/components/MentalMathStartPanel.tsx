@@ -1,4 +1,5 @@
 import { Text, View } from "@tarojs/components";
+import CoachPanel from "../CoachPanel";
 import TrainingVariant from "../../../components/TrainingVariant";
 import { TrainingStart } from "../../../components/TrainingSurface";
 import type { TrainingDifficulty } from "../../../utils/trainingStorage";
@@ -162,6 +163,7 @@ export default function MentalMathStartPanel({
         </View>
       )}
 
+      {!isGauntletPreset && <CoachPanel />}
       <View className="training-box">
         <Text className="training-heading">游戏规则</Text>
         <Text className="training-rule">从四个选项中选出正确答案。</Text>

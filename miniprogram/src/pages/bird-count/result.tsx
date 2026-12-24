@@ -39,6 +39,7 @@ export default function BirdCountResult() {
       difficulty: run.payload.difficulty,
       mode: run.payload.mode,
       peak: run.payload.peak,
+      cats: run.payload.cats,
       yardSpeed: run.payload.yardSpeed,
     });
     void replaceWithGamePlay("bird-count", nextRun.runId, readGameRouteParams());
@@ -48,7 +49,9 @@ export default function BirdCountResult() {
       mistakes={run.payload.state?.review}
       score={run.result.score}
       modeTitle={modeTitle}
-      difficultyLabel={(run.payload.peak ? "峰值 · " : "") + difficultyLabel}
+      difficultyLabel={
+        (run.payload.cats ? "只数小猫 · " : run.payload.peak ? "峰值 · " : "") + difficultyLabel
+      }
       accuracyText={`${run.result.correctCount}/${totalQuestions}`}
       bestCombo={run.result.bestCombo}
       awardedPoints={run.result.awardedPoints}

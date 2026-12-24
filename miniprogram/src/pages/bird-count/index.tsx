@@ -45,12 +45,14 @@ export default function BirdCountStart() {
     setBest(readBest(mode, difficulty, yardDifficulty, speedDifficulty));
   }, [difficulty, mode, speedDifficulty, yardDifficulty]);
 
-  const [peak, changeVariant] = useState(false);
+  const [variant, changeVariant] = useState(0);
+  const peak = variant === 1;
   const startGame = () => {
     const run = createBirdCountRun({
       difficulty: mode === "yard" ? yardDifficulty : difficulty,
       mode,
       peak: mode === "yard" && peak,
+      cats: mode === "yard" && variant === 2,
       yardSpeed: speedDifficulty,
     });
     const url = `/pages/bird-count/play?${buildGameRouteQuery(run.runId, readGameRouteParams())}`;
@@ -75,7 +77,7 @@ export default function BirdCountStart() {
       onDifficultyChange={setDifficulty}
       onYardDifficultyChange={setYardDifficulty}
       onSpeedDifficultyChange={setSpeedDifficulty}
-      peak={peak}
+      variant={variant}
       changeVariant={changeVariant}
       onStart={startGame}
     />
