@@ -54,6 +54,19 @@ describe("HTTP user data sync", () => {
     mockLocalRepository.createSnapshotHashFromCloudSnapshot.mockReturnValue("hash-1");
   });
 
+  test("shows the platform domain error even if bootstrap disabled sync", async () => {
+    mockCloudRepository.ensureIdentity.mockRejectedValue({
+      errMsg: "request:fail url not in domain list",
+    });
+    const { initializeCloudSync, getCloudSyncStatusText } = await import(
+      "../../src/services/user-data/sync/userDataSyncService"
+    );
+    await initializeCloudSync();
+    const meta = mockLocalRepository.saveCloudSyncMeta.mock.calls[0][0];
+    expect(getCloudSyncStatusText(meta)).toContain("微信未允许此服务器域名");
+    expect(mockLocalRepository.applySnapshot).not.toHaveBeenCalled();
+  });
+
   test("restores the authenticated HTTP snapshot without a CloudBase environment id", async () => {
     const { initializeCloudSync } = await import(
       "../../src/services/user-data/sync/userDataSyncService"

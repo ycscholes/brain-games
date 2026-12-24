@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useDidShow, useUnload } from "@tarojs/taro";
+import { loadImagePath } from "../../utils/publicImage";
 import { addMistake } from "../../domain/training/review";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { resolvePetSpriteUrl } from "../../config/remoteAssets";
@@ -122,20 +123,6 @@ async function resolveDisplayPetSpriteUrl(item: PetDisplayItem, mood: PetSpriteM
     : resolvePetSpriteUrl(item.skin, mood);
 }
 
-function preloadImage(url: string) {
-  if (!url) {
-    return Promise.resolve();
-  }
-
-  return new Promise<void>((resolve) => {
-    Taro.getImageInfo({
-      src: url,
-      success: () => resolve(),
-      fail: () => resolve(),
-    });
-  });
-}
-
 function waitForMs(ms: number) {
   return new Promise<void>((resolve) => {
     setTimeout(resolve, ms);
@@ -178,7 +165,7 @@ async function preloadSpeedQuestionImages(
     images.map(async ({ item, mood }) => {
       try {
         const url = await resolveDisplayPetSpriteUrl(item, mood);
-        await preloadImage(url);
+        if (url) await loadImagePath(url).catch(() => undefined);
       } finally {
         loaded += 1;
         onProgress(loaded, images.length);

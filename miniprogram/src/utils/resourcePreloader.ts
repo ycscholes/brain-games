@@ -1,4 +1,4 @@
-import Taro from "@tarojs/taro";
+import { loadImagePath } from "./publicImage";
 import shape01 from "../assets/shapes/shape_01.svg";
 import shape02 from "../assets/shapes/shape_02.svg";
 import shape03 from "../assets/shapes/shape_03.svg";
@@ -36,34 +36,24 @@ const LOCAL_GAME_IMAGES = [
   shape10,
 ];
 
-function preloadImage(url: string) {
-  if (!url || !shouldPreloadImageWithGetImageInfo(url)) {
-    return Promise.resolve(false);
-  }
-
-  return new Promise<boolean>((resolve) => {
-    Taro.getImageInfo({
-      src: url,
-      success: () => resolve(true),
-      fail: () => resolve(false),
-    });
-  });
-}
-
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T | null> {
   return new Promise((resolve) => {
     const timer = setTimeout(() => resolve(null), timeoutMs);
-    void promise.then((value) => {
-      clearTimeout(timer);
-      resolve(value);
-    }).catch(() => {
-      clearTimeout(timer);
-      resolve(null);
-    });
+    void promise
+      .then((value) => {
+        clearTimeout(timer);
+        resolve(value);
+      })
+      .catch(() => {
+        clearTimeout(timer);
+        resolve(null);
+      });
   });
 }
 
-export async function preloadGameAssets(options?: AssetPreloadOptions): Promise<AssetPreloadProgress> {
+export async function preloadGameAssets(
+  options?: AssetPreloadOptions,
+): Promise<AssetPreloadProgress> {
   try {
     const timeoutMs = options?.timeoutMs ?? 3500;
     let resolvedRemoteCount = 0;
@@ -90,18 +80,22 @@ export async function preloadGameAssets(options?: AssetPreloadOptions): Promise<
         failedImages = progress.failed;
         report();
       });
-      const urls = [...remoteUrls, ...LOCAL_GAME_IMAGES];
+      const urls = [...remoteUrls, ...LOCAL_GAME_IMAGES].filter(shouldPreloadImageWithGetImageInfo);
       imageTotal = urls.length;
       report();
 
       await Promise.all(
-        urls.map(async (url) => {
-          const loaded = await preloadImage(url);
-          loadedImages += 1;
-          if (!loaded) {
-            failedImages += 1;
+        Array.from({ length: Math.min(4, urls.length) }, async () => {
+          while (urls.length) {
+            const url = urls.shift();
+            if (!url) break;
+            const loaded = await loadImagePath(url).catch(() => "");
+            loadedImages += 1;
+            if (!loaded) {
+              failedImages += 1;
+            }
+            report();
           }
-          report();
         }),
       );
     })();

@@ -46,9 +46,9 @@ export function FoodIcon({ food }: { food: FoodItem }) {
 
     hasRetriedRef.current = true;
 
-    void resolveFoodIconUrl(food.imageId, { forceRefresh: true })
+    void resolveFoodIconUrl(food.imageId, { forceRefresh: true, failedUrl: iconUrl })
       .then((url) => {
-        if (url) {
+        if (url && url !== iconUrl) {
           setImageFailed(false);
           setIconUrl(url);
           return;
@@ -59,7 +59,7 @@ export function FoodIcon({ food }: { food: FoodItem }) {
       .catch(() => {
         setImageFailed(true);
       });
-  }, [food.imageId]);
+  }, [food.imageId, iconUrl]);
 
   if (iconUrl && !imageFailed) {
     return (

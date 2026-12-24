@@ -66,15 +66,54 @@ describe("audioFeedbackService", () => {
     mockPlayResult = undefined;
     process.env.TARO_ENV = "weapp";
     mockResolveAudioAssetUrl.mockReset();
-    mockResolveAudioAssetUrl.mockImplementation((assetId: string) => Promise.resolve(`https://audio.example/${assetId}.m4a`));
+    mockResolveAudioAssetUrl.mockImplementation((assetId: string) =>
+      Promise.resolve(`https://audio.example/${assetId}.m4a`),
+    );
     mockReadAppSettings.mockReturnValue({ soundEnabled: true, musicEnabled: true });
     jest.useFakeTimers().setSystemTime(new Date("2026-07-11T00:00:00.000Z"));
   });
 
   afterEach(async () => {
-    const { resetAudioFeedbackForTests } = await import("../../src/services/audio/audioFeedbackService");
+    const { resetAudioFeedbackForTests } = await import(
+      "../../src/services/audio/audioFeedbackService"
+    );
     resetAudioFeedbackForTests();
     jest.useRealTimers();
+  });
+
+  test("retries a failed cue only once and remembers the working URL", async () => {
+    const { playCorrect } = await import("../../src/services/audio/audioFeedbackService");
+    playCorrect();
+    await flushPromises();
+    const context = mockContexts[0];
+    const failedUrl = context.src;
+    mockResolveAudioAssetUrl.mockResolvedValueOnce("https://backup.example/correct.m4a");
+    context.onError.mock.calls[0][0]();
+    await flushPromises();
+    expect(mockResolveAudioAssetUrl).toHaveBeenLastCalledWith("correct", {
+      forceRefresh: true,
+      failedUrl,
+    });
+    expect(context.src).toBe("https://backup.example/correct.m4a");
+    expect(context.play).toHaveBeenCalledTimes(2);
+    context.onError.mock.calls[0][0]();
+    await flushPromises();
+    expect(mockResolveAudioAssetUrl).toHaveBeenCalledTimes(2);
+    playCorrect();
+    await flushPromises();
+    expect(context.src).toBe("https://backup.example/correct.m4a");
+  });
+
+  test("a delayed retry cannot restart stopped ambient playback", async () => {
+    const { startAmbient, stopAmbient } = await import(
+      "../../src/services/audio/audioFeedbackService"
+    );
+    await startAmbient();
+    mockResolveAudioAssetUrl.mockResolvedValueOnce("https://backup.example/ambient.m4a");
+    mockContexts[0].onError.mock.calls[0][0]();
+    stopAmbient();
+    await flushPromises();
+    expect(mockContexts[0].play).toHaveBeenCalledTimes(1);
   });
 
   test("plays enabled tap feedback once within the throttle window", async () => {
@@ -132,7 +171,9 @@ describe("audioFeedbackService", () => {
   });
 
   test("starts and stops ambient music with an independent non-WebAudio context", async () => {
-    const { startAmbient, stopAmbient } = await import("../../src/services/audio/audioFeedbackService");
+    const { startAmbient, stopAmbient } = await import(
+      "../../src/services/audio/audioFeedbackService"
+    );
 
     await startAmbient();
     expect(mockResolveAudioAssetUrl).toHaveBeenCalledWith("ambient");
@@ -154,7 +195,9 @@ describe("audioFeedbackService", () => {
   });
 
   test("stops ambient music immediately when music is disabled from settings", async () => {
-    const { applyAudioSettings, startAmbient } = await import("../../src/services/audio/audioFeedbackService");
+    const { applyAudioSettings, startAmbient } = await import(
+      "../../src/services/audio/audioFeedbackService"
+    );
 
     await startAmbient();
     applyAudioSettings({ musicEnabled: false });

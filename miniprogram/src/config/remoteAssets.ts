@@ -1,3 +1,4 @@
+import { cachedImage, loadImagePath } from "../utils/publicImage";
 import type { PetSkin } from "../domain/pet/types";
 import type { PetSpriteMood } from "../domain/pet/sprite";
 import { getAssetUrl } from "./backend";
@@ -109,10 +110,34 @@ function resolveAsset(path: string): string {
   return getAssetUrl(path);
 }
 
-const petFallback = typeof __PET_FALLBACK_URL__ === "undefined"
+const configuredMirror =
+  typeof __PET_FALLBACK_URL__ === "undefined"
+    ? ""
+    : __PET_FALLBACK_URL__.trim().replace(/\/+$/, "");
+// The production WeChat domain list excludes raw ECS IP addresses.
+const petFallback = /^https:\/\/\d+(?:\.\d+){3}(?:[:/]|$)/.test(configuredMirror)
   ? ""
-  : __PET_FALLBACK_URL__.trim().replace(/\/+$/, "");
+  : configuredMirror;
 let preferMirror = false;
+
+async function retryPublicImage(path: string, options?: ResolveRemoteAssetOptions) {
+  const src = resolveAsset(path);
+  if (!src || !options?.forceRefresh || process.env.TARO_ENV !== "weapp") return "";
+  try {
+    const local = await loadImagePath(src);
+    return local !== options.failedUrl && local !== src ? local : "";
+  } catch {
+    return "";
+  }
+}
+
+function publicAssetUrl(path: string, options?: ResolveRemoteAssetOptions) {
+  const primary = resolveAsset(path);
+  if (!/^https:\/\//i.test(petFallback)) return primary;
+  const mirror = petFallback + "/" + path;
+  if (options?.forceRefresh) return options.failedUrl === mirror ? primary : mirror;
+  return preferMirror ? mirror : primary;
+}
 
 export async function resolvePetSpriteUrl(
   skin: PetSkin,
@@ -120,6 +145,8 @@ export async function resolvePetSpriteUrl(
   options?: ResolveRemoteAssetOptions,
 ): Promise<string> {
   const path = PET_SPRITE_PATHS[skin][mood];
+  const local = await retryPublicImage(path, options);
+  if (local) return local;
   if (options?.forceRefresh && /^https:\/\//i.test(petFallback)) {
     preferMirror = options.failedUrl !== petFallback + "/" + path;
   }
@@ -130,8 +157,8 @@ export async function resolveAudioAssetUrl(
   assetId: AudioAssetId,
   options?: ResolveRemoteAssetOptions,
 ): Promise<string> {
-  void options;
-  return resolveAsset(AUDIO_ASSET_PATHS[assetId]);
+  const path = AUDIO_ASSET_PATHS[assetId];
+  return options?.forceRefresh ? publicAssetUrl(path, options) : resolveAsset(path);
 }
 
 export function getGameAtlasUrls(key: GameAtlas): string[] {
@@ -143,21 +170,21 @@ export function getGameAtlasUrls(key: GameAtlas): string[] {
 
 export function resolveCachedPetSpriteUrl(skin: PetSkin, mood: PetSpriteMood): string {
   const path = PET_SPRITE_PATHS[skin][mood];
-  return preferMirror ? petFallback + "/" + path : resolveAsset(path);
+  return preferMirror ? petFallback + "/" + path : cachedImage(resolveAsset(path));
 }
 
 export function resolveCachedFoodIconUrl(foodId: string): string {
   const path = FOOD_ICON_PATHS[foodId];
-  return path ? resolveAsset(path) : "";
+  return path ? cachedImage(resolveAsset(path)) : "";
 }
 
 export async function resolveFoodIconUrl(
   foodId: string,
   options?: ResolveRemoteAssetOptions,
 ): Promise<string> {
-  void options;
   const path = FOOD_ICON_PATHS[foodId];
-  return path ? resolveAsset(path) : "";
+  if (!path) return "";
+  return (await retryPublicImage(path, options)) || cachedImage(publicAssetUrl(path, options));
 }
 
 export function getAllPetSpriteRemoteAssets(): PetSpriteRemoteAsset[] {
@@ -189,7 +216,7 @@ export async function resolveAllRemoteAssetUrls(
 
   onProgress?.({ loaded, total: assets.length, failed });
   for (const asset of assets) {
-    const url = resolveAsset(asset.path);
+    const url = publicAssetUrl(asset.path);
     if (url) {
       urls.push(url);
     } else {

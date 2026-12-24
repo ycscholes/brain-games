@@ -18,8 +18,9 @@ describe("HTTP remote assets", () => {
   });
 
   test("resolves versioned public assets against the independently configured asset origin", async () => {
-    const { resolveAudioAssetUrl, resolvePetSpriteUrl, getGameAtlasUrls } =
-      await import("../../src/config/remoteAssets");
+    const { resolveAudioAssetUrl, resolvePetSpriteUrl, getGameAtlasUrls } = await import(
+      "../../src/config/remoteAssets"
+    );
 
     await expect(resolvePetSpriteUrl("cat", "idle")).resolves.toBe(
       "https://assets.example.test/assets/v1/pets/cat-idle.png",
@@ -27,9 +28,15 @@ describe("HTTP remote assets", () => {
     await expect(resolveAudioAssetUrl("tap")).resolves.toBe(
       "https://assets.example.test/assets/audio/v1/tap.m4a",
     );
-    expect(getGameAtlasUrls("vehicles")).toEqual(["https://assets.example.test/assets/games/traffic-escape/v9/vehicle-atlas.png"]);
-    expect(getGameAtlasUrls("overhead")).toEqual(["https://assets.example.test/assets/games/traffic-escape/v9/overhead.png"]);
-    expect(getGameAtlasUrls("runners")).toEqual(["https://assets.example.test/assets/games/bird-count/v1/runners.png"]);
+    expect(getGameAtlasUrls("vehicles")).toEqual([
+      "https://assets.example.test/assets/games/traffic-escape/v9/vehicle-atlas.png",
+    ]);
+    expect(getGameAtlasUrls("overhead")).toEqual([
+      "https://assets.example.test/assets/games/traffic-escape/v9/overhead.png",
+    ]);
+    expect(getGameAtlasUrls("runners")).toEqual([
+      "https://assets.example.test/assets/games/bird-count/v1/runners.png",
+    ]);
   });
 
   test("ignores permanent CloudBase URLs cached by the previous asset resolver", async () => {
@@ -88,19 +95,58 @@ test("retries public pet sprites on the HTTPS mirror and can switch back", async
   const runtime = globalThis as { __PET_FALLBACK_URL__?: string };
   runtime.__PET_FALLBACK_URL__ = "https://mirror.example.test/";
   try {
-    const { resolvePetSpriteUrl, resolveCachedPetSpriteUrl, resolveCachedFoodIconUrl } =
-      await import("../../src/config/remoteAssets");
+    const {
+      resolvePetSpriteUrl,
+      resolveCachedPetSpriteUrl,
+      resolveCachedFoodIconUrl,
+      resolveFoodIconUrl,
+      resolveAudioAssetUrl,
+    } = await import("../../src/config/remoteAssets");
     const primary = "https://primary.example.test/assets/v1/pets/cat-idle.png";
     const mirror = "https://mirror.example.test/assets/v1/pets/cat-idle.png";
     expect(resolveCachedPetSpriteUrl("cat", "idle")).toBe(primary);
-    await expect(resolvePetSpriteUrl("cat", "idle", {
-      forceRefresh: true, failedUrl: primary,
-    })).resolves.toBe(mirror);
+    const food = resolveCachedFoodIconUrl("apple");
+    expect(await resolveFoodIconUrl("apple", { forceRefresh: true, failedUrl: food })).toBe(
+      "https://mirror.example.test/assets/v1/pets/food-apple.png",
+    );
+    expect(
+      await resolveAudioAssetUrl("tap", {
+        forceRefresh: true,
+        failedUrl: await resolveAudioAssetUrl("tap"),
+      }),
+    ).toBe("https://mirror.example.test/assets/audio/v1/tap.m4a");
+    await expect(
+      resolvePetSpriteUrl("cat", "idle", {
+        forceRefresh: true,
+        failedUrl: primary,
+      }),
+    ).resolves.toBe(mirror);
     expect(resolveCachedPetSpriteUrl("cat", "idle")).toBe(mirror);
     expect(resolveCachedFoodIconUrl("apple")).toContain("https://primary.example.test/");
-    await expect(resolvePetSpriteUrl("cat", "idle", {
-      forceRefresh: true, failedUrl: mirror,
-    })).resolves.toBe(primary);
+    await expect(
+      resolvePetSpriteUrl("cat", "idle", {
+        forceRefresh: true,
+        failedUrl: mirror,
+      }),
+    ).resolves.toBe(primary);
+  } finally {
+    delete runtime.__PET_FALLBACK_URL__;
+  }
+});
+
+test("does not retry on a raw ECS IP outside the WeChat domain list", async () => {
+  jest.resetModules();
+  const runtime = globalThis as { __PET_FALLBACK_URL__?: string };
+  runtime.__PET_FALLBACK_URL__ = "https://192.0.2.1";
+  process.env.TARO_ASSET_BASE_URL = "https://primary.example.test";
+  try {
+    const { getGameAtlasUrls, resolveAudioAssetUrl } = await import(
+      "../../src/config/remoteAssets"
+    );
+    expect(getGameAtlasUrls("vehicles")).toHaveLength(1);
+    expect(await resolveAudioAssetUrl("tap", { forceRefresh: true })).toContain(
+      "https://primary.example.test/",
+    );
   } finally {
     delete runtime.__PET_FALLBACK_URL__;
   }

@@ -29,7 +29,9 @@ export default function BirdCountStart() {
   usePageShare("pages/bird-count/index");
   const preset = readGameGauntletModePreset();
   const isGauntletPreset = preset !== null;
-  const [mode, setMode] = useState<FarmCountMode>(preset?.farmMode ?? "speed");
+  const [mode, setMode] = useState<FarmCountMode>(
+    preset?.farmMode ?? (readGameRouteParams().mode === "yard" ? "yard" : "speed"),
+  );
   const [difficulty, setDifficulty] = useState<TrainingDifficulty>(preset?.difficulty ?? "normal");
   const [yardDifficulty, setYardDifficulty] = useState<HeadCountDifficulty>(
     preset?.difficulty ?? "normal",

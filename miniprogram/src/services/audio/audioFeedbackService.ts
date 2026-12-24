@@ -23,11 +23,26 @@ function getAudioUrl(assetId: AudioAssetId): Promise<string> {
   return promise;
 }
 
-function createContext(useWebAudioImplement: boolean): AudioContext {
+function createContext(useWebAudioImplement: boolean, asset: AudioAssetId): AudioContext {
   const context = Taro.createInnerAudioContext({ useWebAudioImplement });
   if (process.env.TARO_ENV !== "h5") context.obeyMuteSwitch = true;
+  let retried = false;
   context.onError(() => {
-    // Audio is optional feedback and must never surface a playback error to the player.
+    if (retried) return;
+    retried = true;
+    const failedUrl = context.src;
+    void resolveAudioAssetUrl(asset, { forceRefresh: true, failedUrl })
+      .then((url) => {
+        if (!url || url === failedUrl || context.src !== failedUrl) return;
+        const settings = readAppSettings();
+        if (asset === "ambient") {
+          if (!ambientRequested || !settings.musicEnabled || ambientContext !== context) return;
+        } else if (!settings.soundEnabled || cueContexts.get(asset) !== context) return;
+        urlPromises.set(asset, Promise.resolve(url));
+        context.src = url;
+        playSafely(context);
+      })
+      .catch(() => undefined);
   });
   return context;
 }
@@ -50,7 +65,7 @@ function getCueContext(cue: SoundCue): AudioContext {
   const current = cueContexts.get(cue);
   if (current) return current;
 
-  const context = createContext(true);
+  const context = createContext(true, cue);
   cueContexts.set(cue, context);
   return context;
 }
@@ -96,12 +111,17 @@ export async function startAmbient(): Promise<void> {
   if (!readAppSettings().musicEnabled) return;
 
   const url = await getAudioUrl("ambient");
-  if (!url || !ambientRequested || requestVersion !== ambientRequestVersion || !readAppSettings().musicEnabled) {
+  if (
+    !url ||
+    !ambientRequested ||
+    requestVersion !== ambientRequestVersion ||
+    !readAppSettings().musicEnabled
+  ) {
     return;
   }
 
   try {
-    const context = ambientContext || createContext(false);
+    const context = ambientContext || createContext(false, "ambient");
     ambientContext = context;
     context.loop = true;
     context.volume = AMBIENT_VOLUME;

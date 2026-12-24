@@ -13,12 +13,23 @@ let syncQueuedWhileInFlight = false;
 let initializePromise: Promise<void> | null = null;
 let activeSyncPromise: Promise<void> | null = null;
 
+function syncErrorMessage(error: unknown) {
+  const message =
+    error instanceof Error
+      ? error.message
+      : String((error as { errMsg?: string } | null)?.errMsg || "");
+  if (/url not in domain list/i.test(message)) return "微信未允许此服务器域名";
+  if (/ssl|tls|certificate/i.test(message)) return "无法建立安全连接";
+  if (/timeout/i.test(message)) return "连接服务器超时";
+  return error instanceof Error ? error.message : "连接服务器失败，请稍后重试";
+}
+
 export function getCloudSyncStatusText(meta: CloudSyncMeta): string {
   if (meta.lastSyncError === "missing backend api url") return "后端备份未启用：缺少后端 API 地址";
-  if (!meta.cloudEnabled) return "后端备份未启用";
   if (meta.lastSyncStatus === "syncing") return "后端备份同步中";
   if (meta.lastSyncStatus === "error")
     return meta.lastSyncError ? `后端备份失败：${meta.lastSyncError}` : "后端备份失败";
+  if (!meta.cloudEnabled) return "后端备份未启用";
   if (meta.lastCloudSyncAt) return `最近后端备份：${meta.lastCloudSyncAt}`;
   return "后端备份已启用";
 }
@@ -72,7 +83,7 @@ async function uploadSnapshotOnce(reason: "startup" | "change") {
     });
     emitCloudSyncStatusChangedEvent();
   } catch (error) {
-    const message = error instanceof Error ? error.message : "unknown sync error";
+    const message = syncErrorMessage(error);
     userDataLocalRepository.saveCloudSyncMeta({
       lastSyncStatus: "error",
       lastSyncError: message,
@@ -157,7 +168,7 @@ async function bootstrapCloudSync() {
     });
     emitCloudSyncStatusChangedEvent();
   } catch (error) {
-    const message = error instanceof Error ? error.message : "cloud bootstrap failed";
+    const message = syncErrorMessage(error);
     userDataLocalRepository.saveCloudSyncMeta({
       cloudEnabled: false,
       lastSyncStatus: "error",
@@ -243,7 +254,7 @@ export async function syncLocalUserDataToCloudNow() {
     });
     emitCloudSyncStatusChangedEvent();
   } catch (error) {
-    const message = error instanceof Error ? error.message : "unknown sync error";
+    const message = syncErrorMessage(error);
     userDataLocalRepository.saveCloudSyncMeta({
       lastSyncStatus: "error",
       lastSyncError: message,
