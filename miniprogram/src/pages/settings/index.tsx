@@ -15,6 +15,8 @@ import {
 } from "../../utils/trainingStorage";
 import { usePageShare } from "../../utils/share";
 import { applyAudioSettings, playTap } from "../../services/audio/audioFeedbackService";
+import { reconnect } from "../../services/syncRecovery";
+import { observationStatus } from "../../services/playObservations";
 import "./index.scss";
 
 interface DashboardSnapshot {
@@ -33,12 +35,27 @@ export default function SettingsPage() {
   const [petCount, setPetCount] = useState(0);
   const [cloudMeta, setCloudMeta] = useState<CloudSyncMeta>(() => readCloudSyncMeta());
 
+  const [connecting, setConnecting] = useState(false);
+  const stats = observationStatus();
   const refresh = useCallback(() => {
     setSettings(readAppSettings());
     setDashboard(readDashboardStats());
     setPetCount(readPetData().pets.length);
     setCloudMeta(readCloudSyncMeta());
   }, []);
+
+  const handleReconnect = async () => {
+    if (connecting) return;
+    setConnecting(true);
+    try {
+      await reconnect();
+    } catch {
+      void Taro.showToast({ title: "同步未完成，请稍后重试", icon: "none" });
+    } finally {
+      setConnecting(false);
+      refresh();
+    }
+  };
 
   useDidShow(() => {
     refresh();
@@ -166,8 +183,15 @@ export default function SettingsPage() {
         <View className={`privacy-badge ${cloudMeta.cloudEnabled ? "privacy-badge-accepted" : ""}`}>
           <Text className="privacy-badge-text">{getCloudSyncStatusText(cloudMeta)}</Text>
         </View>
-        {cloudMeta.openid ? (
-          <Text className="paragraph">后端身份已建立：{cloudMeta.openid}</Text>
+        {process.env.TARO_ENV === "weapp" ? (
+          <View>
+            <Text className="paragraph">微信账号 · {cloudMeta.openid ? "已关联" : "尚未关联"}</Text>
+            <Text className="paragraph">对局统计 · 待上报 {stats.pending} 局</Text>
+            <Text className="paragraph">最近上报 · {stats.result}</Text>
+            <View className="primary-action" onClick={handleReconnect}>
+              <Text className="primary-action-text">{connecting ? "正在同步…" : "重新连接并同步"}</Text>
+            </View>
+          </View>
         ) : null}
         <View className={`privacy-badge ${settings.privacyAccepted ? "privacy-badge-accepted" : ""}`}>
           <Text className="privacy-badge-text">

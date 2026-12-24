@@ -123,3 +123,21 @@ test("settlement while start upload is pending cannot be erased by the earlier a
   await s.flushObservations();
   expect(mockSend).toHaveBeenCalledTimes(2);
 });
+
+test("reconnect shows pending, failed and acknowledged states without leaking another account", async () => {
+  process.env.TARO_ENV = "weapp";
+  const s = services();
+  const run = s.createGameRun("mental-math", {});
+  s.observeStart(run, false);
+  s.observeEnd(run, { correctCount: 1 });
+  expect(s.observationStatus().pending).toBe(1);
+  login("one");
+  mockSend.mockRejectedValueOnce(new Error("offline"));
+  await s.flushObservations();
+  expect(s.observationStatus()).toEqual({ pending: 1, result: expect.stringContaining("未确认") });
+  mockSend.mockResolvedValueOnce(true);
+  await s.flushObservations();
+  expect(s.observationStatus()).toEqual({ pending: 0, result: expect.stringContaining("成功") });
+  login("other");
+  expect(s.observationStatus().result).toBe("暂无上报记录");
+});

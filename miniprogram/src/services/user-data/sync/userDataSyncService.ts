@@ -121,9 +121,10 @@ async function bootstrapCloudSync() {
       return;
     }
 
+    const cloudSnapshot = await userDataCloudRepository.pullSnapshot();
+    // A game may finish while the network request is in flight.
     const localHasData = userDataLocalRepository.hasMeaningfulLocalData();
     const meta = userDataLocalRepository.readCloudSyncMeta();
-    const cloudSnapshot = await userDataCloudRepository.pullSnapshot();
 
     if (cloudSnapshot && !localHasData) {
       userDataLocalRepository.applySnapshot(cloudSnapshot);
@@ -183,7 +184,9 @@ export async function initializeCloudSync() {
     return initializePromise;
   }
 
-  initializePromise = initializeCloudSyncOnce();
+  initializePromise = initializeCloudSyncOnce().finally(() => {
+    initializePromise = null;
+  });
   return initializePromise;
 }
 
@@ -202,6 +205,11 @@ async function initializeCloudSyncOnce() {
     scheduleCloudBackup();
   });
 
+  if (pendingSyncTimer) {
+    clearTimeout(pendingSyncTimer);
+    pendingSyncTimer = null;
+  }
+  if (activeSyncPromise) await activeSyncPromise;
   await bootstrapCloudSync();
 }
 

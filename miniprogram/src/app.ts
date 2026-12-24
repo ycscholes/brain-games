@@ -1,8 +1,6 @@
 import { PropsWithChildren } from "react";
-import { useLaunch } from "@tarojs/taro";
-import { flushObservations } from "./services/playObservations";
-import { initializeCloudSync } from "./services/user-data/sync/userDataSyncService";
-
+import Taro, { useLaunch } from "@tarojs/taro";
+import { reconnect } from "./services/syncRecovery";
 import "./app.scss";
 
 if (process.env.TARO_ENV === "h5") {
@@ -13,13 +11,13 @@ const CLOUD_SYNC_START_DELAY_MS = 1200;
 
 function App({ children }: PropsWithChildren) {
   useLaunch(() => {
-    setTimeout(() => {
-      void initializeCloudSync()
-        .then(flushObservations)
-        .catch(() => {
-          // cloud backup should never block local usage
-        });
-    }, CLOUD_SYNC_START_DELAY_MS);
+    const sync = () => void reconnect().catch(() => {});
+    setTimeout(sync, CLOUD_SYNC_START_DELAY_MS);
+    if (process.env.TARO_ENV === "weapp") {
+      Taro.onNetworkStatusChange(({ isConnected }) => {
+        if (isConnected) sync();
+      });
+    }
     console.log("App launched.");
   });
 

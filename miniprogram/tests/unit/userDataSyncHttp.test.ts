@@ -89,6 +89,23 @@ describe("HTTP user data sync", () => {
     );
   });
 
+  test("retries a failed login and rechecks local changes after pulling", async () => {
+    mockCloudRepository.ensureIdentity.mockRejectedValueOnce(new Error("offline"));
+    mockCloudRepository.pullSnapshot.mockImplementationOnce(async () => {
+      mockLocalRepository.hasMeaningfulLocalData.mockReturnValue(true);
+      return { updatedAt: "2026-10-07T00:00:00.000Z" };
+    });
+    mockLocalRepository.isLocalSnapshotNewer.mockReturnValue(true);
+    const { initializeCloudSync } = await import(
+      "../../src/services/user-data/sync/userDataSyncService"
+    );
+    await initializeCloudSync();
+    await initializeCloudSync();
+    expect(mockCloudRepository.ensureIdentity).toHaveBeenCalledTimes(2);
+    expect(mockLocalRepository.isLocalSnapshotNewer).toHaveBeenCalled();
+    expect(mockLocalRepository.applySnapshot).not.toHaveBeenCalled();
+  });
+
   test("keeps local data intact when remote snapshot retrieval fails", async () => {
     mockLocalRepository.hasMeaningfulLocalData.mockReturnValue(true);
     mockCloudRepository.pullSnapshot.mockRejectedValue(new Error("API unavailable"));

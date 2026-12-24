@@ -1,4 +1,5 @@
 import Taro from "@tarojs/taro";
+import { emitCloudSyncStatusChangedEvent } from "./user-data/local/userDataEvents";
 import type { GameRun } from "../utils/gameFlowSession";
 import { readCloudSyncMeta } from "./user-data/local/cloudSyncMetaStore";
 import { sendPlayBatch } from "./user-data/cloud/backendHttpClient";
@@ -16,6 +17,7 @@ type LocalRow = Observation & { sent?: boolean };
 interface Log {
   owner: string | null;
   rows: LocalRow[];
+  lastUpload?: { at: number; ok: boolean };
 }
 const supported = new Set([
   "traffic-escape",
@@ -135,6 +137,28 @@ export function observeEnd(run: Run, result?: object) {
   }
 }
 
+function eligible(row: LocalRow, now: number) {
+  return (
+    !row.sent &&
+    row.started_ms >= now - 30 * 86400000 &&
+    row.started_ms <= now + 300000 &&
+    (row.ended_ms ?? 0) <= now + 300000
+  );
+}
+
+export function observationStatus() {
+  const log = currentLog();
+  const now = Date.now();
+  const pending = log.rows.filter((row) => eligible(row, now)).length;
+  const last = log.lastUpload;
+  return {
+    pending,
+    result: last
+      ? (last.ok ? "成功" : "未确认") + " · " + new Date(last.at).toLocaleString()
+      : "暂无上报记录",
+  };
+}
+
 export async function flushObservations() {
   if (!remote) return;
   if (sending) {
@@ -148,15 +172,7 @@ export async function flushObservations() {
       const log = currentLog();
       if (!log.owner || !readCloudSyncMeta().cloudEnabled) return;
       const now = Date.now();
-      const rows = log.rows
-        .filter(
-          (r) =>
-            !r.sent &&
-            r.started_ms >= now - 30 * 86400000 &&
-            r.started_ms <= now + 300000 &&
-            (r.ended_ms ?? 0) <= now + 300000,
-        )
-        .slice(0, 40);
+      const rows = log.rows.filter((row) => eligible(row, now)).slice(0, 40);
       if (!rows.length) return;
       save(log);
       const batch = rows.map(({ run_id, game_id, state, started_ms, ended_ms }) => ({
@@ -166,9 +182,14 @@ export async function flushObservations() {
         started_ms,
         ended_ms,
       }));
-      if (!(await sendPlayBatch(log.owner, batch))) return;
+      const ok = await sendPlayBatch(log.owner, batch).catch(() => false);
       const latest = readLog();
       if (latest.owner !== log.owner) return;
+      latest.lastUpload = { at: Date.now(), ok: Boolean(ok) };
+      if (!ok) {
+        save(latest);
+        return;
+      }
       for (const row of latest.rows) {
         if (batch.some((b) => b.run_id === row.run_id && b.state === row.state)) row.sent = true;
       }
@@ -179,5 +200,6 @@ export async function flushObservations() {
     /* Retry on next play or authenticated launch. */
   } finally {
     sending = false;
+    if (Taro.eventCenter) emitCloudSyncStatusChangedEvent();
   }
 }
