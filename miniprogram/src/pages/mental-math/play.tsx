@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { usePlayObservation } from "../../utils/usePlayObservation";
 import { COACH, readDrills, updateDrills, chooseProblem, expressionKey, weakest } from "./coach";
 import { addMistake } from "../../domain/training/review";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
@@ -49,6 +50,7 @@ export default function MentalMath() {
       ? (getCurrentInstance().router?.params?.runId ?? "")
       : "";
   const routeRun = readMentalMathRun(runId);
+  usePlayObservation(routeRun);
   const allowSettledRef = useRef(false);
 
   useEffect(() => {

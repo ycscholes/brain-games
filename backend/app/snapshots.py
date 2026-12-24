@@ -7,7 +7,10 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
+
+from app.models import PlayObservation
 
 from app.auth import get_current_openid
 from app.db import get_db_session
@@ -293,10 +296,12 @@ def sync_snapshot(
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
 
-    lock_user(session, openid)
+    owner = lock_user(session, openid)
     existing_snapshot = load_user_snapshot(session, openid)
 
     allow_clear = action == "clearProductData" and confirm_destructive_sync is True
+    if allow_clear:
+        session.execute(delete(PlayObservation).where(PlayObservation.user_id == owner.id))
     if not allow_clear and is_suspicious_destructive_sync(existing_snapshot, incoming):
         raise HTTPException(status_code=409, detail="destructive user snapshot sync rejected")
 

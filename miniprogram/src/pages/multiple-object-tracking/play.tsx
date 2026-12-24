@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { usePlayObservation } from "../../utils/usePlayObservation";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { usePageShare } from "../../utils/share";
 import {
@@ -53,6 +54,7 @@ export default function MultipleObjectTrackingPlay() {
   const [run, setRun] = useState<MultipleObjectTrackingRun | null>(() =>
     readMultipleObjectTrackingRun(runId),
   );
+  usePlayObservation(run);
   const [best, setBest] = useState(() => (run ? readBestScore(run.payload.difficulty) : 0));
   const routeRun = run;
   const runRef = useRef(run);

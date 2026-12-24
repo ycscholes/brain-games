@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text } from "@tarojs/components";
 import Taro, { getCurrentInstance, useDidShow, useLoad, useUnload } from "@tarojs/taro";
+import { usePlayObservation } from "../../utils/usePlayObservation";
 import { practiceAnswer, practiceKey, practiceStart } from "./practice";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { type TrainingDifficulty } from "../../utils/trainingStorage";
@@ -52,6 +53,7 @@ export default function DigitSpan() {
   const exercise = params?.ordered === "1" ? "ordered" : "reverse";
   const exerciseLabel = exercise === "ordered" ? "排序" : "倒序";
   const routeRun = readDigitSpanRun(runId);
+  usePlayObservation(routeRun);
   const allowSettledRef = useRef(false);
 
   useEffect(() => {

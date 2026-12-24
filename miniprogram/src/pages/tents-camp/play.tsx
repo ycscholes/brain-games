@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { usePlayObservation } from "../../utils/usePlayObservation";
 import { nextPuzzles as drawPuzzles } from "../../utils/localPuzzleDeck";
 import { addMistake, coordinate } from "../../domain/training/review";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
@@ -60,6 +61,7 @@ export default function TentsCamp() {
       ? (getCurrentInstance().router?.params?.runId ?? "")
       : "";
   const routeRun = readTentsCampRun(runId);
+  usePlayObservation(routeRun);
   const allowSettledRef = useRef(false);
 
   useEffect(() => {

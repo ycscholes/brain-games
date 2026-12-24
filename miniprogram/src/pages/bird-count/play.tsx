@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useDidShow, useUnload } from "@tarojs/taro";
+import { usePlayObservation } from "../../utils/usePlayObservation";
 import { loadImagePath } from "../../utils/publicImage";
 import { addMistake } from "../../domain/training/review";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
@@ -190,6 +191,7 @@ export default function FarmCount() {
       ? (getCurrentInstance().router?.params?.runId ?? "")
       : "";
   const routeRun = readBirdCountRun(runId);
+  usePlayObservation(routeRun);
   const allowSettledRef = useRef(false);
 
   useEffect(() => {

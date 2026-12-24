@@ -315,3 +315,19 @@ export async function callSyncUserDataFunction(data: Record<string, unknown>) {
   const result = await requestBackendJson<{ updatedAt?: string }>("/api/user-data", "POST", data);
   return { result };
 }
+
+// Analytics must never trigger login or retry under a different account.
+export async function sendPlayBatch(owner: string, rows: object[]): Promise<boolean> {
+  if (process.env.TARO_ENV !== "weapp" || !API_CONFIG.apiBaseUrl) return false;
+  const context = createAuthContext();
+  const session = readStoredSession(context);
+  if (!session || session.openid !== owner) return false;
+  const response = await requestWithToken<{ accepted?: number }>(
+    "/api/play-observations",
+    "POST",
+    rows,
+    session.accessToken,
+    context,
+  );
+  return response.statusCode === 200 && response.data?.accepted === rows.length;
+}

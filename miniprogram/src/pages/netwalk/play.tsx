@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { usePlayObservation } from "../../utils/usePlayObservation";
 import { nextPuzzles } from "../../utils/localPuzzleDeck";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { type TrainingDifficulty } from "../../utils/trainingStorage";
@@ -48,6 +49,7 @@ export default function Netwalk() {
       ? (getCurrentInstance().router?.params?.runId ?? "")
       : "";
   const routeRun = readNetwalkRun(runId);
+  usePlayObservation(routeRun);
   const allowSettledRef = useRef(false);
 
   useEffect(() => {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { usePlayObservation } from "../../utils/usePlayObservation";
 import { boardLength } from "../../utils/boardLength";
 import { addMistake, coordinate } from "../../domain/training/review";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
@@ -47,6 +48,7 @@ export default function HidatoPage() {
       ? (getCurrentInstance().router?.params?.runId ?? "")
       : "";
   const routeRun = readHidatoRun(runId);
+  usePlayObservation(routeRun);
   const allowSettledRef = useRef(false);
 
   useEffect(() => {

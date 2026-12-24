@@ -1,5 +1,6 @@
 import { PropsWithChildren } from "react";
 import { useLaunch } from "@tarojs/taro";
+import { flushObservations } from "./services/playObservations";
 import { initializeCloudSync } from "./services/user-data/sync/userDataSyncService";
 
 import "./app.scss";
@@ -13,9 +14,11 @@ const CLOUD_SYNC_START_DELAY_MS = 1200;
 function App({ children }: PropsWithChildren) {
   useLaunch(() => {
     setTimeout(() => {
-      void initializeCloudSync().catch(() => {
-        // cloud backup should never block local usage
-      });
+      void initializeCloudSync()
+        .then(flushObservations)
+        .catch(() => {
+          // cloud backup should never block local usage
+        });
     }, CLOUD_SYNC_START_DELAY_MS);
     console.log("App launched.");
   });

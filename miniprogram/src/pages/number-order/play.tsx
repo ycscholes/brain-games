@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { usePlayObservation } from "../../utils/usePlayObservation";
 import { addMistake } from "../../domain/training/review";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { usePageShare } from "../../utils/share";
@@ -39,6 +40,7 @@ export default function NumberOrderPlay() {
       ? (getCurrentInstance().router?.params?.runId ?? "")
       : "";
   const [run, setRun] = useState<NumberOrderRun | null>(() => readNumberOrderRun(runId));
+  usePlayObservation(run);
   const routeRun = run;
   const runRef = useRef(run);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);

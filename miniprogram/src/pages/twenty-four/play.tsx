@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text } from "@tarojs/components";
 import Taro, { getCurrentInstance, useDidShow, useLoad, useUnload } from "@tarojs/taro";
+import { usePlayObservation } from "../../utils/usePlayObservation";
 import {
   MASTERY_KEY,
   REVIEW_KEY,
@@ -71,6 +72,7 @@ export default function TwentyFour() {
   const fractions = practice && getCurrentInstance().router?.params?.pack === "fractions";
   const recent = useRef<string[]>([]);
   const routeRun = readTwentyFourRun(runId);
+  usePlayObservation(routeRun);
   const advancing = useRef<ReturnType<typeof setTimeout> | null>(null);
   const allowSettledRef = useRef(false);
 

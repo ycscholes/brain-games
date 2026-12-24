@@ -19,6 +19,7 @@ RELATIONAL_TABLES = {
     "pet_accounts",
     "points_ledger",
     "training_records",
+    "play_observations",
     "pets",
     "sticker_reward_claims",
     "storage_objects",
@@ -752,4 +753,4 @@ def test_upgrade_from_applied_0001_allows_work_while_deletion_is_queued(engine) 
             updated_at=now,
         ))
     with engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0004_account_pet_guards"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0005_play_observations"

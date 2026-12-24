@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { View, Text } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { usePlayObservation } from "../../utils/usePlayObservation";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { MAX_POINTS_PER_SESSION, type TrainingDifficulty } from "../../utils/trainingStorage";
 import { isGameGauntletRun } from "../../utils/gameGauntlet";
@@ -61,6 +62,7 @@ export default function RockPaperScissors() {
       ? (getCurrentInstance().router?.params?.runId ?? "")
       : "";
   const [routeRun] = useState(() => readRockPaperScissorsRun(runId));
+  usePlayObservation(routeRun);
   const allowSettledRef = useRef(false);
 
   useEffect(() => {

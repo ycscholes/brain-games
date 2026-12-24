@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Image, View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { usePlayObservation } from "../../utils/usePlayObservation";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { resolvePetSpriteUrl } from "../../config/remoteAssets";
 import { syncPetData } from "../../utils/petStorage";
@@ -201,6 +202,7 @@ export default function MemoryChallenge() {
       ? (getCurrentInstance().router?.params?.runId ?? "")
       : "";
   const routeRun = readMemoryChallengeRun(runId);
+  usePlayObservation(routeRun);
   const allowSettledRef = useRef(false);
 
   useEffect(() => {

@@ -499,6 +499,7 @@ export function saveAppSettings(
 
 export function clearProductData() {
   const gameSpecificKeys: string[] = [
+    "play_observations_v1",
     FLIP_LIGHTS_CLEARED_KEY, FLIP_LIGHTS_BEST_MOVES_KEY,
     "twenty_four_review_v1","math_coach_v1","net_perfect_v1","traffic_routes_v1", "twenty_four_independent_v1", "flip_lights_daily_v1",
   ];

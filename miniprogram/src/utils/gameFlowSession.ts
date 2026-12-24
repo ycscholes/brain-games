@@ -1,4 +1,5 @@
 import Taro from "@tarojs/taro";
+import { observeEnd } from "../services/playObservations";
 import type { TrainingGameId } from "../domain/training/types";
 
 const STORAGE_KEY_PREFIX = "game_flow_run_v1";
@@ -94,22 +95,26 @@ export function settleGameRun<TPayload extends object, TResult extends object>(
 ): GameRun<TPayload, TResult> | null {
   const run = readGameRun<TPayload, TResult>(gameId, runId);
   if (!run || run.status !== "active") return null;
-  return saveGameRun({
+  const saved = saveGameRun({
     ...run,
-    status: "settled",
+    status: "settled" as const,
     updatedAt: new Date().toISOString(),
     result,
   });
+  observeEnd(run, result);
+  return saved;
 }
 
 export function abandonGameRun<TPayload extends object>(gameId: TrainingGameId, runId: string): GameRun<TPayload> | null {
   const run = readGameRun<TPayload>(gameId, runId);
   if (!run || run.status !== "active") return null;
-  return saveGameRun({
+  const saved = saveGameRun({
     ...run,
-    status: "abandoned",
+    status: "abandoned" as const,
     updatedAt: new Date().toISOString(),
   });
+  observeEnd(run);
+  return saved;
 }
 
 export function updateSettledGameRunResult<TPayload extends object, TResult extends object>(

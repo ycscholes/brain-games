@@ -13,6 +13,7 @@ from app.models import (
     CustomPetImageVersion,
     Pet,
     PetAccount,
+    PlayObservation,
     TrainingRecord,
 )
 from app.user_repository import ensure_user
@@ -125,8 +126,15 @@ def test_normal_sync_rejects_a_suspicious_clear(client: TestClient, login) -> No
     assert len(after["trainingRecords"]) == 8
 
 
-def test_explicit_clear_replaces_snapshot_and_keeps_created_at(client: TestClient, login) -> None:
+def test_explicit_clear_replaces_snapshot_and_keeps_created_at(client: TestClient, login, engine) -> None:
+    from time import time
+    from sqlalchemy import select
+
     headers = auth(login, "alice")
+    for owner, credentials in (("alice", headers), ("bob", auth(login, "bob"))):
+        event = dict(run_id="run_play_" + owner, game_id="hidato",
+                     started_ms=int(time() * 1000), state="active")
+        assert client.post("/api/play-observations", headers=credentials, json=[event]).status_code == 200
     client.post(
         "/api/user-data",
         json={"snapshot": snapshot(records=[{"id": "r1"}], balance=10)},
@@ -145,6 +153,8 @@ def test_explicit_clear_replaces_snapshot_and_keeps_created_at(client: TestClien
     current = client.get("/api/user-data", headers=headers).json()["snapshot"]
 
     assert response.status_code == 200
+    with engine.connect() as conn:
+        assert conn.scalars(select(PlayObservation.run_id)).all() == ["run_play_bob"]
     assert current["trainingRecords"] == []
     assert current["petData"]["balance"] == 0
     assert current["createdAt"] == "2026-10-07T00:00:00.000Z"

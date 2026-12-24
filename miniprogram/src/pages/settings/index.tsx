@@ -69,7 +69,7 @@ export default function SettingsPage() {
     try {
       const result = await Taro.showModal({
         title: "清除本地数据",
-        content: "将删除训练记录、错题本、宠物存档、历史最高分和设置，且无法恢复。确认继续吗？",
+        content: "将删除本机对局统计、训练记录、错题本、宠物存档、历史最高分和设置，且无法恢复。确认继续吗？",
         confirmColor: "#dc2626",
       });
 
@@ -156,7 +156,9 @@ export default function SettingsPage() {
       <View className="settings-card">
         <Text className="card-title">数据与隐私</Text>
         <Text className="paragraph">
-          当前版本采用本地优先 + 后端备份：训练记录、宠物数据和设置先保存在本机，并在网络可用时同步到配置的后端。
+          {process.env.TARO_ENV === "h5"
+            ? "网页训练记录与对局统计仅保存在本浏览器。"
+            : "训练记录、宠物数据和设置先保存在本机。小程序启用后端备份后，还会按账号同步正式单项游戏的对局编号、游戏、开始及结束时间和结果，用于统计完成与复玩情况。统计不含答案和宠物图片。"}
         </Text>
         <Text className="paragraph">
           清除本地数据不会自动删除后端备份；如果后端已有快照，后续进入应用时可能恢复已备份的进度。

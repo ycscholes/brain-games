@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { usePlayObservation } from "../../utils/usePlayObservation";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { useGameAtlas } from "../../hooks/useGameAtlas";
 import {
@@ -42,6 +43,7 @@ export default function TrafficEscapePlay() {
   const params = getCurrentInstance().router?.params ?? {};
   const runId = typeof params.runId === "string" ? params.runId : "";
   const [run, setRun] = useState<TrafficEscapeRun | null>(() => readTrafficEscapeRun(runId));
+  usePlayObservation(run);
   const allowSettledRef = useRef(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [feedback, setFeedback] = useState("红车驶向右侧出口。先腾出它前方的车道。");

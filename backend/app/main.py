@@ -19,6 +19,7 @@ from app.custom_pets import router as custom_pet_router
 from app.db import Database, get_db_session
 from app.files import router as files_router
 from app.settings import Settings, get_settings
+from app.play_observations import router as observation_router
 from app.snapshots import router as user_data_router
 from app.user_repository import ensure_user
 
@@ -48,7 +49,7 @@ class SnapshotBodyLimitMiddleware:
             max_bytes = 4 * 1024 * 1024 + 64 * 1024
         elif path == "/api/custom-pets":
             max_bytes = 64 * 1024
-        elif path in ("/api/files", "/api/auth/login"):
+        elif path in ("/api/files", "/api/auth/login", "/api/play-observations"):
             max_bytes = 16 * 1024
         else:
             await self.app(scope, receive, send)
@@ -114,6 +115,7 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
     app = FastAPI(title="brain-games API", docs_url=None, redoc_url=None, lifespan=lifespan)
     app.add_middleware(SnapshotBodyLimitMiddleware)
     app.include_router(user_data_router)
+    app.include_router(observation_router)
     app.include_router(custom_pet_router)
     app.include_router(files_router)
 

@@ -436,3 +436,21 @@ class CustomPetImageVersion(Base):
     cuddle_storage_object_id: Mapped[int | None] = mapped_column(BigInteger)
     hungry_file_ref: Mapped[str | None] = mapped_column(Text)
     hungry_storage_object_id: Mapped[int | None] = mapped_column(BigInteger)
+
+
+class PlayObservation(Base):
+    __tablename__ = "play_observations"
+    __table_args__ = (
+        PrimaryKeyConstraint("user_id", "run_id", name="pk_play_observations"),
+        ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE", name="fk_play_user"),
+        CheckConstraint("state IN ('active','completed','failed','exited')", name="ck_play_state"),
+        CheckConstraint("(state = 'active') = (ended_ms IS NULL) AND ended_ms >= started_ms",
+                        name="ck_play_times"),
+        Index("ix_play_history", "user_id", "game_id", "started_ms"),
+    )
+    user_id: Mapped[int] = mapped_column(BigInteger)
+    run_id: Mapped[str] = mapped_column(String(96))
+    game_id: Mapped[str] = mapped_column(String(32))
+    started_ms: Mapped[int] = mapped_column(BigInteger)
+    ended_ms: Mapped[int | None] = mapped_column(BigInteger)
+    state: Mapped[str] = mapped_column(String(12))

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button, Text, View } from "@tarojs/components";
 import { useUnload } from "@tarojs/taro";
+import { usePlayObservation } from "../../utils/usePlayObservation";
 import { playComplete, playTap } from "../../services/audio/audioFeedbackService";
 import { goToGameResult, goToGameStart, readGameRouteParams } from "../../utils/gameRoute";
 import { usePageShare } from "../../utils/share";
@@ -17,6 +18,7 @@ export default function FlipLightsPlay() {
   usePageShare("pages/flip-lights/index");
   const { runId = "" } = readGameRouteParams();
   const [run, setRun] = useState(() => readFlipLightsRun(runId));
+  usePlayObservation(run);
   const level = run ? getFlipLightsRunLevel(run.payload) : undefined;
   const valid = run?.status === "active" && Boolean(level);
   useEffect(() => {

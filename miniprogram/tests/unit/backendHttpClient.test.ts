@@ -38,6 +38,42 @@ describe("backend HTTP client", () => {
     process.env.TARO_DEV_IDENTITY = "";
   });
 
+  test("only sends play observations with a matching cached WeChat session", async () => {
+    const target = process.env.TARO_ENV;
+    try {
+      process.env.TARO_ENV = "weapp";
+      const { sendPlayBatch, callLoginFunction } = await import(
+        "../../src/services/user-data/cloud/backendHttpClient"
+      );
+      const rows = [{ run_id: "run_abcd", state: "active", game_id: "netwalk", started_ms: 123 }];
+      expect(await sendPlayBatch("one", rows)).toBe(false);
+      expect(mockLogin).not.toHaveBeenCalled();
+      mockLogin.mockResolvedValue({ code: "wx-code" });
+      mockRequest.mockResolvedValueOnce({
+        statusCode: 200,
+        data: { openid: "one", accessToken: "access-1", expiresIn: 3600 },
+      });
+      await callLoginFunction();
+      expect(await sendPlayBatch("two", rows)).toBe(false);
+      mockRequest.mockResolvedValueOnce({ statusCode: 200, data: { accepted: 1 } });
+      expect(await sendPlayBatch("one", rows)).toBe(true);
+      expect(mockRequest).toHaveBeenCalledTimes(2);
+      expect(mockRequest).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          method: "POST",
+          url: API_BASE_URL + "/api/play-observations",
+          data: rows,
+          header: expect.objectContaining({ Authorization: "Bearer access-1" }),
+        }),
+      );
+      process.env.TARO_ENV = "h5";
+      expect(await sendPlayBatch("one", rows)).toBe(false);
+    } finally {
+      if (target === undefined) delete process.env.TARO_ENV;
+      else process.env.TARO_ENV = target;
+    }
+  });
+
   test("uses Taro login and HTTP endpoints without requiring wx.cloud", async () => {
     mockLogin.mockResolvedValue({ code: "wx-code" });
     mockRequest
