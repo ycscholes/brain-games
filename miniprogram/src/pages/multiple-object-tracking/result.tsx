@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Text, View } from "@tarojs/components";
 import Taro, { getCurrentInstance } from "@tarojs/taro";
 import { TrainingResult } from "../../components/TrainingSurface";
 import StickerShareButton from "../../components/stickers/StickerShareButton";
@@ -29,7 +30,11 @@ export default function MultipleObjectTrackingResult() {
         (run.payload.difficulty === "normal" ? Taro.getStorageSync(STORAGE_KEY_PREFIX) : 0),
     ) || result.score;
   const restart = () => {
-    const nextRun = createMultipleObjectTrackingRun(run.payload.difficulty, Date.now(), run.payload.boardSize);
+    const nextRun = createMultipleObjectTrackingRun(
+      run.payload.difficulty,
+      Date.now(),
+      run.payload.boardSize,
+    );
     void replaceWithGamePlay("multiple-object-tracking", nextRun.runId, readGameRouteParams());
   };
 
@@ -61,11 +66,51 @@ export default function MultipleObjectTrackingResult() {
       details={[
         `${getTrainingDifficultyLabel(run.payload.difficulty)} · 连续 ${result.score} 轮正确`,
         `末轮追踪 ${run.payload.targetCount} 个 · 漏选 ${missed.length} 个 · 误选 ${wrong.length} 个`,
-        `历史最高 ${best} 分`,
+        `历史最高 ${best} 分 · 下次挑战连对 ${best + 1} 轮`,
       ]}
       onRestart={restart}
       mistakes={mistakes}
     >
+      {wrong.length > 0 && (
+        <View className="training-box">
+          <Text className="training-heading">末轮位置 · ✓ 选对　× 误选　？漏选</Text>
+          <View
+            style={{
+              position: "relative",
+              width: "100%",
+              paddingBottom: `${(100 * run.payload.boardSize.height) / run.payload.boardSize.width}%`,
+              background: "#edf2f7",
+              borderRadius: "12px",
+            }}
+          >
+            {circles.map((circle) => {
+              const selected = selectedIds.includes(circle.id);
+              const label = circle.isTarget ? (selected ? "✓" : "？") : selected ? "×" : "";
+              return (
+                <Text
+                  key={circle.id}
+                  style={{
+                    position: "absolute",
+                    left: `${(100 * circle.x) / run.payload.boardSize.width}%`,
+                    top: `${(100 * circle.y) / run.payload.boardSize.height}%`,
+                    transform: "translate(-50%, -50%)",
+                    background: label === "✓" ? "#13765b" : label ? "#a43c28" : "#c3ced9",
+                    color: "#fff",
+                    borderRadius: "50%",
+                    width: "24px",
+                    height: "24px",
+                    lineHeight: "24px",
+                    textAlign: "center",
+                    fontSize: "16px",
+                  }}
+                >
+                  {label}
+                </Text>
+              );
+            })}
+          </View>
+        </View>
+      )}
       <StickerShareButton
         gameTitle="追踪任务"
         score={result.score}

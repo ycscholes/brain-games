@@ -35,7 +35,7 @@ export default function DigitSpanResult() {
       record={run.result.isNewBest}
       details={[
         `${getTrainingDifficultyLabel(run.payload.difficulty)} · 成功回忆 ${run.result.maxLength} 位数字`,
-        `历史最高 ${best} 分`,
+        `历史最高 ${best} 位 · 下次挑战 ${Math.max(best + 1, run.payload.difficulty === "hard" ? 4 : 3)} 位`,
       ]}
       onRestart={restart}
       mistakes={digitMistake(run.payload.state)}

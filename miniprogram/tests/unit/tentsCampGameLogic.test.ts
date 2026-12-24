@@ -57,3 +57,12 @@ describe("tents-camp game logic", () => {
     });
   });
 });
+
+test("accepts the alternate camp but rejects duplicate placements", () => {
+  const puzzle = createTentsCampSession("normal")[3];
+  const selectedTents = [[0,4],[1,2],[3,4],[4,0],[5,5]].map(([row, col]) => ({ row, col }));
+  const input = { puzzle, selectedTents, answerMs: 1000, currentCombo: 0 };
+  expect(scoreTentsCampPuzzle(input)).toEqual({ correct: true, score: 9, matchedTents: 5 });
+  selectedTents[1] = selectedTents[0];
+  expect(scoreTentsCampPuzzle(input).correct).toBe(false);
+});

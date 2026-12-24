@@ -35,6 +35,7 @@ export interface TrafficEscapeRunResult {
   moveCount: number;
   hintCount: number;
   isNewBest: boolean;
+  bestMoves?: number;
 }
 
 export type TrafficEscapeRun = GameRun<TrafficEscapeRunPayload, TrafficEscapeRunResult>;

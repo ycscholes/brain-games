@@ -210,9 +210,14 @@ export default function MentalMath() {
   ]);
 
   // 下一题
+  const recentQuestions = useRef<string[]>([]);
   const nextProblem = useCallback(
     (nextTimeLeft = timeLeft) => {
-      const problem = generateMathProblem(selectedStageId, customConfig);
+      let problem = generateMathProblem(selectedStageId, customConfig);
+      for (let retry = 0; retry < 8 && recentQuestions.current.includes(problem.question); retry++) {
+        problem = generateMathProblem(selectedStageId, customConfig);
+      }
+      recentQuestions.current = [...recentQuestions.current.slice(-4), problem.question];
       const opts = generateMathOptions(problem.answer);
       setCurrentProblem(problem);
       setOptions(opts);

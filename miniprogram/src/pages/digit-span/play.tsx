@@ -46,19 +46,27 @@ export default function DigitSpan() {
     typeof getCurrentInstance().router?.params?.runId === "string"
       ? (getCurrentInstance().router?.params?.runId ?? "")
       : "";
+  const params = getCurrentInstance().router?.params;
+  const reverse = !runId && params?.reverse === "1";
   const routeRun = readDigitSpanRun(runId);
   const allowSettledRef = useRef(false);
 
   useEffect(() => {
-    if (shouldRedirectInvalidGameRun(runId, routeRun?.status, allowSettledRef.current)) {
+    if (
+      !reverse &&
+      shouldRedirectInvalidGameRun(runId, routeRun?.status, allowSettledRef.current)
+    ) {
       void Taro.redirectTo({ url: "/pages/digit-span/index" });
     }
-  }, [routeRun, runId]);
+  }, [reverse, routeRun, runId]);
 
   const persistedState = routeRun?.payload.state;
   const [phase, setPhase] = useState<Phase>(persistedState?.phase ?? "showing");
-  const rewardDifficulty: TrainingDifficulty =
-    routeRun?.payload.difficulty ?? gauntletPreset?.difficulty ?? "normal";
+  const rewardDifficulty: TrainingDifficulty = reverse
+    ? params?.difficulty === "hard"
+      ? "hard"
+      : "normal"
+    : (routeRun?.payload.difficulty ?? gauntletPreset?.difficulty ?? "normal");
   const [best, setBest] = useState(0);
   const [score, setScore] = useState(() => persistedState?.score ?? 0);
   const [roundLength, setRoundLength] = useState(
@@ -293,10 +301,10 @@ export default function DigitSpan() {
   }, [clearTimers, persistedState, persistRunState, rewardDifficulty, startGame]);
 
   useEffect(() => {
-    if (!routeRun || routeRun.status !== "active" || autoStartedRef.current) return;
+    if ((!reverse && routeRun?.status !== "active") || autoStartedRef.current) return;
     autoStartedRef.current = true;
     restoreGame();
-  }, [restoreGame, routeRun]);
+  }, [restoreGame, reverse, routeRun]);
 
   const handleRouteBack = useCallback(() => {
     if (!runId || !routeRun || routeRun.status !== "active") return;
@@ -368,7 +376,8 @@ export default function DigitSpan() {
       return;
     }
 
-    if (inputValue === sequence) {
+    const expected = reverse ? sequence.split("").reverse().join("") : sequence;
+    if (inputValue === expected) {
       playCorrect();
       const nextScore = roundLength;
       scoreRef.current = nextScore;
@@ -378,6 +387,18 @@ export default function DigitSpan() {
     }
 
     playWrong();
+    if (reverse) {
+      void Taro.showModal({
+        title: `倒序练习 · 已通过 ${score} 位`,
+        content: `原序列 ${sequence}\n倒序答案 ${expected}\n你的输入 ${inputValue}`,
+        confirmText: "再练本级",
+        cancelText: "退出",
+      }).then(({ confirm }) => {
+        if (confirm) startRound(roundLength, score);
+        else void Taro.navigateBack();
+      });
+      return;
+    }
     const finalScore = roundLength > INITIAL_LENGTH[rewardDifficulty] ? roundLength - 1 : 0;
     finishGame(finalScore);
   };
@@ -394,8 +415,8 @@ export default function DigitSpan() {
           <Text className="status-label">已达成绩</Text>
         </View>
         <View className="status-card">
-          <Text className="status-value">{best}</Text>
-          <Text className="status-label">历史最高</Text>
+          <Text className="status-value">{reverse ? "倒序" : best}</Text>
+          <Text className="status-label">{reverse ? "练习模式" : "历史最高"}</Text>
         </View>
       </View>
 
@@ -407,7 +428,9 @@ export default function DigitSpan() {
           </>
         ) : (
           <>
-            <Text className="phase-label">请输入刚才看到的完整数字串</Text>
+            <Text className="phase-label">
+              {reverse ? "从最后一位开始，倒序输入" : "请输入刚才看到的完整数字串"}
+            </Text>
             <View className="input-preview">
               <Text>{inputValue || ""}</Text>
               {!inputValue ? <Text className="placeholder">等待输入</Text> : null}

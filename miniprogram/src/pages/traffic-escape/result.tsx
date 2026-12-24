@@ -16,6 +16,7 @@ export default function TrafficEscapeResult() {
   }, [run]);
   if (!run || run.status !== "settled" || !run.result) return null;
   const { result } = run;
+  const benchmark = run.payload.puzzle.solutionMoves.length;
   const restart = () => {
     const nextRun = createTrafficEscapeRun(run.payload.difficulty);
     void replaceWithGamePlay("traffic-escape", nextRun.runId, readGameRouteParams());
@@ -29,6 +30,12 @@ export default function TrafficEscapeResult() {
       details={[
         `红车已驶离 · 用时 ${result.durationSeconds} 秒`,
         `调度 ${result.moveCount} 次 · 使用提示 ${result.hintCount} 次`,
+        `本布局最佳 ${result.bestMoves ?? result.moveCount} 步`,
+        result.moveCount > benchmark
+          ? `参考路线 ${benchmark} 步 · 还能少走 ${result.moveCount - benchmark} 步`
+          : result.hintCount
+            ? "已达参考步数，下次试试不用提示"
+            : "无提示达成参考步数",
       ]}
       onRestart={restart}
     >

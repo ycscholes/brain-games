@@ -185,6 +185,7 @@ export default function NumberOrderPlay() {
         correctQuestions: current.payload.correctQuestions + (result.allCorrect ? 1 : 0),
         activeEchoIndex: -1,
         phase: "feedback",
+        longestCorrect: Math.max(current.payload.longestCorrect ?? 0, result.allCorrect ? question.answerIds.length : 0),
         review: result.allCorrect
           ? current.payload.review
           : addMistake(current.payload.review, {

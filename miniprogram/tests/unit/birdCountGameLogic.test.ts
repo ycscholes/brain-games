@@ -57,7 +57,7 @@ describe("bird-count game logic", () => {
 
   test("normal questions use target pets, decoys, and slower reveal timing", () => {
     createBirdCountSession("normal").forEach((question, index) => {
-      expect(question.answer).toBe(getBirdCountTarget("normal", index));
+      expect(Math.abs(question.answer - getBirdCountTarget("normal", index))).toBeLessThanOrEqual(1);
       expect(question.totalPets).toBe(getPetCountTotal("normal", index));
       expect(question.pets).toHaveLength(question.totalPets);
       expect(question.pets.filter((pet) => pet.skin === question.targetSkin)).toHaveLength(question.answer);
@@ -71,7 +71,7 @@ describe("bird-count game logic", () => {
 
   test("hard questions use more mixed pets and faster reveal timing", () => {
     createBirdCountSession("hard").forEach((question, index) => {
-      expect(question.answer).toBe(getBirdCountTarget("hard", index));
+      expect(Math.abs(question.answer - getBirdCountTarget("hard", index))).toBeLessThanOrEqual(1);
       expect(question.totalPets).toBe(getPetCountTotal("hard", index));
       expect(question.pets).toHaveLength(question.totalPets);
       expect(question.pets.filter((pet) => pet.skin === question.targetSkin)).toHaveLength(question.answer);
@@ -196,4 +196,11 @@ describe("bird-count game logic", () => {
       currentCombo: 99,
     })).toMatchObject({ correct: false, score: 0 });
   });
+});
+
+test("the same speed question can have different valid answers", () => {
+  for (const difficulty of ["normal", "hard"] as const) {
+    const answers = Array.from({ length: 40 }, () => createBirdCountQuestion(difficulty, 3).answer);
+    expect(new Set(answers).size).toBeGreaterThan(1);
+  }
 });

@@ -18,28 +18,28 @@ describe("gameCatalog", () => {
       "mental-math",
       "digit-span",
       "twenty-four",
-      "rock-paper-scissors",
+      "traffic-escape",
       "memory-challenge",
-      "bird-count",
+      "flip-lights",
     ]);
   });
 
   test("all games includes the requested games in category-first order and excludes retired entries", () => {
     const allGameIds = ALL_GAME_ITEMS.map((game) => game.id);
 
-    expect(allGameIds).toHaveLength(14);
+    expect(allGameIds).toHaveLength(10);
     expect(ALL_GAME_ITEMS.filter((g) => !HOME_GAME_ITEMS.includes(g)).map((g) => g.id))
-      .toEqual(["multiple-object-tracking", "flip-lights", "game-gauntlet"]);
+      .toEqual(["bird-count", "game-gauntlet"]);
     expect(allGameIds).not.toContain("spatial-rotation");
     expect(allGameIds).not.toContain("triad-match");
     expect(allGameIds).toContain("hidato");
     expect(allGameIds).not.toContain("code-breaker");
     expect(allGameIds).not.toContain("inequality-grid");
-    expect(allGameIds).toContain("tents-camp");
+    expect(allGameIds).not.toContain("tents-camp");
     expect(allGameIds).not.toContain("sumplete-grid");
     expect(allGameIds).toContain("traffic-escape");
-    expect(allGameIds).toContain("netwalk");
-    expect(allGameIds).toContain("loop-line");
+    expect(allGameIds).not.toContain("netwalk");
+    expect(allGameIds).not.toContain("loop-line");
     expect(allGameIds).not.toContain("music-theory");
     expect(allGameIds).not.toContain("word-scramble");
     expect(getGameById("word-scramble")).toBeNull();
@@ -55,59 +55,35 @@ describe("gameCatalog", () => {
       .filter((game) => game.category === category)
       .map((game) => game.id);
 
-    expect(idsFor("memory").slice(0, 3)).toEqual([
-      "memory-challenge",
-      "bird-count",
-      "rock-paper-scissors",
-    ]);
-    expect(idsFor("reasoning").slice(0, 5)).toEqual([
-      "hidato",
-      "tents-camp",
-      "loop-line",
-      "traffic-escape",
-      "netwalk",
-    ]);
+    expect(idsFor("memory")).toEqual(["digit-span", "memory-challenge", "multiple-object-tracking", "bird-count"]);
+    expect(idsFor("reasoning")).toEqual(["traffic-escape", "flip-lights", "hidato"]);
   });
 
-  test("defines home groups from the all-games ordering with five reasoning games", () => {
-    expect(HOME_GAME_GROUPS.map((group) => group.id)).toEqual(["math", "memory", "reasoning"]);
-    expect(HOME_GAME_GROUPS.find((group) => group.id === "reasoning")?.gameIds).toEqual([
-      "hidato",
-      "tents-camp",
-      "loop-line",
-      "traffic-escape",
-      "netwalk",
+  test("keeps eight distinct home games across three groups", () => {
+    expect(HOME_GAME_GROUPS.map(group => group.gameIds)).toEqual([
+      ["mental-math", "twenty-four"],
+      ["digit-span", "memory-challenge", "multiple-object-tracking"],
+      ["traffic-escape", "flip-lights", "hidato"],
     ]);
-
-    const idsFor = (category: string) => HOME_GAME_ITEMS
-      .filter((game) => game.category === category)
-      .map((game) => game.id);
-
-    expect(idsFor("reasoning")).toEqual([
-      "hidato",
-      "tents-camp",
-      "loop-line",
-      "traffic-escape",
-      "netwalk",
-    ]);
+    expect(HOME_GAME_ITEMS).toHaveLength(8);
   });
 
   test("gauntlet candidate pool includes playable single games only", () => {
     const candidateIds = GAUNTLET_CANDIDATE_GAMES.map((game) => game.id);
 
-    expect(candidateIds).toHaveLength(12);
+    expect(candidateIds).toHaveLength(8);
     expect(new Set(candidateIds).size).toBe(candidateIds.length);
     expect(candidateIds).not.toContain("triad-match");
     expect(candidateIds).toContain("hidato");
     expect(candidateIds).not.toContain("code-breaker");
     expect(candidateIds).not.toContain("inequality-grid");
-    expect(candidateIds).toContain("tents-camp");
+    expect(candidateIds).not.toContain("tents-camp");
     for (const id of ["sumplete-grid", "pattern-completion", "color-trap", "number-order", "spatial-rotation"]) {
       expect(candidateIds).not.toContain(id);
     }
     expect(candidateIds).toContain("traffic-escape");
-    expect(candidateIds).toContain("netwalk");
-    expect(candidateIds).toContain("loop-line");
+    expect(candidateIds).not.toContain("netwalk");
+    expect(candidateIds).not.toContain("loop-line");
     expect(candidateIds).not.toContain("music-theory");
     expect(candidateIds).not.toContain("word-scramble");
     expect(candidateIds).not.toContain("game-gauntlet");

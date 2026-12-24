@@ -80,17 +80,34 @@ export default function DigitSpanStart() {
             onClick={() => setDifficulty("normal")}
           >
             <Text className="training-option">普通</Text>
-            <Text className="training-caption">{stars ? "3–5 步 · 舒缓" : "3 位起 · 每位 1 秒"}</Text>
+            <Text className="training-caption">
+              {stars ? "3–5 步 · 舒缓" : "3 位起 · 每位 1 秒"}
+            </Text>
           </View>
           <View
             className={`training-choice ${difficulty === "hard" ? "training-chosen" : ""}`}
             onClick={() => setDifficulty("hard")}
           >
             <Text className="training-option">困难</Text>
-            <Text className="training-caption">{stars ? "4–7 步 · 快速" : "4 位起 · 每位 0.8 秒"}</Text>
+            <Text className="training-caption">
+              {stars ? "4–7 步 · 快速" : "4 位起 · 每位 0.8 秒"}
+            </Text>
           </View>
         </View>
       </View>
+      {!stars && (
+        <View
+          className="training-choice"
+          onClick={() =>
+            void Taro.navigateTo({
+              url: `/pages/digit-span/play?reverse=1&difficulty=${difficulty}`,
+            })
+          }
+        >
+          <Text className="training-option">倒序练习</Text>
+          <Text className="training-caption">看到 3 8 2，输入 2 8 3 · 不计分</Text>
+        </View>
+      )}
     </TrainingStart>
   );
 }

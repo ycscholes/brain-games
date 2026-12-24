@@ -51,7 +51,7 @@ export default function HidatoStart() {
   return (
     <TrainingStart
       gameId="hidato"
-      subtitle="从 1 出发，按顺序点击相邻格"
+      subtitle={difficulty === "hard" ? "只填空格，已知数字自动连接" : "从 1 出发，按顺序点击相邻格"}
       best={best}
       onStart={startGame}
     >
@@ -59,7 +59,7 @@ export default function HidatoStart() {
         <Text className="training-heading">游戏规则</Text>
         <Text className="training-rule">1. 从 1 出发，按顺序点击相邻格。</Text>
         <Text className="training-rule">2. 正确路径会自动连线，错误和提示会扣分。</Text>
-        <Text className="training-rule">3. 连接到最大数字 N 即通关。</Text>
+        <Text className="training-rule">3. 困难档会自动连接已知数字，只需依次点出缺失数字。</Text>
       </View>
       {!isGauntletPreset ? (
         <View className="training-box">

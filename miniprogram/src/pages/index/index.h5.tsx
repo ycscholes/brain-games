@@ -1,7 +1,7 @@
 import { Button, Image, Text, View } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useState } from "react";
-import { ALL_GAME_ITEMS, GAME_CATEGORIES } from "../../config/gameCatalog";
+import { ALL_GAME_ITEMS, GAME_CATEGORIES, HOME_GAME_ITEMS } from "../../config/gameCatalog";
 import { getAssetUrl } from "../../config/backend";
 import {
   readDashboardStats,
@@ -22,7 +22,9 @@ export default function Lobby() {
     refresh(readTrainingRecords());
   });
   const stats = readDashboardStats(records);
-  const games = ALL_GAME_ITEMS.filter((game) => !category || category === game.category);
+  const games = category
+    ? ALL_GAME_ITEMS.filter((game) => category === "all" || category === game.category)
+    : HOME_GAME_ITEMS;
   return (
     <View className="lobby">
       <View className="lobby-bar">
@@ -49,7 +51,11 @@ export default function Lobby() {
         </View>
       </View>
       <View className="lobby-tabs">
-        {[{ id: "", title: "全部游戏" }, ...GAME_CATEGORIES].map((item) => (
+        {[
+          { id: "", title: "精选" },
+          { id: "all", title: "全部游戏" },
+          ...GAME_CATEGORIES.filter((item) => item.id !== "challenge"),
+        ].map((item) => (
           <Button
             key={item.id}
             className={category === item.id ? "selected" : ""}

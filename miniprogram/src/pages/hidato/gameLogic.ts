@@ -413,6 +413,14 @@ export function applyHidatoCellClick(state: HidatoClickState, cell: Pick<HidatoC
   };
 }
 
+export function linkGivenCells(puzzle: HidatoPuzzle, state: HidatoClickState) {
+  let next = state;
+  while (puzzle.path[next.nextValue - 1]?.given) {
+    next = applyHidatoCellClick(next, puzzle.path[next.nextValue - 1], puzzle.total).state;
+  }
+  return next;
+}
+
 export function applyHidatoHint(state: HidatoClickState): HidatoClickState {
   return {
     ...state,

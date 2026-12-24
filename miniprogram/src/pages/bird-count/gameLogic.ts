@@ -185,7 +185,11 @@ export function createBirdCountQuestion(
 ): BirdCountQuestion {
   const safeQuestionIndex = clampQuestionIndex(questionIndex);
   const targetPet = pickTargetPet(safeQuestionIndex, petPool);
-  const answer = getBirdCountTarget(difficulty, safeQuestionIndex);
+  const baseline = getBirdCountTarget(difficulty, safeQuestionIndex);
+  const steps = TARGET_COUNT_STEPS[difficulty];
+  const low = Math.max(steps[0], baseline - 1);
+  const high = Math.min(steps[steps.length - 1], baseline + 1);
+  const answer = low + Math.floor(Math.random() * (high - low + 1));
   const totalPets = getPetCountTotal(difficulty, safeQuestionIndex);
   const petPoolForQuestion = createPetIdentityPool(targetPet, answer, totalPets, petPool);
   const laneCount = difficulty === "hard" ? 4 : 3;

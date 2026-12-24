@@ -21,6 +21,7 @@ import {
   applyTrafficEscapeMove,
   getTrafficEscapeHint,
   isTrafficEscapeSolved,
+  trafficLayoutKey,
   scoreTrafficEscapeGame,
   type TrafficEscapeMove,
   type TrafficVehicle,
@@ -74,6 +75,10 @@ export default function TrafficEscapePlay() {
       });
       const best =
         Number(Taro.getStorageSync(`${STORAGE_KEY_PREFIX}_${payload.difficulty}`) || 0) || 0;
+      const storageKey = `${STORAGE_KEY_PREFIX}_moves_${payload.difficulty}`;
+      const records: Record<string, number> = Taro.getStorageSync(storageKey) || {};
+      const layout = trafficLayoutKey(payload.puzzle);
+      const bestMoves = Math.min(records[layout] || Infinity, payload.trafficState.moveCount);
       allowSettledRef.current = true;
       const settled = settleTrafficEscapeCompletion(
         runId,
@@ -84,6 +89,7 @@ export default function TrafficEscapePlay() {
           moveCount: payload.trafficState.moveCount,
           hintCount: nextHints,
           isNewBest: score > best,
+          bestMoves,
         },
         {
           gameId: "traffic-escape",
@@ -95,6 +101,10 @@ export default function TrafficEscapePlay() {
       );
       if (!settled) return;
       playComplete();
+      // Ordinary boards are generated on demand. Keep only the 100 most recent layouts.
+      delete records[layout];
+      records[layout] = bestMoves;
+      Taro.setStorageSync(storageKey, Object.fromEntries(Object.entries(records).slice(-100)));
       if (settled.settlement.gauntletHandled) return;
       if (score > best) Taro.setStorageSync(`${STORAGE_KEY_PREFIX}_${payload.difficulty}`, score);
       void Taro.redirectTo({

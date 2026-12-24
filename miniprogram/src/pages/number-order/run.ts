@@ -21,6 +21,7 @@ export type NumberOrderRunPhase = "ready" | "revealing" | "answering" | "feedbac
 
 export interface NumberOrderRunPayload {
   review?: ReviewEntry[];
+  longestCorrect?: number;
   difficulty: TrainingDifficulty;
   startedAt: number;
   questions: NumberOrderQuestion[];

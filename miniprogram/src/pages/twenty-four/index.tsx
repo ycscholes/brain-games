@@ -39,6 +39,7 @@ export default function TwentyFourStart() {
     <TrainingStart
       gameId="twenty-four"
       subtitle="用四个数字和四则运算凑出 24"
+      action={`开始 ${GAME_SECONDS} 秒挑战`}
       best={best}
       onStart={startGame}
     >
@@ -52,7 +53,13 @@ export default function TwentyFourStart() {
       </View>
 
       <View className="training-box">
-        <Text className="training-heading">训练提示</Text>
+        <View
+          className="training-choice"
+          onClick={() => void Taro.navigateTo({ url: "/pages/twenty-four/play?practice=1" })}
+        >
+          <Text className="training-option">不限时练习</Text>
+          <Text className="training-caption">可看解法、换题，不计分也不写入训练记录</Text>
+        </View>
         <View className="training-choices training-three">
           <View className="training-choice">
             <Text className="training-option">{GAME_SECONDS}s</Text>

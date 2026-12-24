@@ -52,14 +52,19 @@ export default function TwentyFour() {
     typeof getCurrentInstance().router?.params?.runId === "string"
       ? (getCurrentInstance().router?.params?.runId ?? "")
       : "";
+  const practice = !runId && getCurrentInstance().router?.params?.practice === "1";
   const routeRun = readTwentyFourRun(runId);
+  const advancing = useRef<ReturnType<typeof setTimeout> | null>(null);
   const allowSettledRef = useRef(false);
 
   useEffect(() => {
-    if (shouldRedirectInvalidGameRun(runId, routeRun?.status, allowSettledRef.current)) {
+    if (
+      !practice &&
+      shouldRedirectInvalidGameRun(runId, routeRun?.status, allowSettledRef.current)
+    ) {
       void Taro.redirectTo({ url: "/pages/twenty-four/index" });
     }
-  }, [routeRun, runId]);
+  }, [practice, routeRun, runId]);
 
   const persistedState = routeRun?.payload.state;
   const review = useRef(persistedState?.review ?? []);
@@ -144,7 +149,10 @@ export default function TwentyFour() {
   }, [refreshBest]);
 
   useEffect(() => {
-    return () => clearTimer();
+    return () => {
+      clearTimer();
+      if (advancing.current) clearTimeout(advancing.current);
+    };
   }, [clearTimer]);
 
   const finishGame = useCallback(() => {
@@ -185,44 +193,22 @@ export default function TwentyFour() {
     void Taro.redirectTo({ url: `/pages/twenty-four/result?runId=${encodeURIComponent(runId)}` });
   }, [best, clearTimer, runId]);
 
+  // Token edits must not restart the countdown.
   useEffect(() => {
-    if (phase !== "playing") return undefined;
-
+    if (practice || phase !== "playing" || !runId || allowSettledRef.current) return;
     timerRef.current = setInterval(() => {
-      setTimeLeft((current) => {
-        if (current <= 1) {
-          persistRunState(
-            round,
-            tokens,
-            scoreRef.current,
-            solvedCountRef.current,
-            0,
-            hintUsed,
-            "时间到，正在结算。",
-          );
-          finishGame();
-          return 0;
-        }
-        const nextTimeLeft = current - 1;
-        persistRunState(
-          round,
-          tokens,
-          scoreRef.current,
-          solvedCountRef.current,
-          nextTimeLeft,
-          hintUsed,
-          feedback,
-        );
-        return nextTimeLeft;
-      });
-    }, 1000);
-
-    return () => clearTimer();
-  }, [clearTimer, feedback, finishGame, hintUsed, persistRunState, phase, round, tokens]);
+      const remaining = GAME_SECONDS - Math.floor((Date.now() - startedAtRef.current) / 1000);
+      setTimeLeft(Math.max(0, remaining));
+      if (remaining <= 0) {
+        if (advancing.current) clearTimeout(advancing.current);
+        finishGame();
+      }
+    }, 250);
+    return clearTimer;
+  }, [clearTimer, finishGame, phase, practice, runId]);
 
   const startGame = useCallback(() => {
     playTap();
-    clearTimer();
     startedAtRef.current = Date.now();
     scoreRef.current = 0;
     solvedCountRef.current = 0;
@@ -235,7 +221,7 @@ export default function TwentyFour() {
     setFeedback("用四张牌和运算符凑出 24");
     setHintUsed(false);
     persistRunState(nextRound, [], 0, 0, GAME_SECONDS, false, "用四张牌和运算符凑出 24");
-  }, [clearTimer, persistRunState]);
+  }, [persistRunState]);
 
   const restoreGame = useCallback(() => {
     if (!persistedState) {
@@ -282,6 +268,8 @@ export default function TwentyFour() {
   useUnload(handleRouteBack);
 
   const nextRound = () => {
+    if (advancing.current) clearTimeout(advancing.current);
+    advancing.current = null;
     const nextGeneratedRound = generateRound();
     setRound(nextGeneratedRound);
     setTokens([]);
@@ -402,6 +390,11 @@ export default function TwentyFour() {
   };
 
   const submitExpression = () => {
+    if (
+      advancing.current ||
+      (!practice && Date.now() - startedAtRef.current >= GAME_SECONDS * 1000)
+    )
+      return;
     playTap();
     if (usedCardIndexes.size !== round.cards.length) {
       const nextFeedback = "需要用完四张牌";
@@ -437,6 +430,12 @@ export default function TwentyFour() {
     const isCorrect = Math.abs(result - 24) < EPSILON;
     if (isCorrect) {
       playCorrect();
+      if (practice) {
+        setSolvedCount((count) => count + 1);
+        setFeedback("答对了，准备下一题");
+        advancing.current = setTimeout(nextRound, 650);
+        return;
+      }
       const roundPoints = getPointsForAttempt(solvedCountRef.current, isCorrect, hintUsed);
       const nextScore = scoreRef.current + roundPoints;
       const nextSolvedCount = solvedCountRef.current + (roundPoints > 0 ? 1 : 0);
@@ -471,7 +470,7 @@ export default function TwentyFour() {
           nextFeedback,
         );
       }
-      setTimeout(nextRound, 450);
+      advancing.current = setTimeout(nextRound, 450);
       return;
     }
 
@@ -499,21 +498,24 @@ export default function TwentyFour() {
     <View className="twenty-four-page training-play">
       {phase === "playing" && (
         <View className="tf-play">
-          <View className="tf-status-row">
-            <View className="tf-status-card">
-              <Text className="tf-status-value">{timeLeft}</Text>
-              <Text className="tf-status-label">剩余秒数</Text>
+          {practice ? (
+            <Text className="tf-status-label">不限时练习 · 已完成 {solvedCount} 题 · 不计分</Text>
+          ) : (
+            <View className="tf-status-row">
+              <View className="tf-status-card">
+                <Text className="tf-status-value">{timeLeft}</Text>
+                <Text className="tf-status-label">剩余秒数</Text>
+              </View>
+              <View className="tf-status-card">
+                <Text className="tf-status-value">{score}</Text>
+                <Text className="tf-status-label">当前得分</Text>
+              </View>
+              <View className="tf-status-card">
+                <Text className="tf-status-value">{best}</Text>
+                <Text className="tf-status-label">最高纪录</Text>
+              </View>
             </View>
-            <View className="tf-status-card">
-              <Text className="tf-status-value">{score}</Text>
-              <Text className="tf-status-label">当前得分</Text>
-            </View>
-            <View className="tf-status-card">
-              <Text className="tf-status-value">{best}</Text>
-              <Text className="tf-status-label">最高纪录</Text>
-            </View>
-          </View>
-
+          )}
           <View className="tf-card-row">
             {round.cards.map((card, index) => (
               <View

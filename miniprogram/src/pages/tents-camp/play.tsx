@@ -482,7 +482,7 @@ export default function TentsCamp() {
                 const key = coordKey(coord);
                 const isTree = isTreeCell(currentPuzzle, coord);
                 const isSelected = selectedKeys.has(key);
-                const isSolution = phase === "feedback" && isTentSolutionCell(currentPuzzle, coord);
+                const isSolution = phase === "feedback" && (lastResult?.correct ? isSelected : isTentSolutionCell(currentPuzzle, coord));
                 return (
                   <View
                     key={key}

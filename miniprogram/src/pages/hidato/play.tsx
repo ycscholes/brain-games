@@ -15,6 +15,7 @@ import {
 } from "../../services/audio/audioFeedbackService";
 import {
   applyHidatoCellClick,
+  linkGivenCells,
   applyHidatoHint,
   createHidatoLineSegments,
   createHidatoPuzzle,
@@ -122,15 +123,6 @@ export default function HidatoPage() {
   }, [clearTransientTimers]);
 
   useEffect(() => {
-    if (phase !== "playing" || clickState.nextValue <= 1) return;
-
-    void Taro.pageScrollTo({
-      selector: `.hidato-cell-value-${clickState.nextValue}`,
-      duration: 220,
-    }).catch(() => undefined);
-  }, [clickState.nextValue, phase]);
-
-  useEffect(() => {
     if (phase !== "playing" || !puzzle) return undefined;
 
     const measure = () => {
@@ -205,7 +197,10 @@ export default function HidatoPage() {
     playTap();
     clearTransientTimers();
     const nextPuzzle = createHidatoPuzzle(difficulty);
-    const nextState = createInitialClickState();
+    const nextState =
+      difficulty === "hard"
+        ? linkGivenCells(nextPuzzle, createInitialClickState())
+        : createInitialClickState();
 
     startedAtRef.current = Date.now();
     finishedRef.current = false;
@@ -213,7 +208,11 @@ export default function HidatoPage() {
     setClickState(nextState);
     setHintValue(null);
     setLastWrongCellId(null);
-    setFeedback("先点击 1，再沿相邻格寻找下一个数字。");
+    setFeedback(
+      difficulty === "hard"
+        ? "已知数字自动连线，只需点空格。"
+        : "先点击 1，再沿相邻格寻找下一个数字。",
+    );
     persistRunState(nextPuzzle, nextState);
   }, [clearTransientTimers, difficulty, persistRunState]);
 
@@ -272,7 +271,13 @@ export default function HidatoPage() {
   const handleCellTap = (cell: HidatoCell) => {
     if (!puzzle || phase !== "playing" || finishedRef.current) return;
 
+    if (difficulty === "hard" && cell.given && !puzzle.path[clickState.nextValue - 1]?.given)
+      return;
     const result = applyHidatoCellClick(clickState, cell, puzzle.total);
+    if (result.correct && difficulty === "hard") {
+      result.state = linkGivenCells(puzzle, result.state);
+      result.completed = result.state.nextValue > puzzle.total;
+    }
     playTap();
     result.correct ? playCorrect() : playWrong();
     setClickState(result.state);
@@ -324,7 +329,6 @@ export default function HidatoPage() {
   const renderCell = (cell: HidatoCell) => {
     const clicked = clickedValueSet.has(cell.value);
     const visible = cell.given || clicked;
-    const isTarget = phase === "playing" && cell.value === clickState.nextValue;
     const isHint = hintValue === cell.value;
     const isWrong = lastWrongCellId === cell.id;
     const isStart = cell.value === 1;
@@ -333,7 +337,7 @@ export default function HidatoPage() {
     return (
       <View
         key={cell.id}
-        className={`hidato-cell hidato-cell-value-${cell.value} ${cell.given ? "hidato-cell-given" : ""} ${clicked ? "hidato-cell-clicked" : ""} ${isTarget ? "hidato-cell-target" : ""} ${isHint ? "hidato-cell-hint" : ""} ${isWrong ? "hidato-cell-wrong" : ""}`}
+        className={`hidato-cell ${cell.given ? "hidato-cell-given" : ""} ${clicked ? "hidato-cell-clicked" : ""} ${isHint ? "hidato-cell-hint" : ""} ${isWrong ? "hidato-cell-wrong" : ""}`}
         onClick={() => handleCellTap(cell)}
       >
         <Text className="hidato-cell-text">{visible ? cell.value : ""}</Text>

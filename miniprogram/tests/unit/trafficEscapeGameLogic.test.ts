@@ -1,5 +1,6 @@
 import {
   applyTrafficEscapeMove,
+  trafficLayoutKey,
   assignTrafficVehicleAppearances,
   createTrafficEscapeState,
   createTrafficEscapePuzzle,
@@ -192,4 +193,12 @@ describe("traffic-escape game logic", () => {
       completed: false,
     })).toBe(0);
   });
+});
+
+test("move records follow layout, ignoring vehicle skins and list order", () => {
+  const puzzle = createTrafficEscapePuzzle("hard", 17);
+  const vehicles = puzzle.vehicles.slice().reverse().map(vehicle => ({ ...vehicle, appearance: undefined }));
+  expect(trafficLayoutKey({ ...puzzle, vehicles })).toBe(trafficLayoutKey(puzzle));
+  vehicles[0].row++;
+  expect(trafficLayoutKey({ ...puzzle, vehicles })).not.toBe(trafficLayoutKey(puzzle));
 });

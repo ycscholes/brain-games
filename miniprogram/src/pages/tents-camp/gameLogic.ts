@@ -92,6 +92,29 @@ export function countSelectedByAxis(
   return countByAxis(selectedTents, size, axis);
 }
 
+function validCamp(puzzle: TentsCampPuzzle, tents: TentsCampCoord[]) {
+  if (tents.length !== puzzle.trees.length) return false;
+  for (const [i, tent] of tents.entries()) {
+    if (![tent.row, tent.col].every(n => Number.isInteger(n) && n >= 0 && n < puzzle.size)
+      || isTreeCell(puzzle, tent)) return false;
+    if (tents.slice(0, i).some(other =>
+      Math.abs(other.row - tent.row) <= 1 && Math.abs(other.col - tent.col) <= 1)) return false;
+  }
+  for (const axis of ["row", "col"] as const) {
+    const expected = axis === "row" ? puzzle.rowCounts : puzzle.colCounts;
+    if (countByAxis(tents, puzzle.size, axis).some((n, i) => n !== expected[i])) return false;
+  }
+  // A tent beside two trees can only serve one of them.
+  function pair(index: number, available: TentsCampCoord[]): boolean {
+    if (!available.length) return true;
+    const tree = puzzle.trees[index];
+    return available.some(({ row, col }, i) =>
+      Math.abs(tree.row - row) + Math.abs(tree.col - col) === 1
+      && pair(index + 1, available.filter((_, j) => i !== j)));
+  }
+  return pair(0, tents);
+}
+
 export function scoreTentsCampPuzzle(input: {
   puzzle: TentsCampPuzzle;
   selectedTents: TentsCampCoord[];
@@ -99,10 +122,8 @@ export function scoreTentsCampPuzzle(input: {
   currentCombo: number;
 }): TentsCampResult {
   const solutionKeys = new Set(input.puzzle.tents.map(coordKey));
-  const selectedKeys = new Set(input.selectedTents.map(coordKey));
   const matchedTents = input.selectedTents.filter((coord) => solutionKeys.has(coordKey(coord))).length;
-  const correct = solutionKeys.size === selectedKeys.size
-    && [...solutionKeys].every((key) => selectedKeys.has(key));
+  const correct = validCamp(input.puzzle, input.selectedTents);
 
   if (!correct) {
     return {
@@ -117,6 +138,6 @@ export function scoreTentsCampPuzzle(input: {
   return {
     correct,
     score: 7 + speedBonus + comboBonus,
-    matchedTents,
+    matchedTents: input.selectedTents.length,
   };
 }

@@ -1,3 +1,4 @@
+import { shuffle } from "../../utils/shuffle";
 import type { TrainingDifficulty } from "../../utils/trainingStorage";
 
 export type MathStageId = "G1A" | "G1B" | "G2_ADD" | "G2_MUL" | "G3_ADD" | "G4_MIXED_100" | "CUSTOM";
@@ -337,5 +338,5 @@ export function generateMathOptions(correctAnswer: number): number[] {
     }
   }
 
-  return options.sort(() => Math.random() - 0.5);
+  return shuffle(options);
 }

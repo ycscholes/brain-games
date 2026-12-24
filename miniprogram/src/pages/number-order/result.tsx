@@ -21,10 +21,6 @@ export default function NumberOrderResult() {
   if (!run || run.status !== "settled" || !run.result) return null;
   const { result } = run;
   const accuracyText = `${Math.round((result.correctQuestions / NUMBER_ORDER_TOTAL_QUESTIONS) * 100)}%`;
-  const longestEchoLength = run.payload.questions.reduce(
-    (max, question) => Math.max(max, question.answerIds.length),
-    0,
-  );
   const restart = () => {
     const nextRun = createNumberOrderRun(run.payload.difficulty);
     void replaceWithGamePlay("number-order", nextRun.runId, readGameRouteParams());
@@ -37,7 +33,7 @@ export default function NumberOrderResult() {
       record={result.isNewBest}
       details={[
         `${getTrainingDifficultyLabel(run.payload.difficulty)} · 完整回响 ${result.correctQuestions}/${NUMBER_ORDER_TOTAL_QUESTIONS} · 正确率 ${accuracyText}`,
-        `最长星链 ${longestEchoLength} 步 · 最佳连击 ${result.bestCombo}`,
+        `最长正确星链 ${run.payload.longestCorrect ?? 0} 步 · 最佳连击 ${result.bestCombo}`,
         `历史最高 ${result.best} 分`,
       ]}
       onRestart={restart}

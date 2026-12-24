@@ -2,6 +2,7 @@ import {
   HIDATO_CONFIG,
   applyHidatoCellClick,
   applyHidatoHint,
+  linkGivenCells,
   areHidatoNeighbors,
   createHidatoLineSegments,
   createHidatoPuzzle,
@@ -171,4 +172,15 @@ describe("hidato game logic", () => {
     expect(state.nextValue).toBe(12);
     expect(state.hintCount).toBe(2);
   });
+});
+
+test("hard mode links every given number and waits at every gap", () => {
+  const puzzle = createHidatoPuzzle("hard");
+  let state = linkGivenCells(puzzle, createInitialClickState());
+  for (const cell of puzzle.path.filter(c => !c.given)) {
+    expect(state.nextValue).toBe(cell.value);
+    state = linkGivenCells(puzzle, applyHidatoCellClick(state, cell, puzzle.total).state);
+  }
+  expect(state.clickedValues).toEqual(puzzle.path.map(c => c.value));
+  expect(state.mistakeCount + state.hintCount).toBe(0);
 });

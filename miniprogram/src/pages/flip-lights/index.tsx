@@ -19,6 +19,7 @@ export default function FlipLightsStart() {
   const cleared = progress[tierIndex];
   const latestNumber = Math.min(cleared + 1, tier.levels.length);
   const selected = tier.levels[(selectedNumber ?? latestNumber) - 1];
+  const improve = tier.levels.find(level => level.number <= cleared && best[level.id] > level.target);
   const clearedTotal = progress.reduce((total, count) => total + count, 0);
 
   useDidShow(() => {
@@ -117,6 +118,11 @@ export default function FlipLightsStart() {
             })}
           </View>
         </View>
+        {improve && (
+          <Button className="training-choice" onClick={() => setSelectedNumber(improve.number)}>
+            选中第 {improve.number} 关 · 挑战少走 {best[improve.id] - improve.target} 步
+          </Button>
+        )}
         <Text className="training-rule">目标为最少步数，每多一步扣 3 分，超出仍可通关。</Text>
       </View>
     </TrainingStart>

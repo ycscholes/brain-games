@@ -41,6 +41,12 @@ export interface TrafficEscapePuzzle {
   solutionMoves: TrafficEscapeMove[];
 }
 
+export function trafficLayoutKey(puzzle: TrafficEscapePuzzle) {
+  const cells = puzzle.vehicles.map(v =>
+    [v.row, v.col, v.orientation[0], v.length, v.isTarget ? 1 : 0].join(","));
+  return [puzzle.size, puzzle.exitRow, ...cells.sort()].join("|");
+}
+
 export interface TrafficEscapeState {
   vehicles: TrafficVehicle[];
   moveCount: number;

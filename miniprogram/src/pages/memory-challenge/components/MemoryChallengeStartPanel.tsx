@@ -43,6 +43,11 @@ export default function MemoryChallengeStartPanel({
   onMemoryNChange,
   onStart,
 }: MemoryChallengeStartPanelProps) {
+  const example = {
+    shape: ["圆形", "三角", "方形", "星形", "菱形", "心形"],
+    pet: ["猫", "狗", "兔", "熊", "鸟", "鱼"],
+    calculation: ["2+3", "6−2", "1+6", "5−3", "4+4", "3+3"],
+  }[mode];
   return (
     <TrainingStart
       gameId="memory-challenge"
@@ -55,6 +60,11 @@ export default function MemoryChallengeStartPanel({
         <Text className="training-heading">游戏规则</Text>
         <Text className="training-rule">
           1. 先记住 {memoryN} 题。看到第 {memoryN + 1} 题时，选出第 1 题的内容或答案。
+        </Text>
+        <Text className="training-rule">
+          例如 {example.slice(0, memoryN + 1).join(" → ")}，看到{example[memoryN]}选
+          {mode === "calculation" ? "5" : example[0]}。 再看到{example[memoryN + 1]}选
+          {mode === "calculation" ? "4" : example[1]}。
         </Text>
         <Text className="training-rule">2. 下一轮回忆第 2 题，始终往前数 {memoryN} 题。</Text>
         <Text className="training-rule">
