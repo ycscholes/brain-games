@@ -20,7 +20,7 @@ export default function NetwalkResult() {
   }, [run]);
   if (!run || run.status !== "settled" || !run.result) return null;
   const restart = () => {
-    const nextRun = createNetwalkRun(run.payload.difficulty);
+    const nextRun = createNetwalkRun(run.payload.difficulty, Date.now(), run.payload.challenge);
     void replaceWithGamePlay("netwalk", nextRun.runId, readGameRouteParams());
   };
   return (
@@ -30,6 +30,7 @@ export default function NetwalkResult() {
       points={run.result.awardedPoints}
       record={run.result.isNewBest}
       details={[
+        run.payload.challenge ? "断电布线" : "经典",
         `${getTrainingDifficultyLabel(run.payload.difficulty)} · 全网已接通`,
         `旋转 ${run.result.moveCount} 次 · 使用提示 ${run.result.hintCount} 次`,
       ]}

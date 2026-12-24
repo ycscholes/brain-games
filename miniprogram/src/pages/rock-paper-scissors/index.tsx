@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Text, View } from "@tarojs/components";
-import Taro from "@tarojs/taro";
+import Taro, { useDidShow } from "@tarojs/taro";
 import { TrainingStart } from "../../components/TrainingSurface";
 import { getTrainingDifficultyLabel, type TrainingDifficulty } from "../../utils/trainingStorage";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
 import { usePageShare } from "../../utils/share";
 import { buildGameRouteQuery, readGameRouteParams } from "../../utils/gameRoute";
 import { readRockPaperScissorsHighScore } from "./highScoreStorage";
+import { variants, type Variant } from "./gameLogic";
 import { createRockPaperScissorsRun } from "./run";
 
 type Difficulty = 1 | 2 | 3 | 4;
@@ -25,6 +26,12 @@ export default function RockPaperScissorsStart() {
   const [difficulty, setDifficulty] = useState<Difficulty>(
     preset?.mode === "3" || preset?.difficulty === "hard" ? 3 : 1,
   );
+  const [variant, setVariant] = useState<Variant>("classic");
+  const [bestChain, setBestChain] = useState(0);
+  const refreshChain = () =>
+    setBestChain(Number(Taro.getStorageSync(`rps_chain_${variant}_${difficulty}`)) || 0);
+  useDidShow(refreshChain);
+  useEffect(refreshChain, [difficulty, variant]);
   const [highScore, setHighScore] = useState(0);
 
   useEffect(() => {
@@ -36,7 +43,13 @@ export default function RockPaperScissorsStart() {
 
   const startGame = () => {
     const rewardDifficulty: TrainingDifficulty = difficulty >= 3 ? "hard" : "normal";
-    const run = createRockPaperScissorsRun(rewardDifficulty, difficulty >= 3 ? 3 : 1, difficulty);
+    const run = createRockPaperScissorsRun(
+      rewardDifficulty,
+      difficulty >= 3 ? 3 : 1,
+      difficulty,
+      Date.now(),
+      variant,
+    );
     const url = `/pages/rock-paper-scissors/play?${buildGameRouteQuery(run.runId, readGameRouteParams())}`;
     void (isGauntletPreset ? Taro.redirectTo({ url }) : Taro.navigateTo({ url }));
   };
@@ -55,10 +68,29 @@ export default function RockPaperScissorsStart() {
       onStart={startGame}
     >
       <View className="training-box">
-        <Text className="training-heading">游戏规则</Text>
-        <Text className="training-rule">1. 看对手的手势，再看本轮目标。</Text>
-        <Text className="training-rule">2. 例如对手出石头，想赢就出布，想输就出剪刀。</Text>
-        <Text className="training-rule">3. 答错或超时，本局结束。</Text>
+        <View className="training-choices training-three">
+          {(Object.keys(variants) as Variant[]).map((key) => (
+            <View
+              key={key}
+              className={`training-choice ${variant === key ? "training-chosen" : ""}`}
+              onClick={() => setVariant(key)}
+            >
+              <Text className="training-option">{variants[key]}</Text>
+            </View>
+          ))}
+        </View>
+        <Text className="training-heading">
+          {variants[variant]} · 本档最长连对 {bestChain} 题
+        </Text>
+        <Text className="training-rule">
+          {variant === "recall"
+            ? "首题按当前手势出拳。之后对上一题的手势出拳，同时记住这次的新手势。"
+            : variant === "chain"
+              ? "先推算电脑的手势，再按目标出拳。例如电脑要赢石头，它会出布，你想赢就出剪刀。"
+              : "看对手的手势，再看本轮目标。"}
+        </Text>
+        <Text className="training-rule">石头胜剪刀，剪刀胜布，布胜石头。</Text>
+        <Text className="training-rule">答错或超时结束。40 分封顶后仍可挑战连对纪录。</Text>
       </View>
       {!isGauntletPreset && (
         <View className="training-box">

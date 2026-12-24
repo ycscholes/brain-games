@@ -29,6 +29,7 @@ export interface TentsCampRunState {
 }
 
 export interface TentsCampRunPayload {
+  challenge?: boolean;
   difficulty: TrainingDifficulty;
   startedAt: number;
   state?: TentsCampRunState;
@@ -47,8 +48,9 @@ export type TentsCampRun = GameRun<TentsCampRunPayload, TentsCampRunResult>;
 export function createTentsCampRun(
   difficulty: TrainingDifficulty = "normal",
   startedAt = Date.now(),
+  challenge = false,
 ) {
-  return createGameRun("tents-camp", { difficulty, startedAt });
+  return createGameRun("tents-camp", { difficulty, startedAt, challenge });
 }
 export function readTentsCampRun(runId: string) {
   return readGameRun<TentsCampRunPayload, TentsCampRunResult>("tents-camp", runId);

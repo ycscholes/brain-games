@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { nextPuzzles } from "../../utils/localPuzzleDeck";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { type TrainingDifficulty } from "../../utils/trainingStorage";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
 import { usePageShare } from "../../utils/share";
 import { playComplete, playCorrect, playTap } from "../../services/audio/audioFeedbackService";
 import {
+  networkSize,
   createNetwalkPuzzle,
   createNetwalkState,
   getConnectedNetwalkTileIds,
@@ -53,8 +55,11 @@ export default function Netwalk() {
   const phase: Phase = "playing";
   const difficulty: TrainingDifficulty =
     routeRun?.payload.difficulty ?? gauntletPreset?.difficulty ?? "normal";
+  const challenge = routeRun?.payload.challenge ?? false;
   const persistedState = routeRun?.payload.state;
   const [puzzle, setPuzzle] = useState<NetwalkPuzzle | null>(() => persistedState?.puzzle ?? null);
+  const [locking, setLocking] = useState(false);
+  const [locked, setLocked] = useState<string[]>([]);
   const [networkState, setNetworkState] = useState<NetwalkState | null>(
     () => persistedState?.networkState ?? null,
   );
@@ -146,7 +151,10 @@ export default function Netwalk() {
 
   const startGame = useCallback(() => {
     playTap();
-    const nextPuzzle = createNetwalkPuzzle(difficulty);
+    const nextPuzzle = createNetwalkPuzzle(
+      difficulty,
+      nextPuzzles("netwalk", difficulty, networkSize(difficulty))[0],
+    );
     const nextNetworkState = createNetwalkState(nextPuzzle);
     completedRef.current = false;
     startedAtRef.current = Date.now();
@@ -155,13 +163,7 @@ export default function Netwalk() {
     setHintCount(0);
     setElapsedSeconds(0);
     setFeedback("对齐相邻接口，让所有线路亮起绿光。");
-    persistRunState(
-      nextPuzzle,
-      nextNetworkState,
-      0,
-      0,
-      "对齐相邻接口，让所有线路亮起绿光。",
-    );
+    persistRunState(nextPuzzle, nextNetworkState, 0, 0, "对齐相邻接口，让所有线路亮起绿光。");
   }, [difficulty, persistRunState]);
 
   const restoreGame = useCallback(() => {
@@ -238,12 +240,12 @@ export default function Netwalk() {
         return;
       }
       const connectedCount = getConnectedNetwalkTileIds(puzzle, nextState).length;
-      if (connectedCount > 1) playCorrect();
+      if (!challenge && connectedCount > 1) playCorrect();
       const nextFeedback = `已有 ${connectedCount}/${puzzle.size * puzzle.size} 个节点接回服务器。`;
       setFeedback(nextFeedback);
       persistRunState(puzzle, nextState, hintCount, nextElapsedSeconds, nextFeedback);
     },
-    [finishGame, hintCount, networkState, persistRunState, phase, puzzle],
+    [challenge, finishGame, hintCount, networkState, persistRunState, phase, puzzle],
   );
 
   const useHint = () => {
@@ -256,7 +258,9 @@ export default function Netwalk() {
       return;
     }
     const tile = networkState.tiles.find((item) => item.id === hint.tileId);
-    if (tile) rotateTile(tile, true);
+    if (!tile) return;
+    if (locked.includes(tile.id)) setLocked((old) => old.filter((id) => id !== tile.id));
+    rotateTile(tile, true);
     setHintCount((count) => count + 1);
   };
 
@@ -276,19 +280,30 @@ export default function Netwalk() {
     : undefined;
 
   const renderTile = (tile: NetwalkTile) => {
-    const isConnected = connectedTileIds.has(tile.id);
+    const fixed = locked.includes(tile.id);
+    const isConnected = !challenge && connectedTileIds.has(tile.id);
     return (
       <View
         key={tile.id}
         className={`netwalk-tile ${tile.isServer ? "netwalk-tile-server" : ""} ${isConnected ? "netwalk-tile-powered" : ""}`}
         style={{ gridColumn: `${tile.col + 1}`, gridRow: `${tile.row + 1}` }}
-        onClick={() => rotateTile(tile)}
+        onClick={() => {
+          if (!locking) {
+            if (!fixed) rotateTile(tile);
+            else setFeedback("切换到锁定工具可解除锁定");
+            return;
+          }
+          if (!tile.isServer)
+            setLocked((old) =>
+              old.includes(tile.id) ? old.filter((id) => id !== tile.id) : [...old, tile.id],
+            );
+        }}
       >
         {tile.connections.map((direction) => (
           <View className={`netwalk-arm netwalk-arm-${direction}`} key={direction} />
         ))}
         <View className="netwalk-node-core">
-          <Text className="netwalk-node-mark">{tile.isServer ? "⚡" : ""}</Text>
+          <Text className="netwalk-node-mark">{tile.isServer ? "⚡" : fixed ? "🔒" : ""}</Text>
         </View>
       </View>
     );
@@ -300,9 +315,13 @@ export default function Netwalk() {
         <View className="netwalk-play">
           <View className="netwalk-feedback-card">
             <Text className="netwalk-feedback-title">
-              旋转线路 · 已接通 {connectedTileIds.size}/{puzzle.size * puzzle.size} 个节点
+              {challenge
+                ? "断电布线 · 隐藏接通状态"
+                : `旋转线路 · 已接通 ${connectedTileIds.size}/${puzzle.size * puzzle.size} 个节点`}
             </Text>
-            <Text className="netwalk-feedback-copy">{feedback}</Text>
+            <Text className="netwalk-feedback-copy">
+              {challenge ? "检查每对接口，所有节点接入后自动通关。" : feedback}
+            </Text>
           </View>
 
           <View className="netwalk-board-shell">
@@ -329,12 +348,17 @@ export default function Netwalk() {
             <View className="netwalk-board" style={boardStyle}>
               {networkState.tiles.map(renderTile)}
             </View>
-            <Text className="netwalk-board-caption">AMBER CORE · ALL NODES REQUIRED</Text>
           </View>
 
           <View className="netwalk-controls-card">
-            <Text className="netwalk-controls-title">点击蓝色节点，顺时针旋转 90°</Text>
-            <Text className="netwalk-controls-copy">提示会替你旋转一步，并扣除 5 游戏分。</Text>
+            <Text className="netwalk-controls-title">
+              {locking ? "点击节点锁定或解锁" : `顺时针旋转 90° · 最少 ${puzzle.minimumMoves} 次`}
+            </Text>
+            <View className="netwalk-secondary-button" onClick={() => setLocking(!locking)}>
+              <Text className="netwalk-secondary-button-text">
+                {locking ? "返回旋转" : "锁定 / 解锁节点"}
+              </Text>
+            </View>
             <View className="netwalk-secondary-button" onClick={useHint}>
               <Text className="netwalk-secondary-button-text">💡 提示一步（−5 分）</Text>
             </View>

@@ -1,3 +1,5 @@
+import { shuffle } from "../../utils/shuffle";
+import deck from "./deck.json";
 import type { TrainingDifficulty } from "../../utils/trainingStorage";
 
 export type TentsCampDifficulty = TrainingDifficulty;
@@ -25,22 +27,7 @@ export interface TentsCampResult {
 
 export const TENTS_CAMP_TOTAL_PUZZLES = 4;
 
-const PUZZLES: Record<TentsCampDifficulty, TentsCampPuzzle[]> = {
-  normal: [
-    createPuzzle("tents-normal-1", 6, [[0, 0], [1, 3], [2, 0], [4, 2], [5, 4]], [[0, 1], [1, 4], [3, 0], [4, 3], [5, 5]], 28000),
-    createPuzzle("tents-normal-2", 6, [[0, 3], [2, 2], [3, 4], [5, 3], [4, 0]], [[0, 4], [2, 1], [3, 5], [4, 3], [5, 0]], 28000),
-    createPuzzle("tents-normal-3", 6, [[0, 2], [1, 5], [3, 1], [4, 4], [5, 2]], [[0, 1], [2, 5], [3, 0], [4, 3], [5, 1]], 28000),
-    createPuzzle("tents-normal-4", 6, [[0, 5], [1, 1], [2, 4], [4, 1], [5, 4]], [[0, 4], [1, 0], [3, 4], [4, 2], [5, 5]], 28000),
-  ],
-  hard: [
-    createPuzzle("tents-hard-1", 7, [[0, 0], [1, 4], [3, 3], [4, 1], [4, 6], [6, 3]], [[0, 1], [1, 5], [2, 3], [4, 0], [5, 6], [6, 2]], 24000),
-    createPuzzle("tents-hard-2", 7, [[0, 3], [1, 0], [2, 5], [3, 2], [5, 1], [6, 5]], [[0, 4], [1, 1], [2, 6], [3, 3], [5, 0], [6, 4]], 24000),
-    createPuzzle("tents-hard-3", 7, [[0, 1], [1, 5], [2, 2], [4, 0], [5, 4], [6, 2]], [[0, 0], [1, 6], [2, 3], [4, 1], [5, 5], [6, 3]], 24000),
-    createPuzzle("tents-hard-4", 7, [[0, 5], [1, 2], [2, 6], [3, 0], [5, 3], [6, 1]], [[0, 6], [1, 1], [3, 6], [4, 0], [5, 4], [6, 2]], 24000),
-  ],
-};
-
-function createPuzzle(
+export function createPuzzle(
   id: string,
   size: number,
   treePairs: number[][],
@@ -72,9 +59,18 @@ export function coordKey(coord: TentsCampCoord) {
   return `${coord.row}:${coord.col}`;
 }
 
-export function createTentsCampSession(difficulty: TentsCampDifficulty) {
-  return PUZZLES[difficulty].slice(0, TENTS_CAMP_TOTAL_PUZZLES);
+export function createTentsCampSession(difficulty: TentsCampDifficulty, indices?: number[]) {
+  const size = difficulty === "hard" ? 7 : 6;
+  const pairs = (values: number[]) => values.map(i => [Math.floor(i/size), i%size]);
+  const pool = deck[difficulty];
+  const picks = indices ?? shuffle(pool.map((_,i) => i)).slice(0,TENTS_CAMP_TOTAL_PUZZLES);
+  return picks.map(index => {
+    const [trees,tents] = pool[index];
+    return createPuzzle(`camp-${difficulty}-${index}`,size,pairs(trees),pairs(tents),size===6 ? 28000 : 24000);
+  });
 }
+
+export const campSize = (difficulty: TentsCampDifficulty) => deck[difficulty].length;
 
 export function isTreeCell(puzzle: TentsCampPuzzle, coord: TentsCampCoord) {
   return puzzle.trees.some((tree) => tree.row === coord.row && tree.col === coord.col);
@@ -90,6 +86,22 @@ export function countSelectedByAxis(
   axis: "row" | "col",
 ) {
   return countByAxis(selectedTents, size, axis);
+}
+
+export function campConflict(puzzle: TentsCampPuzzle, tents: TentsCampCoord[]) {
+  for (const [i, tent] of tents.entries()) {
+    if (!puzzle.trees.some(tree => Math.abs(tree.row-tent.row)+Math.abs(tree.col-tent.col)===1))
+      return "帐篷要紧靠树的上下左右";
+    if (tents.slice(0,i).some(other => Math.abs(other.row-tent.row)<=1 && Math.abs(other.col-tent.col)<=1))
+      return "两顶帐篷不能挨着，包括斜角";
+  }
+  for (const axis of ["row","col"] as const) {
+    const counts = axis === "row" ? puzzle.rowCounts : puzzle.colCounts;
+    const index = countByAxis(tents,puzzle.size,axis).findIndex((v,i)=>v>counts[i]);
+    if (index >= 0) return `第 ${index+1} ${axis==="row" ? "行" : "列"}帐篷太多`;
+  }
+  if (tents.length===puzzle.trees.length && !validCamp(puzzle,tents)) return "每棵树都要有独立的帐篷";
+  return "";
 }
 
 function validCamp(puzzle: TentsCampPuzzle, tents: TentsCampCoord[]) {

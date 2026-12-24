@@ -1,3 +1,4 @@
+import deck from "./deck.json";
 import type { TrainingDifficulty } from "../../utils/trainingStorage";
 
 export type LoopLineDifficulty = TrainingDifficulty;
@@ -48,55 +49,6 @@ interface LoopLineNode {
   row: number;
   col: number;
 }
-
-const NORMAL_PUZZLES = [
-  createPuzzle(
-    "loop-line-normal-1",
-    "normal",
-    5,
-    [
-      [0, 0], [0, 3], [1, 3], [1, 5], [4, 5], [4, 3],
-      [5, 3], [5, 1], [3, 1], [3, 0], [0, 0],
-    ],
-    ["0:1", "0:2", "2:2", "2:3", "4:0", "4:2"],
-  ),
-  createPuzzle(
-    "loop-line-normal-2",
-    "normal",
-    5,
-    [
-      [0, 1], [0, 4], [2, 4], [2, 5], [5, 5], [5, 2],
-      [4, 2], [4, 0], [1, 0], [1, 1], [0, 1],
-    ],
-    ["0:0", "1:1", "2:1", "3:3", "4:3", "4:4"],
-  ),
-];
-
-const HARD_PUZZLES = [
-  createPuzzle(
-    "loop-line-hard-1",
-    "hard",
-    6,
-    [
-      [0, 0], [0, 2], [1, 2], [1, 5], [0, 5], [0, 6],
-      [4, 6], [4, 4], [5, 4], [5, 6], [6, 6], [6, 3],
-      [4, 3], [4, 1], [6, 1], [6, 0], [3, 0], [3, 1], [1, 1], [1, 0], [0, 0],
-    ],
-    ["0:3", "1:3", "2:2", "2:4", "3:1", "3:3", "4:0", "4:5", "5:2", "5:4"],
-  ),
-  createPuzzle(
-    "loop-line-hard-2",
-    "hard",
-    6,
-    [
-      [0, 0], [0, 4], [1, 4], [1, 6], [5, 6], [5, 5],
-      [6, 5], [6, 2], [4, 2], [4, 1], [6, 1], [6, 0],
-      [2, 0], [2, 2], [3, 2], [3, 4], [2, 4], [2, 3],
-      [1, 3], [1, 0], [0, 0],
-    ],
-    ["0:1", "0:4", "1:2", "2:1", "2:4", "3:0", "3:3", "4:3", "5:1", "5:4"],
-  ),
-];
 
 function clueKey(clue: Pick<LoopLineClue, "row" | "col">) {
   return `${clue.row}:${clue.col}`;
@@ -182,13 +134,18 @@ export function createLoopLineState(): LoopLineState {
   return { selectedEdges: [], blockedEdges: [] };
 }
 
-export function getLoopLinePuzzlePool(difficulty: LoopLineDifficulty) {
-  return difficulty === "hard" ? HARD_PUZZLES : NORMAL_PUZZLES;
+export const loopSize = (difficulty: LoopLineDifficulty) => deck[difficulty].length;
+
+export function createLoopLinePuzzle(difficulty: LoopLineDifficulty, index = Math.floor(Math.random()*loopSize(difficulty))) {
+  const size = difficulty === "hard" ? 6 : 5;
+  const [path, hidden] = deck[difficulty][index];
+  return createPuzzle(`loop-${difficulty}-${index}`, difficulty, size,
+    path.map(i => [Math.floor(i/(size+1)), i%(size+1)]),
+    hidden.map(i => `${Math.floor(i/size)}:${i%size}`));
 }
 
-export function createLoopLinePuzzle(difficulty: LoopLineDifficulty) {
-  const pool = getLoopLinePuzzlePool(difficulty);
-  return pool[Math.floor(Math.random() * pool.length)] ?? pool[0];
+export function getLoopLinePuzzlePool(difficulty: LoopLineDifficulty) {
+  return deck[difficulty].map((_,i) => createLoopLinePuzzle(difficulty,i));
 }
 
 export function cycleLoopLineEdge(state: LoopLineState, edge: LoopLineEdge): LoopLineState {
@@ -276,9 +233,23 @@ function parseLoopLineEdgeKey(key: string): LoopLineEdge | null {
   return { direction, row, col };
 }
 
-export function getLoopLineHint(puzzle: LoopLinePuzzle, state: LoopLineState) {
+export function canExtend(state: LoopLineState, edge: LoopLineEdge) {
+  if (!state.selectedEdges.length) return true;
+  const degrees = new Map<string,number>();
+  for (const key of state.selectedEdges) {
+    const used = parseLoopLineEdgeKey(key);
+    if (used) for (const node of edgeNodes(used).map(nodeKey)) degrees.set(node,(degrees.get(node) ?? 0)+1);
+  }
+  const ends = edgeNodes(edge).map(node => degrees.get(nodeKey(node)) ?? 0);
+  return ends.includes(1) && !ends.includes(2) && !state.selectedEdges.includes(loopLineEdgeKey(edge));
+}
+
+export function getLoopLineHint(puzzle: LoopLinePuzzle, state: LoopLineState, continuous = false) {
   const selectedEdgeKeys = new Set(state.selectedEdges);
-  return puzzle.solutionEdges.find((edge) => !selectedEdgeKeys.has(loopLineEdgeKey(edge))) ?? null;
+  const solution = new Set(puzzle.solutionEdges.map(loopLineEdgeKey));
+  const extra = state.selectedEdges.find(key => !solution.has(key));
+  if (extra) return parseLoopLineEdgeKey(continuous ? state.selectedEdges[state.selectedEdges.length-1] : extra);
+  return puzzle.solutionEdges.find((edge) => !selectedEdgeKeys.has(loopLineEdgeKey(edge)) && (!continuous || canExtend(state,edge))) ?? null;
 }
 
 export function scoreLoopLineGame(input: LoopLineScoreInput) {

@@ -21,13 +21,14 @@ export default function NetwalkStart() {
   usePageShare("pages/netwalk/index");
   const preset = readGameGauntletModePreset();
   const isGauntletPreset = preset !== null;
+  const [challenge, setChallenge] = useState(false);
   const [difficulty, setDifficulty] = useState<TrainingDifficulty>(preset?.difficulty ?? "normal");
   const [best, setBest] = useState(0);
 
   useEffect(() => setBest(readBest(difficulty)), [difficulty]);
 
   const startGame = () => {
-    const run = createNetwalkRun(difficulty);
+    const run = createNetwalkRun(difficulty, Date.now(), challenge);
     const url = `/pages/netwalk/play?${buildGameRouteQuery(run.runId, readGameRouteParams())}`;
     void (isGauntletPreset ? Taro.redirectTo({ url }) : Taro.navigateTo({ url }));
   };
@@ -56,7 +57,24 @@ export default function NetwalkStart() {
       onStart={startGame}
     >
       <View className="training-box">
-        <Text className="training-heading">游戏规则</Text>
+        <View className="training-choices">
+          <View
+            className={`training-choice ${!challenge ? "training-chosen" : ""}`}
+            onClick={() => setChallenge(false)}
+          >
+            <Text className="training-option">经典</Text>
+          </View>
+          <View
+            className={`training-choice ${challenge ? "training-chosen" : ""}`}
+            onClick={() => setChallenge(true)}
+          >
+            <Text className="training-option">断电布线</Text>
+          </View>
+        </View>
+        {challenge && (
+          <Text className="training-rule">隐藏通电颜色和数量，靠接口方向接通全网。</Text>
+        )}
+        <Text className="training-rule">每档 96 盘 · 全部玩过再进入下一轮</Text>
         <Text className="training-rule">1. 点击蓝色线路节点，每次顺时针旋转 90°。</Text>
         <Text className="training-rule">2. 接口必须两边同时对齐，才能点亮一条线路。</Text>
         <Text className="training-rule">

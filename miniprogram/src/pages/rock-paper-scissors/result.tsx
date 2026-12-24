@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import Taro, { getCurrentInstance } from "@tarojs/taro";
 import { TrainingResult } from "../../components/TrainingSurface";
-import { requiredHand } from "./gameLogic";
+import { requiredHand, variants } from "./gameLogic";
 import StickerShareButton from "../../components/stickers/StickerShareButton";
 import { readGameRouteParams, replaceWithGamePlay } from "../../utils/gameRoute";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
@@ -32,10 +32,13 @@ export default function RockPaperScissorsResult() {
       run.payload.difficulty,
       run.payload.rounds,
       run.payload.level,
+      Date.now(),
+      run.payload.variant,
     );
     void replaceWithGamePlay("rock-paper-scissors", nextRun.runId, readGameRouteParams());
   };
   const level = run.payload.level;
+  const variant = run.payload.variant ?? "classic";
   const score = Math.min(MAX_POINTS_PER_SESSION, run.result.score);
   const rewardDifficulty = run.payload.difficulty;
   const storedBest = readRockPaperScissorsHighScore(Taro.getStorageSync(`rps_highscore_D${level}`));
@@ -48,6 +51,11 @@ export default function RockPaperScissorsResult() {
       ? [
           {
             prompt: `对手出${names[state.currentHand]}，目标是${targets[state.targetOutcome]}`,
+            note: state.challenge?.previous
+              ? `画面上的${names[state.challenge.shown]}留给下一题，本题看上一手。`
+              : state.challenge?.transform
+                ? `电脑要${targets[state.challenge.transform]}${names[state.challenge.shown]}，所以电脑出${names[state.currentHand]}。`
+                : undefined,
             choices: Object.values(names),
             given: state.selectedHand ? names[state.selectedHand] : "超时",
             expected: names[requiredHand(state.currentHand, state.targetOutcome)],
@@ -62,7 +70,7 @@ export default function RockPaperScissorsResult() {
       record={run.result.isNewBest}
       details={[
         `${DIFFICULTY_CONFIG[level].label} · 积分${getTrainingDifficultyLabel(rewardDifficulty)}`,
-        `答对 ${run.result.correctCount} 题 · 最高连击 ${run.result.bestStreak}`,
+        `${variants[variant]} · 连对 ${run.result.correctCount} 题 · 本档最长 ${Number(Taro.getStorageSync(`rps_chain_${variant}_${level}`)) || run.result.bestStreak} 题`,
         `历史最高 ${best} 分`,
       ]}
       onRestart={restart}

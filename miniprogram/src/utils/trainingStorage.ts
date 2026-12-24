@@ -517,6 +517,7 @@ export function clearProductData() {
 
   for (let difficulty = 1; difficulty <= 4; difficulty += 1) {
     gameSpecificKeys.push(`rps_highscore_D${difficulty}`);
+    for (const mode of ["classic","chain","recall"]) gameSpecificKeys.push(`rps_chain_${mode}_${difficulty}`);
   }
 
   (["normal", "hard"] satisfies TrainingDifficulty[]).forEach((difficulty) => {
@@ -539,6 +540,9 @@ export function clearProductData() {
     gameSpecificKeys.push(`code_breaker_best_${difficulty}`);
     gameSpecificKeys.push(`traffic_escape_best_${difficulty}`);
     gameSpecificKeys.push(`traffic_escape_best_moves_${difficulty}`);
+    for (const game of ["netwalk", "loop-line", "tents-camp"]) {
+      gameSpecificKeys.push(`puzzle_deck_v1_${game}_${difficulty}`);
+    }
     gameSpecificKeys.push(`netwalk_best_${difficulty}`);
     gameSpecificKeys.push(`loop_line_best_${difficulty}`);
 

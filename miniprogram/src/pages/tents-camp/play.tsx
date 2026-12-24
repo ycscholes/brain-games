@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { nextPuzzles as drawPuzzles } from "../../utils/localPuzzleDeck";
 import { addMistake, coordinate } from "../../domain/training/review";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import {
@@ -16,6 +17,8 @@ import {
   TENTS_CAMP_TOTAL_PUZZLES,
   coordKey,
   countSelectedByAxis,
+  campConflict,
+  campSize,
   createTentsCampSession,
   isTentSolutionCell,
   isTreeCell,
@@ -67,6 +70,7 @@ export default function TentsCamp() {
 
   const difficulty: TrainingDifficulty =
     routeRun?.payload.difficulty ?? gauntletPreset?.difficulty ?? "normal";
+  const challenge = routeRun?.payload.challenge ?? false;
   const persistedState = routeRun?.payload.state;
   const review = useRef(persistedState?.review ?? []);
   const [phase, setPhase] = useState<Phase>(persistedState?.phase ?? "playing");
@@ -94,6 +98,8 @@ export default function TentsCamp() {
   const bestComboRef = useRef(0);
   const correctPuzzlesRef = useRef(0);
   const currentIndexRef = useRef(0);
+  const [pencil, setPencil] = useState(false);
+  const [excluded, setExcluded] = useState<string[]>([]);
   const selectedTentsRef = useRef<TentsCampCoord[]>([]);
   const currentPuzzle = puzzles[currentIndex] ?? null;
 
@@ -233,6 +239,8 @@ export default function TentsCamp() {
       setCurrentIndex(puzzleIndex);
       currentIndexRef.current = puzzleIndex;
       setSelectedTents([]);
+      setPencil(false);
+      setExcluded([]);
       selectedTentsRef.current = [];
       setLastResult(null);
       puzzleStartedAtRef.current = Date.now();
@@ -256,7 +264,10 @@ export default function TentsCamp() {
   const startGame = useCallback(() => {
     playTap();
     clearTimers();
-    const nextPuzzles = createTentsCampSession(difficulty);
+    const nextPuzzles = createTentsCampSession(
+      difficulty,
+      drawPuzzles("tents-camp", difficulty, campSize(difficulty), TENTS_CAMP_TOTAL_PUZZLES),
+    );
     finishedRef.current = false;
     startedAtRef.current = Date.now();
     setPuzzles(nextPuzzles);
@@ -342,6 +353,15 @@ export default function TentsCamp() {
 
     playTap();
     const key = coordKey(coord);
+    const mark = currentPuzzle.id + "/" + key;
+    if (pencil) {
+      if (!selectedKeys.has(key))
+        setExcluded((old) =>
+          old.includes(mark) ? old.filter((id) => id !== mark) : [...old, mark],
+        );
+      return;
+    }
+    setExcluded((old) => old.filter((id) => id !== mark));
     setSelectedTents((items) => {
       let nextItems: TentsCampCoord[];
       if (items.some((item) => coordKey(item) === key)) {
@@ -444,7 +464,11 @@ export default function TentsCamp() {
             </View>
           </View>
 
-          <Text className="camp-title">每棵树旁搭一顶帐篷</Text>
+          <Text className="camp-title">
+            {challenge
+              ? "推算两个问号 · 每棵树对应一顶帐篷"
+              : campConflict(currentPuzzle, selectedTents) || "每棵树旁搭一顶帐篷"}
+          </Text>
           <View className="board-panel">
             <View className="corner-count" />
             <View
@@ -454,9 +478,11 @@ export default function TentsCamp() {
               {currentPuzzle.colCounts.map((count, index) => (
                 <Text
                   key={`col-${index}`}
-                  className={`count-label ${colSelectedCounts[index] === count ? "count-label-ok" : ""}`}
+                  className={`count-label ${!(challenge && phase === "playing" && index === currentPuzzle.trees[0].col) && colSelectedCounts[index] === count ? "count-label-ok" : ""}`}
                 >
-                  {count}
+                  {challenge && phase === "playing" && index === currentPuzzle.trees[0].col
+                    ? "?"
+                    : count}
                 </Text>
               ))}
             </View>
@@ -467,9 +493,11 @@ export default function TentsCamp() {
               {currentPuzzle.rowCounts.map((count, index) => (
                 <Text
                   key={`row-${index}`}
-                  className={`count-label ${rowSelectedCounts[index] === count ? "count-label-ok" : ""}`}
+                  className={`count-label ${!(challenge && phase === "playing" && index === currentPuzzle.trees[0].row) && rowSelectedCounts[index] === count ? "count-label-ok" : ""}`}
                 >
-                  {count}
+                  {challenge && phase === "playing" && index === currentPuzzle.trees[0].row
+                    ? "?"
+                    : count}
                 </Text>
               ))}
             </View>
@@ -482,7 +510,9 @@ export default function TentsCamp() {
                 const key = coordKey(coord);
                 const isTree = isTreeCell(currentPuzzle, coord);
                 const isSelected = selectedKeys.has(key);
-                const isSolution = phase === "feedback" && (lastResult?.correct ? isSelected : isTentSolutionCell(currentPuzzle, coord));
+                const isSolution =
+                  phase === "feedback" &&
+                  (lastResult?.correct ? isSelected : isTentSolutionCell(currentPuzzle, coord));
                 return (
                   <View
                     key={key}
@@ -490,7 +520,13 @@ export default function TentsCamp() {
                     onClick={() => toggleTent(coord)}
                   >
                     <Text className="tent-cell-text">
-                      {isTree ? "树" : isSelected || isSolution ? "帐" : ""}
+                      {isTree
+                        ? "树"
+                        : isSelected || isSolution
+                          ? "帐"
+                          : excluded.includes(currentPuzzle.id + "/" + key)
+                            ? "×"
+                            : ""}
                     </Text>
                   </View>
                 );
@@ -498,6 +534,22 @@ export default function TentsCamp() {
             </View>
           </View>
 
+          {phase === "playing" && (
+            <View className="training-choices">
+              <View
+                className={`training-choice ${!pencil ? "training-chosen" : ""}`}
+                onClick={() => setPencil(false)}
+              >
+                搭帐篷
+              </View>
+              <View
+                className={`training-choice ${pencil ? "training-chosen" : ""}`}
+                onClick={() => setPencil(true)}
+              >
+                × 标记排除
+              </View>
+            </View>
+          )}
           <View className="tents-actions">
             <Text className="tents-progress">
               ⛺ 已放置 {selectedTents.length}/{currentPuzzle.tents.length}

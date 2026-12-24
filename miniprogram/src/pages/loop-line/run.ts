@@ -22,6 +22,7 @@ export interface LoopLineRunState {
 }
 
 export interface LoopLineRunPayload {
+  challenge?: boolean;
   difficulty: TrainingDifficulty;
   startedAt: number;
   state?: LoopLineRunState;
@@ -39,8 +40,9 @@ export type LoopLineRun = GameRun<LoopLineRunPayload, LoopLineRunResult>;
 export function createLoopLineRun(
   difficulty: TrainingDifficulty = "normal",
   startedAt = Date.now(),
+  challenge = false,
 ) {
-  return createGameRun("loop-line", { difficulty, startedAt });
+  return createGameRun("loop-line", { difficulty, startedAt, challenge });
 }
 export function readLoopLineRun(runId: string) {
   return readGameRun<LoopLineRunPayload, LoopLineRunResult>("loop-line", runId);

@@ -21,7 +21,7 @@ export default function TentsCampResult() {
   }, [run]);
   if (!run || run.status !== "settled" || !run.result) return null;
   const restart = () => {
-    const nextRun = createTentsCampRun(run.payload.difficulty);
+    const nextRun = createTentsCampRun(run.payload.difficulty, Date.now(), run.payload.challenge);
     void replaceWithGamePlay("tents-camp", nextRun.runId, readGameRouteParams());
   };
   const accuracyText = `${Math.round((run.result.correctPuzzles / TENTS_CAMP_TOTAL_PUZZLES) * 100)}%`;
@@ -32,6 +32,7 @@ export default function TentsCampResult() {
       points={run.result.awardedPoints}
       record={run.result.isNewBest}
       details={[
+        run.payload.challenge ? "缺失线索" : "经典",
         `${getTrainingDifficultyLabel(run.payload.difficulty)} · 正确率 ${accuracyText}`,
         `最佳连击 ${run.result.bestCombo}`,
       ]}

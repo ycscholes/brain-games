@@ -22,6 +22,7 @@ export interface NetwalkRunState {
 }
 
 export interface NetwalkRunPayload {
+  challenge?: boolean;
   difficulty: TrainingDifficulty;
   startedAt: number;
   state?: NetwalkRunState;
@@ -39,8 +40,9 @@ export type NetwalkRun = GameRun<NetwalkRunPayload, NetwalkRunResult>;
 export function createNetwalkRun(
   difficulty: TrainingDifficulty = "normal",
   startedAt = Date.now(),
+  challenge = false,
 ) {
-  return createGameRun("netwalk", { difficulty, startedAt });
+  return createGameRun("netwalk", { difficulty, startedAt, challenge });
 }
 export function readNetwalkRun(runId: string) {
   return readGameRun<NetwalkRunPayload, NetwalkRunResult>("netwalk", runId);

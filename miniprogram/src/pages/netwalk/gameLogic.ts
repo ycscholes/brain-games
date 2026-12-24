@@ -1,3 +1,4 @@
+import deck from "./deck.json";
 import type { TrainingDifficulty } from "../../utils/trainingStorage";
 
 export type NetwalkDirection = "up" | "right" | "down" | "left";
@@ -61,22 +62,6 @@ const DIRECTION_OFFSET: Record<NetwalkDirection, [number, number]> = {
   left: [0, -1],
 };
 
-const NORMAL_EDGES: Array<[string, string]> = [
-  ["0-0", "0-1"], ["0-0", "1-0"], ["0-1", "0-2"], ["0-2", "0-3"],
-  ["0-2", "1-2"], ["1-2", "1-1"], ["1-2", "1-3"], ["1-2", "2-2"],
-  ["1-0", "2-0"], ["2-0", "2-1"], ["2-1", "3-1"], ["3-1", "3-0"],
-  ["2-2", "2-3"], ["2-3", "3-3"], ["3-3", "3-2"],
-];
-
-const HARD_EDGES: Array<[string, string]> = [
-  ["2-2", "1-2"], ["1-2", "0-2"], ["0-2", "0-1"], ["0-1", "0-0"],
-  ["0-2", "0-3"], ["0-3", "0-4"], ["2-2", "2-1"], ["2-1", "2-0"],
-  ["2-0", "1-0"], ["1-0", "1-1"], ["2-2", "2-3"], ["2-3", "2-4"],
-  ["2-4", "1-4"], ["1-4", "1-3"], ["2-2", "3-2"], ["3-2", "4-2"],
-  ["4-2", "4-1"], ["4-1", "4-0"], ["4-2", "4-3"], ["4-3", "4-4"],
-  ["3-2", "3-1"], ["3-1", "3-0"], ["3-2", "3-3"], ["3-3", "3-4"],
-];
-
 function parseTileId(id: string): [number, number] {
   const [row, col] = id.split("-").map(Number);
   return [row, col];
@@ -86,41 +71,22 @@ function toTileId(row: number, col: number) {
   return `${row}-${col}`;
 }
 
-function transformTileId(id: string, size: number, transform: "identity" | "flip" | "turn") {
-  const [row, col] = parseTileId(id);
-  if (transform === "flip") return toTileId(row, size - 1 - col);
-  if (transform === "turn") return toTileId(size - 1 - row, size - 1 - col);
-  return id;
+function templates(difficulty: TrainingDifficulty): NetwalkTemplate[] {
+  const size = difficulty === "hard" ? 5 : 4;
+  const id = (i: number) => toTileId(Math.floor(i/size),i%size);
+  return deck[difficulty].map(([server, encoded],index) => {
+    const edges: NetwalkTemplate["edges"] = [];
+    Array.from(String(encoded)).forEach((digit,i) => {
+      const mask = parseInt(digit,16);
+      if (mask & 2) edges.push([id(i),id(i+1)]);
+      if (mask & 4) edges.push([id(i),id(i+size)]);
+    });
+    return {id:`network-${difficulty}-${index}`,difficulty,size,serverId:id(Number(server)),edges};
+  });
 }
 
-function createTemplate(
-  id: string,
-  difficulty: TrainingDifficulty,
-  size: number,
-  serverId: string,
-  edges: Array<[string, string]>,
-  transform: "identity" | "flip" | "turn",
-): NetwalkTemplate {
-  return {
-    id,
-    difficulty,
-    size,
-    serverId: transformTileId(serverId, size, transform),
-    edges: edges.map(([first, second]) => [
-      transformTileId(first, size, transform),
-      transformTileId(second, size, transform),
-    ]),
-  };
-}
-
-export const NETWALK_TEMPLATES: NetwalkTemplate[] = [
-  createTemplate("netwalk-normal-a", "normal", 4, "0-0", NORMAL_EDGES, "identity"),
-  createTemplate("netwalk-normal-b", "normal", 4, "0-0", NORMAL_EDGES, "flip"),
-  createTemplate("netwalk-normal-c", "normal", 4, "0-0", NORMAL_EDGES, "turn"),
-  createTemplate("netwalk-hard-a", "hard", 5, "2-2", HARD_EDGES, "identity"),
-  createTemplate("netwalk-hard-b", "hard", 5, "2-2", HARD_EDGES, "flip"),
-  createTemplate("netwalk-hard-c", "hard", 5, "2-2", HARD_EDGES, "turn"),
-];
+export const NETWALK_TEMPLATES = [...templates("normal"), ...templates("hard")];
+export const networkSize = (difficulty: TrainingDifficulty) => deck[difficulty].length;
 
 function sortConnections(connections: NetwalkDirection[]) {
   return [...connections].sort((first, second) => (
@@ -173,10 +139,6 @@ function createSolutionTiles(template: NetwalkTemplate) {
   });
 }
 
-function getTemplateSeed(id: string) {
-  return Array.from(id).reduce((seed, character) => seed + character.charCodeAt(0), 0);
-}
-
 function rotateTileTimes(tile: NetwalkTile, count: number) {
   let connections = tile.connections;
   for (let index = 0; index < count; index += 1) {
@@ -185,17 +147,16 @@ function rotateTileTimes(tile: NetwalkTile, count: number) {
   return { ...tile, connections };
 }
 
-export function createNetwalkPuzzle(difficulty: TrainingDifficulty, templateId?: string): NetwalkPuzzle {
+export function createNetwalkPuzzle(difficulty: TrainingDifficulty, templateId?: string | number): NetwalkPuzzle {
   const candidates = NETWALK_TEMPLATES.filter((template) => template.difficulty === difficulty);
-  const selectedTemplate = templateId
+  const selectedTemplate = typeof templateId === "number" ? candidates[templateId] : templateId
     ? candidates.find((template) => template.id === templateId)
     : candidates[Math.floor(Math.random() * candidates.length)];
   const template = selectedTemplate ?? candidates[0];
   const solutionTiles = createSolutionTiles(template);
-  const seed = getTemplateSeed(template.id);
-  const initialTiles = solutionTiles.map((tile, index) => {
+  const initialTiles = solutionTiles.map((tile) => {
     if (tile.isServer) return tile;
-    const rotations = ((index + seed) % 3) + 1;
+    const rotations = 1 + Math.floor(Math.random() * 3);
     return rotateTileTimes(tile, rotations);
   });
   const minimumMoves = initialTiles.reduce((total, tile, index) => {

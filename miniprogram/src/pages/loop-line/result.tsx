@@ -19,7 +19,7 @@ export default function LoopLineResult() {
   }, [run]);
   if (!run || run.status !== "settled" || !run.result) return null;
   const restart = () => {
-    const nextRun = createLoopLineRun(run.payload.difficulty);
+    const nextRun = createLoopLineRun(run.payload.difficulty, Date.now(), run.payload.challenge);
     void replaceWithGamePlay("loop-line", nextRun.runId, readGameRouteParams());
   };
   return (
@@ -29,6 +29,7 @@ export default function LoopLineResult() {
       points={run.result.awardedPoints}
       record={run.result.isNewBest}
       details={[
+        run.payload.challenge ? "一笔成环" : "经典",
         `路线闭合成功 · 用时 ${run.result.durationSeconds} 秒`,
         `使用提示 ${run.result.hintCount} 次`,
       ]}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { nextPuzzles } from "../../utils/localPuzzleDeck";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
 import { usePageShare } from "../../utils/share";
@@ -12,6 +13,8 @@ import {
   playWrong,
 } from "../../services/audio/audioFeedbackService";
 import {
+  canExtend,
+  loopSize,
   createLoopLinePuzzle,
   createLoopLineState,
   cycleLoopLineEdge,
@@ -73,8 +76,10 @@ export default function LoopLinePage() {
   const phase: Phase = "playing";
   const difficulty: TrainingDifficulty =
     routeRun?.payload.difficulty ?? gauntletPreset?.difficulty ?? "normal";
+  const challenge = routeRun?.payload.challenge ?? false;
   const persistedState = routeRun?.payload.state;
   const [puzzle, setPuzzle] = useState<LoopLinePuzzle | null>(() => persistedState?.puzzle ?? null);
+  const history = useRef<LoopLineState[]>([]);
   const [boardState, setBoardState] = useState<LoopLineState>(
     () => persistedState?.boardState ?? createLoopLineState(),
   );
@@ -172,7 +177,10 @@ export default function LoopLinePage() {
     playTap();
     completedRef.current = false;
     startedAtRef.current = Date.now();
-    const nextPuzzle = createLoopLinePuzzle(difficulty);
+    const nextPuzzle = createLoopLinePuzzle(
+      difficulty,
+      nextPuzzles("loop-line", difficulty, loopSize(difficulty))[0],
+    );
     const nextBoardState = createLoopLineState();
     setPuzzle(nextPuzzle);
     setBoardState(nextBoardState);
@@ -239,8 +247,17 @@ export default function LoopLinePage() {
   const handleEdgeTap = (edge: LoopLineEdge) => {
     if (!puzzle || phase !== "playing" || completedRef.current) return;
     playTap();
+    if (challenge && !canExtend(boardState, edge)) {
+      setFeedback("只能从端点续画，走错请点撤销。");
+      return;
+    }
     const nextState = cycleLoopLineEdge(boardState, edge);
     const nextStatus = getLoopLineBoardStatus(puzzle, nextState);
+    if (challenge && !nextStatus.solved && !nextStatus.openNodeKeys.length) {
+      setFeedback("还没满足全部线索，暂时不能封口。");
+      return;
+    }
+    history.current = [...history.current.slice(-99), boardState];
     setBoardState(nextState);
     setHintKey("");
     const nextElapsedSeconds = Math.max(1, Math.floor((Date.now() - startedAtRef.current) / 1000));
@@ -270,7 +287,7 @@ export default function LoopLinePage() {
 
   const useHint = () => {
     if (!puzzle || phase !== "playing" || completedRef.current) return;
-    const hint = getLoopLineHint(puzzle, boardState);
+    const hint = getLoopLineHint(puzzle, boardState, challenge);
     if (!hint) {
       const nextFeedback = "正确的路线已经画出，检查它是否闭合成一个单环。 ";
       setFeedback(nextFeedback);
@@ -278,10 +295,16 @@ export default function LoopLinePage() {
       return;
     }
     const key = loopLineEdgeKey(hint);
+    if (challenge && boardState.selectedEdges.includes(key)) {
+      setFeedback("当前路线有误，请从末笔逐步撤销。这次未扣分。");
+      return;
+    }
     const nextHintCount = hintCount + 1;
+    history.current = [...history.current.slice(-99), boardState];
+    const remove = boardState.selectedEdges.includes(key);
     const nextState = {
-      selectedEdges: boardState.selectedEdges.includes(key)
-        ? boardState.selectedEdges
+      selectedEdges: remove
+        ? boardState.selectedEdges.filter((item) => item !== key)
         : [...boardState.selectedEdges, key],
       blockedEdges: boardState.blockedEdges.filter((item) => item !== key),
     };
@@ -290,10 +313,29 @@ export default function LoopLinePage() {
     setBoardState(nextState);
     setHintCount(nextHintCount);
     setHintKey(key);
-    const nextFeedback = "已点亮一段正确路线，本局结算会扣减 4 分。 ";
+    const nextFeedback = remove
+      ? "已移除一段多余的线，提示扣 4 分。"
+      : "已补上一段正确路线，提示扣 4 分。";
     setFeedback(nextFeedback);
     persistRunState(puzzle, nextState, nextHintCount, elapsedSeconds, nextFeedback);
     if (nextStatus.solved) finishGame(nextHintCount, nextState);
+  };
+
+  const undo = () => {
+    if (!puzzle || completedRef.current) return;
+    const previous = history.current.pop();
+    if (!previous) {
+      if (!challenge || !boardState.selectedEdges.length) return;
+      const shorter = { ...boardState, selectedEdges: boardState.selectedEdges.slice(0, -1) };
+      setBoardState(shorter);
+      setHintKey("");
+      persistRunState(puzzle, shorter, hintCount, elapsedSeconds, "已撤销上一步");
+      return;
+    }
+    setBoardState(previous);
+    setHintKey("");
+    setFeedback("已撤销上一步");
+    persistRunState(puzzle, previous, hintCount, elapsedSeconds, "已撤销上一步");
   };
 
   const leaveGame = () => {
@@ -385,10 +427,16 @@ export default function LoopLinePage() {
             })}
           </View>
 
-          <Text className="loop-line-feedback">{feedback}</Text>
+          <Text className="loop-line-feedback">
+            {challenge ? "一笔成环 · " : ""}
+            {feedback}
+          </Text>
           <View className="loop-line-actions">
             <View className="loop-line-action loop-line-action-secondary" onClick={leaveGame}>
-              <Text className="loop-line-action-text">重开</Text>
+              <Text className="loop-line-action-text">退出</Text>
+            </View>
+            <View className="loop-line-action loop-line-action-secondary" onClick={undo}>
+              <Text className="loop-line-action-text">撤销</Text>
             </View>
             <View
               className="loop-line-action loop-line-action-primary audio-pressable"

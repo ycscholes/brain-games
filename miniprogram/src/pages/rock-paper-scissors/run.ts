@@ -1,3 +1,4 @@
+import type { Challenge, Variant } from "./gameLogic";
 import type { GameSettlementInput, GameSettlementResult } from "../../domain/training/settlement";
 import type { TrainingDifficulty } from "../../domain/training/types";
 import { settleGame } from "../../services/gameSettlementService";
@@ -19,6 +20,7 @@ export interface RockPaperScissorsRunState {
   streak: number;
   bestStreak: number;
   timeLeft: number;
+  challenge?: Challenge;
   currentHand: RockPaperScissorsHand | null;
   targetOutcome: RockPaperScissorsOutcome | null;
   feedback: "none" | "correct" | "wrong";
@@ -30,6 +32,7 @@ export interface RockPaperScissorsRunState {
 export interface RockPaperScissorsRunPayload {
   difficulty: TrainingDifficulty;
   level: 1 | 2 | 3 | 4;
+  variant?: Variant;
   rounds: 1 | 3;
   startedAt: number;
   state?: RockPaperScissorsRunState;
@@ -49,8 +52,9 @@ export function createRockPaperScissorsRun(
   rounds: 1 | 3 = difficulty === "hard" ? 3 : 1,
   level: 1 | 2 | 3 | 4 = difficulty === "hard" ? 3 : 1,
   startedAt = Date.now(),
+  variant: Variant = "classic",
 ) {
-  return createGameRun("rock-paper-scissors", { difficulty, level, rounds, startedAt });
+  return createGameRun("rock-paper-scissors", { difficulty, level, rounds, startedAt, variant });
 }
 export function readRockPaperScissorsRun(runId: string) {
   return readGameRun<RockPaperScissorsRunPayload, RockPaperScissorsRunResult>(

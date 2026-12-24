@@ -17,13 +17,14 @@ export default function TentsCampStart() {
   usePageShare("pages/tents-camp/index");
   const preset = readGameGauntletModePreset();
   const isGauntletPreset = preset !== null;
+  const [challenge, setChallenge] = useState(false);
   const [difficulty, setDifficulty] = useState<TrainingDifficulty>(preset?.difficulty ?? "normal");
   const [best, setBest] = useState(0);
 
   useEffect(() => setBest(readBest(difficulty)), [difficulty]);
 
   const startGame = () => {
-    const run = createTentsCampRun(difficulty);
+    const run = createTentsCampRun(difficulty, Date.now(), challenge);
     const url = `/pages/tents-camp/play?${buildGameRouteQuery(run.runId, readGameRouteParams())}`;
     void (isGauntletPreset ? Taro.redirectTo({ url }) : Taro.navigateTo({ url }));
   };
@@ -52,7 +53,26 @@ export default function TentsCampStart() {
       onStart={startGame}
     >
       <View className="training-box">
-        <Text className="training-heading">游戏规则</Text>
+        <View className="training-choices">
+          <View
+            className={`training-choice ${!challenge ? "training-chosen" : ""}`}
+            onClick={() => setChallenge(false)}
+          >
+            <Text className="training-option">经典</Text>
+          </View>
+          <View
+            className={`training-choice ${challenge ? "training-chosen" : ""}`}
+            onClick={() => setChallenge(true)}
+          >
+            <Text className="training-option">缺失线索</Text>
+          </View>
+        </View>
+        {challenge && (
+          <Text className="training-rule">
+            隐藏一行和一列的数量。用帐篷总数减去其余数字来推算。
+          </Text>
+        )}
+        <Text className="training-rule">每档 96 盘 · 全部玩过再进入下一轮</Text>
         <Text className="training-rule">
           1. 每棵树旁边要有一个帐篷，帐篷只能放在上下左右相邻格。
         </Text>

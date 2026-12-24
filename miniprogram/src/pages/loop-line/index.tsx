@@ -21,13 +21,14 @@ export default function LoopLineStart() {
   usePageShare("pages/loop-line/index");
   const preset = readGameGauntletModePreset();
   const isGauntletPreset = preset !== null;
+  const [challenge, setChallenge] = useState(false);
   const [difficulty, setDifficulty] = useState<TrainingDifficulty>(preset?.difficulty ?? "normal");
   const [best, setBest] = useState(0);
 
   useEffect(() => setBest(readBest(difficulty)), [difficulty]);
 
   const startGame = () => {
-    const run = createLoopLineRun(difficulty);
+    const run = createLoopLineRun(difficulty, Date.now(), challenge);
     const url = `/pages/loop-line/play?${buildGameRouteQuery(run.runId, readGameRouteParams())}`;
     void (isGauntletPreset ? Taro.redirectTo({ url }) : Taro.navigateTo({ url }));
   };
@@ -46,7 +47,24 @@ export default function LoopLineStart() {
       onStart={startGame}
     >
       <View className="training-box">
-        <Text className="training-heading">游戏规则</Text>
+        <View className="training-choices">
+          <View
+            className={`training-choice ${!challenge ? "training-chosen" : ""}`}
+            onClick={() => setChallenge(false)}
+          >
+            <Text className="training-option">经典</Text>
+          </View>
+          <View
+            className={`training-choice ${challenge ? "training-chosen" : ""}`}
+            onClick={() => setChallenge(true)}
+          >
+            <Text className="training-option">一笔成环</Text>
+          </View>
+        </View>
+        {challenge && (
+          <Text className="training-rule">从任意一边起笔，只能沿两个端点续画。走错可撤销。</Text>
+        )}
+        <Text className="training-rule">每档 96 盘 · 全部玩过再进入下一轮</Text>
         <Text className="training-rule">1. 数字表示它四边经过的线段数量。</Text>
         <Text className="training-rule">2. 每个交点只能经过 0 或 2 段线。</Text>
         <Text className="training-rule">3. 所有线段最后必须组成唯一闭环。</Text>

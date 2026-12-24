@@ -16,7 +16,13 @@ import {
   settleRockPaperScissorsCompletion,
   updateRockPaperScissorsRun,
 } from "./run";
-import { remainingSeconds, requiredHand } from "./gameLogic";
+import {
+  nextChallenge,
+  referenceHand,
+  remainingSeconds,
+  requiredHand,
+  type Challenge,
+} from "./gameLogic";
 import "./index.scss";
 
 type GameState = "playing";
@@ -64,6 +70,8 @@ export default function RockPaperScissors() {
   }, [routeRun, runId]);
 
   const persistedState = routeRun?.payload.state;
+  const variant = routeRun?.payload.variant ?? "classic";
+  const question = useRef<Challenge | undefined>(persistedState?.challenge);
   const [gameState] = useState<GameState>("playing");
   const [score, setScore] = useState(() => persistedState?.score ?? 0);
   const [streak, setStreak] = useState(() => persistedState?.streak ?? 0);
@@ -120,6 +128,7 @@ export default function RockPaperScissors() {
           streak: nextStreak,
           bestStreak: nextBestStreak,
           timeLeft: nextTimeLeft,
+          challenge: question.current,
           currentHand: nextCurrentHand,
           targetOutcome: nextTargetOutcome,
           feedback: nextFeedback,
@@ -158,11 +167,10 @@ export default function RockPaperScissors() {
   );
 
   const generateQuestion = useCallback(() => {
-    const hands: HandType[] = ["rock", "paper", "scissors"];
-    const outcomes: OutcomeType[] = ["win", "draw", "lose"];
-
-    const randomHand = hands[Math.floor(Math.random() * hands.length)];
-    const randomOutcome = outcomes[Math.floor(Math.random() * outcomes.length)];
+    const next = nextChallenge(variant, question.current);
+    question.current = next;
+    const randomHand = referenceHand(next);
+    const randomOutcome = next.goal;
     questionStartedAtRef.current = Date.now();
 
     answeredRef.current = false;
@@ -181,7 +189,7 @@ export default function RockPaperScissors() {
       streakRef.current,
       bestStreakRef.current,
     );
-  }, [difficulty, persistRunState]);
+  }, [difficulty, persistRunState, variant]);
 
   const startGame = useCallback(() => {
     playTap();
@@ -333,6 +341,9 @@ export default function RockPaperScissors() {
         nextBestStreak,
       );
       if (!isGameGauntletRun()) {
+        const key = `rps_chain_${variant}_${difficulty}`;
+        if (nextStreak > (Number(Taro.getStorageSync(key)) || 0))
+          Taro.setStorageSync(key, nextStreak);
         Taro.setStorageSync("rps_streak", nextStreak);
       }
 
@@ -376,6 +387,15 @@ export default function RockPaperScissors() {
     return () => clearInterval(timer);
   }, [difficulty, feedback, handleGameOver, routeRun]);
 
+  const challenge = question.current;
+  const shown = challenge?.shown ?? currentHand;
+  const caption = challenge?.previous
+    ? "记住这手，下一题用"
+    : challenge?.transform
+      ? `电脑要${OUTCOME_CONFIG[challenge.transform].name}下面这手`
+      : variant === "recall"
+        ? "首题看当前，记住这手"
+        : "电脑出的是";
   const progressPercent = Math.max(0, (timeLeft / DIFFICULTY_CONFIG[difficulty].time) * 100);
   const urgencyClass = timeLeft <= 1.5 ? "is-critical" : timeLeft <= 2.5 ? "is-warning" : "";
 
@@ -385,7 +405,7 @@ export default function RockPaperScissors() {
       <View className="ambient ambient-two" />
       <View className="ambient-grid" />
 
-      {gameState === "playing" && currentHand && targetOutcome && (
+      {gameState === "playing" && currentHand && shown && targetOutcome && (
         <View className="screen play-screen">
           <View className="top-bar-rps">
             <View className="top-bar-item-rps">
@@ -415,9 +435,9 @@ export default function RockPaperScissors() {
               </Text>
             </View>
             <View className="opponent-stage">
-              <Text className="opponent-caption">电脑出的是</Text>
-              <Text className="opponent-hand">{HAND_CONFIG[currentHand].emoji}</Text>
-              <Text className="opponent-name">{HAND_CONFIG[currentHand].name}</Text>
+              <Text className="opponent-caption">{caption}</Text>
+              <Text className="opponent-hand">{HAND_CONFIG[shown].emoji}</Text>
+              <Text className="opponent-name">{HAND_CONFIG[shown].name}</Text>
             </View>
 
             <View
@@ -432,7 +452,13 @@ export default function RockPaperScissors() {
                 <Text className="target-badge-icon">{OUTCOME_CONFIG[targetOutcome].emoji}</Text>
                 <Text className="target-badge-text">{OUTCOME_CONFIG[targetOutcome].name}</Text>
               </View>
-              <Text className="target-strip-hint">{OUTCOME_CONFIG[targetOutcome].prompt}</Text>
+              <Text className="target-strip-hint">
+                {challenge?.previous
+                  ? "对上一手出拳"
+                  : challenge?.transform
+                    ? "对推算出的电脑手势出拳"
+                    : OUTCOME_CONFIG[targetOutcome].prompt}
+              </Text>
             </View>
 
             <View className="countdown-rps">

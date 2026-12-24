@@ -1,4 +1,5 @@
 import {
+  createPuzzle,
   countSelectedByAxis,
   createTentsCampSession,
   isTentSolutionCell,
@@ -19,9 +20,9 @@ describe("tents-camp game logic", () => {
   test("recognizes tree and solution tent cells", () => {
     const [puzzle] = createTentsCampSession("normal");
 
-    expect(isTreeCell(puzzle, { row: 0, col: 0 })).toBe(true);
-    expect(isTreeCell(puzzle, { row: 0, col: 1 })).toBe(false);
-    expect(isTentSolutionCell(puzzle, { row: 0, col: 1 })).toBe(true);
+    expect(isTreeCell(puzzle, puzzle.trees[0])).toBe(true);
+    expect(isTreeCell(puzzle, puzzle.tents[0])).toBe(false);
+    expect(isTentSolutionCell(puzzle, puzzle.tents[0])).toBe(true);
   });
 
   test("counts selected tents by row and column", () => {
@@ -59,7 +60,7 @@ describe("tents-camp game logic", () => {
 });
 
 test("accepts the alternate camp but rejects duplicate placements", () => {
-  const puzzle = createTentsCampSession("normal")[3];
+  const puzzle = createPuzzle("old-4", 6, [[0,5],[1,1],[2,4],[4,1],[5,4]], [[0,4],[1,0],[3,4],[4,2],[5,5]],28000);
   const selectedTents = [[0,4],[1,2],[3,4],[4,0],[5,5]].map(([row, col]) => ({ row, col }));
   const input = { puzzle, selectedTents, answerMs: 1000, currentCombo: 0 };
   expect(scoreTentsCampPuzzle(input)).toEqual({ correct: true, score: 9, matchedTents: 5 });

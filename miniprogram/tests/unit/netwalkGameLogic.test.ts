@@ -10,9 +10,9 @@ import {
 } from "../../src/pages/netwalk/gameLogic";
 
 describe("netwalk game logic", () => {
-  test("ships three normal and three hard deterministic templates", () => {
-    expect(NETWALK_TEMPLATES.filter((template) => template.difficulty === "normal")).toHaveLength(3);
-    expect(NETWALK_TEMPLATES.filter((template) => template.difficulty === "hard")).toHaveLength(3);
+  test("ships 96 certified layouts per difficulty", () => {
+    expect(NETWALK_TEMPLATES.filter((template) => template.difficulty === "normal")).toHaveLength(96);
+    expect(NETWALK_TEMPLATES.filter((template) => template.difficulty === "hard")).toHaveLength(96);
   });
 
   test.each(NETWALK_TEMPLATES)("$id solves only after its connections are aligned", (template) => {
@@ -27,7 +27,7 @@ describe("netwalk game logic", () => {
   });
 
   test("rotates a selectable tile clockwise and leaves the server fixed", () => {
-    const puzzle = createNetwalkPuzzle("normal", "netwalk-normal-a");
+    const puzzle = createNetwalkPuzzle("normal", "network-normal-0");
     const state = createNetwalkState(puzzle);
     const client = state.tiles.find((tile) => !tile.isServer);
     const server = state.tiles.find((tile) => tile.isServer);
@@ -45,7 +45,7 @@ describe("netwalk game logic", () => {
   });
 
   test("hint identifies a wrong client and repeated hinted rotations solve the puzzle", () => {
-    const puzzle = createNetwalkPuzzle("normal", "netwalk-normal-b");
+    const puzzle = createNetwalkPuzzle("normal", "network-normal-1");
     let state = createNetwalkState(puzzle);
     let hints = 0;
 
@@ -62,7 +62,7 @@ describe("netwalk game logic", () => {
   });
 
   test("rejects a disconnected state even when the server itself is valid", () => {
-    const puzzle = createNetwalkPuzzle("normal", "netwalk-normal-c");
+    const puzzle = createNetwalkPuzzle("normal", "network-normal-2");
     const brokenState = {
       tiles: puzzle.solutionTiles.map((tile) => (
         tile.id === "0-0" ? { ...tile, connections: [] } : tile
