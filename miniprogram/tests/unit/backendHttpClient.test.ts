@@ -38,6 +38,18 @@ describe("backend HTTP client", () => {
     process.env.TARO_DEV_IDENTITY = "";
   });
 
+  test("diagnostics never replace a different account's cached credentials", async () => {
+    const { checkBackendLogin } = await import("../../src/services/user-data/cloud/backendHttpClient");
+    mockRequest.mockResolvedValue({
+      statusCode: 200,
+      data: { openid: "other", accessToken: "new-session", expiresIn: 600 },
+    });
+    await expect(checkBackendLogin("code", "owner")).rejects.toThrow("owner mismatch");
+    expect(mockSetStorageSync).not.toHaveBeenCalled();
+    await expect(checkBackendLogin("next-code", "other")).resolves.toBe("other");
+    expect(mockSetStorageSync).toHaveBeenCalledTimes(1);
+  });
+
   test("only sends play observations with a matching cached WeChat session", async () => {
     const target = process.env.TARO_ENV;
     try {

@@ -176,3 +176,23 @@
 .danger-action {
   background: linear-gradient(90deg, #dc2626 0%, #f97316 100%);
 }
+
+.diagnostics {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid rgba(80, 60, 40, 0.14);
+}
+.diagnostic-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 24px;
+  line-height: 1.5;
+  margin-bottom: 16px;
+}
+.diagnostic-result {
+  max-width: 57%;
+  overflow-wrap: anywhere;
+  text-align: right;
+  color: var(--text-secondary);
+}

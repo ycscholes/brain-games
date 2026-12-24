@@ -128,7 +128,12 @@ async function requestUnauthenticated<T>(
     dataType: "json",
     header: { "content-type": "application/json" },
   });
-  return assertSuccess(response);
+  if (response.statusCode < 200 || response.statusCode >= 300) {
+    throw Object.assign(new Error(getErrorMessage(response.data, response.statusCode)), {
+      statusCode: response.statusCode,
+    });
+  }
+  return response.data;
 }
 
 async function performLogin(context: BackendAuthContext): Promise<BackendAuthSession> {
@@ -146,30 +151,7 @@ async function performLogin(context: BackendAuthContext): Promise<BackendAuthSes
           }
           return { code };
         });
-    const response = await requestUnauthenticated<{
-      openid?: unknown;
-      accessToken?: unknown;
-      expiresIn?: unknown;
-    }>("/api/auth/login", "POST", context, credentials);
-
-    if (
-      typeof response?.openid !== "string" ||
-      !response.openid.trim() ||
-      typeof response.accessToken !== "string" ||
-      !response.accessToken.trim() ||
-      typeof response.expiresIn !== "number" ||
-      !Number.isFinite(response.expiresIn) ||
-      response.expiresIn <= 0 ||
-      !Number.isFinite(Date.now() + response.expiresIn * 1000)
-    ) {
-      throw new Error("后端登录响应无效");
-    }
-
-    const session = {
-      openid: response.openid,
-      accessToken: response.accessToken,
-      expiresAt: Date.now() + response.expiresIn * 1000,
-    };
+    const session = await exchangeCredentials(context, credentials);
     writeStoredSession(session, context);
     return session;
   })();
@@ -182,6 +164,47 @@ async function performLogin(context: BackendAuthContext): Promise<BackendAuthSes
       loginPromises.delete(context.namespace);
     }
   }
+}
+
+async function exchangeCredentials(
+  context: BackendAuthContext,
+  credentials: { code: string } | { devIdentity: string },
+) {
+  const response = await requestUnauthenticated<{
+    openid?: unknown;
+    accessToken?: unknown;
+    expiresIn?: unknown;
+  }>("/api/auth/login", "POST", context, credentials);
+
+  if (
+    typeof response?.openid !== "string" ||
+    !response.openid.trim() ||
+    typeof response.accessToken !== "string" ||
+    !response.accessToken.trim() ||
+    typeof response.expiresIn !== "number" ||
+    !Number.isFinite(response.expiresIn) ||
+    response.expiresIn <= 0 ||
+    !Number.isFinite(Date.now() + response.expiresIn * 1000)
+  ) {
+    throw new Error("后端登录响应无效");
+  }
+
+  const session = {
+    openid: response.openid,
+    accessToken: response.accessToken,
+    expiresAt: Date.now() + response.expiresIn * 1000,
+  };
+  return session;
+}
+
+export async function checkBackendLogin(code: string, expectedOwner: string | null) {
+  const context = createAuthContext();
+  const session = await exchangeCredentials(context, { code });
+  if (expectedOwner && expectedOwner !== session.openid) throw new Error("owner mismatch");
+  writeStoredSession(session, context);
+  if (readStoredSession(context)?.accessToken !== session.accessToken)
+    throw new Error("session storage");
+  return session.openid;
 }
 
 async function getSession(

@@ -17,6 +17,7 @@ import { usePageShare } from "../../utils/share";
 import { applyAudioSettings, playTap } from "../../services/audio/audioFeedbackService";
 import { reconnect } from "../../services/syncRecovery";
 import { observationStatus } from "../../services/playObservations";
+import { checks, runDiagnostics, target, type Results } from "../../services/connectionDiagnostics";
 import "./index.scss";
 
 interface DashboardSnapshot {
@@ -36,6 +37,7 @@ export default function SettingsPage() {
   const [cloudMeta, setCloudMeta] = useState<CloudSyncMeta>(() => readCloudSyncMeta());
 
   const [connecting, setConnecting] = useState(false);
+  const [results, setResults] = useState<Results>({});
   const stats = observationStatus();
   const refresh = useCallback(() => {
     setSettings(readAppSettings());
@@ -44,11 +46,12 @@ export default function SettingsPage() {
     setCloudMeta(readCloudSyncMeta());
   }, []);
 
-  const handleReconnect = async () => {
+  const handleReconnect = async (diagnose = false) => {
     if (connecting) return;
     setConnecting(true);
     try {
-      await reconnect();
+      if (diagnose) await runDiagnostics(setResults);
+      else await reconnect();
     } catch {
       void Taro.showToast({ title: "同步未完成，请稍后重试", icon: "none" });
     } finally {
@@ -188,8 +191,22 @@ export default function SettingsPage() {
             <Text className="paragraph">微信账号 · {cloudMeta.openid ? "已关联" : "尚未关联"}</Text>
             <Text className="paragraph">对局统计 · 待上报 {stats.pending} 局</Text>
             <Text className="paragraph">最近上报 · {stats.result}</Text>
-            <View className="primary-action" onClick={handleReconnect}>
+            <View className="primary-action" onClick={() => handleReconnect()}>
               <Text className="primary-action-text">{connecting ? "正在同步…" : "重新连接并同步"}</Text>
+            </View>
+            <View className="diagnostics">
+              <Text className="paragraph">连接诊断 · 1.0.4</Text>
+              <Text className="paragraph">{target}</Text>
+              <Text className="paragraph">重新登录并同步。仅在有更新时写入备份，仅上报真实待传对局。</Text>
+              {(Object.keys(checks) as (keyof typeof checks)[]).map((key) => (
+                <View key={key} className="diagnostic-row">
+                  <Text>{checks[key]}</Text>
+                  <Text className="diagnostic-result">{results[key] || "待检测"}</Text>
+                </View>
+              ))}
+              <View className="primary-action" onClick={() => handleReconnect(true)}>
+                <Text className="primary-action-text">{connecting ? "请稍候…" : "逐项检测并同步"}</Text>
+              </View>
             </View>
           </View>
         ) : null}

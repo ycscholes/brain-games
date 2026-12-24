@@ -110,7 +110,8 @@ function scheduleCloudBackup() {
   }, CLOUD_SYNC_DEBOUNCE_MS);
 }
 
-async function bootstrapCloudSync() {
+type SyncStep = (step: "read" | "write", state: "running" | "ok" | "skipped") => void;
+async function bootstrapCloudSync(report?: SyncStep) {
   try {
     const openid = await userDataCloudRepository.ensureIdentity();
     if (!openid) {
@@ -121,7 +122,10 @@ async function bootstrapCloudSync() {
       return;
     }
 
+    report?.("read", "running");
     const cloudSnapshot = await userDataCloudRepository.pullSnapshot();
+    report?.("read", "ok");
+    report?.("write", "skipped");
     // A game may finish while the network request is in flight.
     const localHasData = userDataLocalRepository.hasMeaningfulLocalData();
     const meta = userDataLocalRepository.readCloudSyncMeta();
@@ -143,7 +147,10 @@ async function bootstrapCloudSync() {
     }
 
     if (localHasData && userDataLocalRepository.isLocalSnapshotNewer(meta, cloudSnapshot)) {
+      report?.("write", "running");
       await uploadSnapshot("startup");
+      if (userDataLocalRepository.readCloudSyncMeta().lastSyncStatus === "success")
+        report?.("write", "ok");
       return;
     }
 
@@ -179,18 +186,19 @@ async function bootstrapCloudSync() {
   }
 }
 
-export async function initializeCloudSync() {
+export async function initializeCloudSync(report?: SyncStep) {
   if (initializePromise) {
-    return initializePromise;
+    if (!report) return initializePromise;
+    await initializePromise;
   }
 
-  initializePromise = initializeCloudSyncOnce().finally(() => {
+  initializePromise = initializeCloudSyncOnce(report).finally(() => {
     initializePromise = null;
   });
   return initializePromise;
 }
 
-async function initializeCloudSyncOnce() {
+async function initializeCloudSyncOnce(report?: SyncStep) {
   if (!API_CONFIG.apiBaseUrl) {
     userDataLocalRepository.saveCloudSyncMeta({
       cloudEnabled: false,
@@ -210,7 +218,7 @@ async function initializeCloudSyncOnce() {
     pendingSyncTimer = null;
   }
   if (activeSyncPromise) await activeSyncPromise;
-  await bootstrapCloudSync();
+  await bootstrapCloudSync(report);
 }
 
 export async function syncLocalUserDataToCloudNow() {
