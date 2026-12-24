@@ -11,6 +11,8 @@ import {
 import { FLIP_LIGHTS_BEST_MOVES_KEY, FLIP_LIGHTS_CLEARED_KEY } from "../../utils/trainingStorage";
 import {
   FLIP_LIGHTS_TIERS,
+  dailyLights,
+  localDay,
   flip,
   getFlipLightsLevel,
   scoreRound,
@@ -26,6 +28,7 @@ const PREVIOUS_CAMPAIGN_COLUMNS = [
 
 interface RunPayload {
   levelId: number;
+  daily?: ReturnType<typeof dailyLights>;
   board: string;
   moves: number;
   startedAt: number;
@@ -72,6 +75,26 @@ export function readFlipLightsCleared(tierIndex: number) {
   return readFlipLightsProgress()[tierIndex] ?? 0;
 }
 
+const DAILY_KEY = "flip_lights_daily_v1";
+
+export function readDailyBest(tierIndex: number, day = localDay()) {
+  const saved = Taro.getStorageSync(DAILY_KEY);
+  return saved?.day === day ? Number(saved.moves?.[tierIndex]) || 0 : 0;
+}
+
+export function createDailyLightsRun(tierIndex: number, day = localDay()) {
+  const daily = dailyLights(tierIndex, day);
+  return createGameRun<RunPayload>(GAME_ID, {
+    levelId: FLIP_LIGHTS_TIERS[tierIndex].levels[0].id,
+    daily,
+    board: daily.board,
+    compact: true,
+    history: [],
+    moves: 0,
+    startedAt: Date.now(),
+  });
+}
+
 export function createFlipLightsRun(levelId: number) {
   const level = getFlipLightsLevel(levelId);
   if (!level || level.number > readFlipLightsCleared(level.tierIndex) + 1) return null;
@@ -85,7 +108,7 @@ export function createFlipLightsRun(levelId: number) {
   });
 }
 
-export function getFlipLightsRunLevel({ levelId, legacy, compact, board }: RunPayload) {
+export function getFlipLightsRunLevel({ levelId, legacy, compact, board, daily }: RunPayload) {
   const level = getFlipLightsLevel(levelId);
   if (!level || typeof board !== "string") return undefined;
   let columns: number;
@@ -106,7 +129,7 @@ export function getFlipLightsRunLevel({ levelId, legacy, compact, board }: RunPa
   return {
     ...level,
     columns,
-    target: compact && !legacy ? level.target : levelId,
+    target: daily?.target ?? (compact && !legacy ? level.target : levelId),
     tierLabel: tier.label,
     mode: legacy ? "cross-3x3" : "cross-campaign",
     difficulty: legacy ? (levelId < 5 ? ("normal" as const) : ("hard" as const)) : tier.difficulty,
@@ -161,7 +184,10 @@ export function applyFlipLightsTool(runId: string, tool: "undo" | "reset" | "hin
   const last = history[history.length - 1];
   if (!moves || (tool === "undo" && last === undefined)) return null;
   return updateGameRun<RunPayload>(GAME_ID, runId, {
-    board: tool === "reset" ? level.board : flip(board, level.columns, last),
+    board:
+      tool === "reset"
+        ? (run.payload.daily?.board ?? level.board)
+        : flip(board, level.columns, last),
     moves: tool === "reset" ? 0 : moves - 1,
     history: tool === "reset" ? [] : history.slice(0, -1),
     hint: hint === undefined ? undefined : null,
@@ -197,6 +223,16 @@ export function pressFlipLightsSwitch(runId: string, cell: number) {
   const settled = settleGameRun<StoredRunPayload, RunResult>(GAME_ID, runId, result);
   if (!settled) return null;
 
+  if (payload.daily) {
+    const { day } = payload.daily;
+    if (day === localDay() && moves < (readDailyBest(level.tierIndex, day) || Infinity)) {
+      const records = FLIP_LIGHTS_TIERS.map((_, index) => readDailyBest(index, day));
+      records[level.tierIndex] = moves;
+      Taro.setStorageSync(DAILY_KEY, { day, moves: records });
+    }
+    return { ...settled, payload };
+  }
+
   const { awardedPoints } = settleGame({
     gameId: GAME_ID,
     difficulty: level.difficulty,
@@ -231,7 +267,7 @@ export function abandonFlipLightsRun(runId: string) {
   const run = readFlipLightsRun(runId);
   if (!run || !abandonGameRun<StoredRunPayload>(GAME_ID, runId)) return;
   const level = getFlipLightsRunLevel(run.payload);
-  if (!level) return;
+  if (!level || run.payload.daily) return;
   settleGame({
     gameId: GAME_ID,
     difficulty: level.difficulty,

@@ -5,6 +5,7 @@ import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { useGameAtlas } from "../../hooks/useGameAtlas";
 import {
   abandonTrafficEscapeRun,
+  markRoute,
   readTrafficEscapeRun,
   settleTrafficEscapeCompletion,
   updateTrafficEscapeRun,
@@ -20,6 +21,7 @@ import {
 import {
   applyTrafficEscapeMove,
   getTrafficEscapeHint,
+  getTrafficEscapeLegalMoves,
   isTrafficEscapeSolved,
   trafficLayoutKey,
   scoreTrafficEscapeGame,
@@ -100,6 +102,7 @@ export default function TrafficEscapePlay() {
         },
       );
       if (!settled) return;
+      markRoute(payload);
       playComplete();
       // Ordinary boards are generated on demand. Keep only the 100 most recent layouts.
       delete records[layout];
@@ -163,8 +166,12 @@ export default function TrafficEscapePlay() {
   const selectedVehicle =
     payload.trafficState.vehicles.find((vehicle) => vehicle.id === payload.selectedVehicleId) ??
     null;
+  const choices = getTrafficEscapeLegalMoves(payload.puzzle, payload.trafficState)
+    .filter((move) => move.vehicleId === selectedVehicle?.id)
+    .sort((a, b) => a.delta - b.delta);
   const moveButton = (delta: number, label: string) => (
     <View
+      key={delta}
       className="traffic-move-button"
       onClick={() => {
         if (!selectedVehicle) {
@@ -289,10 +296,20 @@ export default function TrafficEscapePlay() {
           </View>
         </View>
         <View className="traffic-controls-card">
-          <Text className="traffic-controls-label">移动已选车辆</Text>
-          <View className="traffic-controls-row">
-            {moveButton(-1, selectedVehicle?.orientation === "vertical" ? "↑ 上移" : "← 左移")}
-            {moveButton(1, selectedVehicle?.orientation === "vertical" ? "↓ 下移" : "右移 →")}
+          <Text className="traffic-controls-label">
+            移动已选车辆 · 参考 {payload.puzzle.solutionMoves.length} 步
+          </Text>
+          <View
+            className="traffic-controls-row"
+            style={{ gridTemplateColumns: `repeat(${Math.max(1, choices.length)}, minmax(0,1fr))` }}
+          >
+            {!choices.length && (
+              <Text className="traffic-feedback-copy">这辆车被挡住了，先选另一辆车</Text>
+            )}
+            {choices.map(({ delta }) => {
+              const arrows = selectedVehicle?.orientation === "vertical" ? ["↑", "↓"] : ["←", "→"];
+              return moveButton(delta, arrows[delta < 0 ? 0 : 1] + " " + Math.abs(delta) + "格");
+            })}
           </View>
           <View
             className="traffic-secondary-button"

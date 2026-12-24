@@ -94,3 +94,26 @@ export function shortestSolution(board: string, columns: number) {
   }
   return best;
 }
+
+export function localDay(date = new Date()) {
+  return Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
+}
+
+export function dailyLights(tierIndex: number, day: number) {
+  const {columns, levels} = FLIP_LIGHTS_TIERS[tierIndex];
+  let seed = Math.imul(day + 1, 2654435761) + columns;
+  const size = columns * columns;
+  // Start from darkness so every board is reachable. Reject short alternate solutions.
+  for (let attempt = 0; attempt < 64; attempt++) {
+    let board = "0".repeat(size);
+    for (let cell = 0; cell < size; cell++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      if (seed < 0x80000000) board = flip(board, columns, cell);
+    }
+    const target = shortestSolution(board, columns)?.length ?? 0;
+    if (target >= [3,5,8][tierIndex] && !levels.some(level => level.board === board))
+      return {day, board, target};
+  }
+  const fallback = levels[levels.length - 1];
+  return {day, board: fallback.board, target: fallback.target};
+}

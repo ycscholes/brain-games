@@ -106,7 +106,21 @@ export function generateRound(): GeneratedRound {
   };
 }
 
+export function canAppend(tokens: Token[], next: Token["type"] | "(" | ")") {
+  const last = tokens[tokens.length - 1];
+  const afterValue = last?.type === "number" || last?.value === ")";
+  if (next === ")") {
+    const depth = tokens.reduce((n,t) => n + (t.value === "(" ? 1 : t.value === ")" ? -1 : 0), 0);
+    return afterValue && depth > 0;
+  }
+  return next === "operator" ? afterValue : !afterValue;
+}
+
 export function evaluateExpression(tokens: Token[]): number | null {
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    if (!canAppend(tokens.slice(0,i), token.type === "paren" ? token.value : token.type)) return null;
+  }
   const values: number[] = [];
   const operators: Array<Operator | "("> = [];
 

@@ -1,3 +1,5 @@
+import Taro from "@tarojs/taro";
+import { CERTIFIED_TRAFFIC_ESCAPE_HARD_PUZZLES as routes } from "./hardPuzzles.generated";
 import type { TrainingDifficulty } from "../../utils/trainingStorage";
 import {
   abandonGameRun,
@@ -40,8 +42,31 @@ export interface TrafficEscapeRunResult {
 
 export type TrafficEscapeRun = GameRun<TrafficEscapeRunPayload, TrafficEscapeRunResult>;
 
-export function createTrafficEscapeRun(difficulty: TrainingDifficulty, seed = Date.now(), startedAt = Date.now()) {
-  const puzzle = createTrafficEscapePuzzle(difficulty, seed);
+const ROUTES_KEY = "traffic_routes_v1";
+
+export function readRouteProgress() {
+  const stored = Taro.getStorageSync(ROUTES_KEY);
+  return routes.map(({id}) => stored?.[id] === 2 ? 2 : stored?.[id] === 1 ? 1 : 0);
+}
+
+export function markRoute(payload: TrafficEscapeRunPayload) {
+  if (payload.difficulty !== "hard") return;
+  const index = routes.findIndex(route => route.id === payload.puzzle.id);
+  if (index < 0) return;
+  const progress = readRouteProgress();
+  const perfect = !payload.hintCount && payload.trafficState.moveCount <= routes[index].solutionMoves.length;
+  progress[index] = perfect || progress[index] === 2 ? 2 : 1;
+  Taro.setStorageSync(ROUTES_KEY, Object.fromEntries(routes.map(({id}, i) => [id, progress[i]])));
+}
+
+export function nextRouteIndex(previousId?: string) {
+  const progress = readRouteProgress();
+  const start = routes.findIndex(route => route.id === previousId) + 1;
+  const indices = progress.map((_, i) => (i + start) % progress.length);
+  return indices.find(i => !progress[i]) ?? indices.find(i => progress[i] === 1 && routes[i].id !== previousId) ?? indices[0];
+}
+
+export function createTrafficEscapeRun(difficulty: TrainingDifficulty, seed = Date.now(), startedAt = Date.now(), puzzle = createTrafficEscapePuzzle(difficulty, seed)) {
   return createGameRun("traffic-escape", {
     difficulty,
     puzzle,

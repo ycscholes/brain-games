@@ -498,7 +498,10 @@ export function saveAppSettings(
 }
 
 export function clearProductData() {
-  const gameSpecificKeys: string[] = [FLIP_LIGHTS_CLEARED_KEY, FLIP_LIGHTS_BEST_MOVES_KEY];
+  const gameSpecificKeys: string[] = [
+    FLIP_LIGHTS_CLEARED_KEY, FLIP_LIGHTS_BEST_MOVES_KEY,
+    "traffic_routes_v1", "twenty_four_independent_v1", "flip_lights_daily_v1",
+  ];
 
   for (let timeDifficulty = 1; timeDifficulty <= 4; timeDifficulty += 1) {
     for (let memoryDifficulty = 1; memoryDifficulty <= 4; memoryDifficulty += 1) {
@@ -535,6 +538,7 @@ export function clearProductData() {
     gameSpecificKeys.push(`hidato_best_${difficulty}`);
     gameSpecificKeys.push(`code_breaker_best_${difficulty}`);
     gameSpecificKeys.push(`traffic_escape_best_${difficulty}`);
+    gameSpecificKeys.push(`traffic_escape_best_moves_${difficulty}`);
     gameSpecificKeys.push(`netwalk_best_${difficulty}`);
     gameSpecificKeys.push(`loop_line_best_${difficulty}`);
 

@@ -4,7 +4,7 @@ import { TrainingResult } from "../../components/TrainingSurface";
 import StickerShareButton from "../../components/stickers/StickerShareButton";
 import { usePageShare } from "../../utils/share";
 import { readGameRouteParams, replaceWithGamePlay } from "../../utils/gameRoute";
-import { createTrafficEscapeRun, readTrafficEscapeRun } from "./run";
+import { nextRouteIndex, createTrafficEscapeRun, readTrafficEscapeRun } from "./run";
 
 export default function TrafficEscapeResult() {
   usePageShare("pages/traffic-escape/index");
@@ -18,7 +18,10 @@ export default function TrafficEscapeResult() {
   const { result } = run;
   const benchmark = run.payload.puzzle.solutionMoves.length;
   const restart = () => {
-    const nextRun = createTrafficEscapeRun(run.payload.difficulty);
+    const nextRun = createTrafficEscapeRun(
+      run.payload.difficulty,
+      run.payload.difficulty === "hard" ? nextRouteIndex(run.payload.puzzle.id) : Date.now(),
+    );
     void replaceWithGamePlay("traffic-escape", nextRun.runId, readGameRouteParams());
   };
   return (
@@ -37,6 +40,16 @@ export default function TrafficEscapeResult() {
             ? "已达参考步数，下次试试不用提示"
             : "无提示达成参考步数",
       ]}
+      restartLabel="挑战下一盘"
+      onReplay={() => {
+        const next = createTrafficEscapeRun(
+          run.payload.difficulty,
+          undefined,
+          undefined,
+          run.payload.puzzle,
+        );
+        void replaceWithGamePlay("traffic-escape", next.runId, readGameRouteParams());
+      }}
       onRestart={restart}
     >
       <StickerShareButton

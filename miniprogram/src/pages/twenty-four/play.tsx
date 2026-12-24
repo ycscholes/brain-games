@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text } from "@tarojs/components";
 import Taro, { getCurrentInstance, useDidShow, useLoad, useUnload } from "@tarojs/taro";
+import { MASTERY_KEY, drawPractice, firstStep, handKey, readMastery } from "./practice";
 import { addMistake } from "../../domain/training/review";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { usePageShare } from "../../utils/share";
@@ -11,6 +12,7 @@ import {
   playWrong,
 } from "../../services/audio/audioFeedbackService";
 import {
+  canAppend,
   evaluateExpression,
   GAME_SECONDS,
   generateRound,
@@ -53,6 +55,8 @@ export default function TwentyFour() {
       ? (getCurrentInstance().router?.params?.runId ?? "")
       : "";
   const practice = !runId && getCurrentInstance().router?.params?.practice === "1";
+  const fractions = practice && getCurrentInstance().router?.params?.pack === "fractions";
+  const recent = useRef<string[]>([]);
   const routeRun = readTwentyFourRun(runId);
   const advancing = useRef<ReturnType<typeof setTimeout> | null>(null);
   const allowSettledRef = useRef(false);
@@ -68,7 +72,13 @@ export default function TwentyFour() {
 
   const persistedState = routeRun?.payload.state;
   const review = useRef(persistedState?.review ?? []);
-  const [round, setRound] = useState(() => persistedState?.round ?? generateRound());
+  const [round, setRound] = useState(
+    () =>
+      persistedState?.round ??
+      (practice
+        ? drawPractice(readMastery(Taro.getStorageSync(MASTERY_KEY)), fractions)
+        : generateRound()),
+  );
   const [phase] = useState<Phase>("playing");
   const [tokens, setTokens] = useState<Token[]>(() => persistedState?.tokens ?? []);
   const [score, setScore] = useState(() => persistedState?.score ?? 0);
@@ -270,7 +280,10 @@ export default function TwentyFour() {
   const nextRound = () => {
     if (advancing.current) clearTimeout(advancing.current);
     advancing.current = null;
-    const nextGeneratedRound = generateRound();
+    recent.current = [handKey(round), ...recent.current.slice(0, 3)];
+    const nextGeneratedRound = practice
+      ? drawPractice(readMastery(Taro.getStorageSync(MASTERY_KEY)), fractions, recent.current)
+      : generateRound();
     setRound(nextGeneratedRound);
     setTokens([]);
     setHintUsed(false);
@@ -289,7 +302,11 @@ export default function TwentyFour() {
   const showHint = () => {
     if (phase !== "playing") return;
     setHintUsed(true);
-    const nextFeedback = `参考解法：${round.solution}。本题继续练习但不计分`;
+    const step = firstStep(round.solution);
+    const nextFeedback =
+      !hintUsed && step
+        ? `先试试 ${step}，再用剩下两张牌。本题不计分。`
+        : `参考解法：${round.solution} = 24。本题不计分。`;
     setFeedback(nextFeedback);
     persistRunState(
       round,
@@ -312,6 +329,7 @@ export default function TwentyFour() {
 
   const appendCard = (card: CardValue, cardIndex: number) => {
     if (phase !== "playing" || usedCardIndexes.has(cardIndex)) return;
+    if (!canAppend(tokens, "number")) return setFeedback("两个数字之间需要运算符");
     const nextTokens: Token[] = [
       ...tokens,
       { type: "number", value: card.value, cardIndex, label: card.label },
@@ -330,6 +348,7 @@ export default function TwentyFour() {
 
   const appendOperator = (operator: Operator) => {
     if (phase !== "playing") return;
+    if (!canAppend(tokens, "operator")) return setFeedback("请先选一张数字牌");
     const nextTokens: Token[] = [...tokens, { type: "operator", value: operator }];
     setTokens(nextTokens);
     persistRunState(
@@ -345,6 +364,8 @@ export default function TwentyFour() {
 
   const appendParen = (value: "(" | ")") => {
     if (phase !== "playing") return;
+    if (!canAppend(tokens, value))
+      return setFeedback(value === "(" ? "左括号前需要运算符" : "请检查括号和数字是否配对");
     const nextTokens: Token[] = [...tokens, { type: "paren", value }];
     setTokens(nextTokens);
     persistRunState(
@@ -430,6 +451,11 @@ export default function TwentyFour() {
     const isCorrect = Math.abs(result - 24) < EPSILON;
     if (isCorrect) {
       playCorrect();
+      if (!hintUsed) {
+        const mastered = readMastery(Taro.getStorageSync(MASTERY_KEY));
+        mastered.add(handKey(round));
+        Taro.setStorageSync(MASTERY_KEY, Array.from(mastered));
+      }
       if (practice) {
         setSolvedCount((count) => count + 1);
         setFeedback("答对了，准备下一题");
@@ -499,7 +525,9 @@ export default function TwentyFour() {
       {phase === "playing" && (
         <View className="tf-play">
           {practice ? (
-            <Text className="tf-status-label">不限时练习 · 已完成 {solvedCount} 题 · 不计分</Text>
+            <Text className="tf-status-label">
+              {fractions ? "分数难题" : "不限时练习"} · 已完成 {solvedCount} 题 · 不计分
+            </Text>
           ) : (
             <View className="tf-status-row">
               <View className="tf-status-card">
@@ -570,7 +598,7 @@ export default function TwentyFour() {
               <Text className="tf-skip-button-text">换一题</Text>
             </View>
             <View className="tf-hint-button" onClick={showHint}>
-              <Text className="tf-hint-button-text">看提示</Text>
+              <Text className="tf-hint-button-text">{hintUsed ? "看解法" : "提示首步"}</Text>
             </View>
           </View>
         </View>

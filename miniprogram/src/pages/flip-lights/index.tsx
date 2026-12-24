@@ -6,20 +6,29 @@ import FlipLightsIcon from "../../components/FlipLightsIcon";
 import { goToGamePlay } from "../../utils/gameRoute";
 import { usePageShare } from "../../utils/share";
 import { FLIP_LIGHTS_LEVELS, FLIP_LIGHTS_TIERS } from "./gameLogic";
-import { createFlipLightsRun, readBestMoves, readFlipLightsProgress } from "./run";
+import {
+  createDailyLightsRun,
+  readDailyBest,
+  createFlipLightsRun,
+  readBestMoves,
+  readFlipLightsProgress,
+} from "./run";
 import "./index.scss";
 
 export default function FlipLightsStart() {
   usePageShare("pages/flip-lights/index");
   const [best, setBest] = useState(readBestMoves);
   const [progress, setProgress] = useState(readFlipLightsProgress);
+  const [daily, setDaily] = useState(() => FLIP_LIGHTS_TIERS.map((_, i) => readDailyBest(i)));
   const [tierIndex, setTierIndex] = useState(0);
   const [selectedNumber, setSelectedNumber] = useState<number>();
   const tier = FLIP_LIGHTS_TIERS[tierIndex];
   const cleared = progress[tierIndex];
   const latestNumber = Math.min(cleared + 1, tier.levels.length);
   const selected = tier.levels[(selectedNumber ?? latestNumber) - 1];
-  const improve = tier.levels.find(level => level.number <= cleared && best[level.id] > level.target);
+  const improve = tier.levels.find(
+    (level) => level.number <= cleared && best[level.id] > level.target,
+  );
   const clearedTotal = progress.reduce((total, count) => total + count, 0);
 
   useDidShow(() => {
@@ -27,6 +36,7 @@ export default function FlipLightsStart() {
     if (current[tierIndex] !== cleared) setSelectedNumber(undefined);
     setProgress(current);
     setBest(readBestMoves());
+    setDaily(FLIP_LIGHTS_TIERS.map((_, i) => readDailyBest(i)));
   });
 
   function start() {
@@ -74,6 +84,20 @@ export default function FlipLightsStart() {
               </Button>
             );
           })}
+        </View>
+        <View
+          className="training-choice"
+          onClick={() => {
+            const run = createDailyLightsRun(tierIndex);
+            void goToGamePlay("flip-lights", run.runId);
+          }}
+        >
+          <Text className="training-option">
+            每日电台 · {tier.label} {daily[tierIndex] ? `最佳 ${daily[tierIndex]} 步` : "未挑战"}
+          </Text>
+          <Text className="training-caption">
+            每天三档各一盘 · 已完成 {daily.filter(Boolean).length}/3 · 不发积分
+          </Text>
         </View>
         <View className="flip-tier-panel">
           <View className="flip-tier-progress">

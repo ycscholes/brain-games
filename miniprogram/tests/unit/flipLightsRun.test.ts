@@ -13,6 +13,8 @@ jest.mock("../../src/services/gameSettlementService", () => ({
 }));
 
 import {
+  createDailyLightsRun,
+  readDailyBest,
   abandonFlipLightsRun,
   applyFlipLightsTool,
   createFlipLightsRun,
@@ -23,6 +25,7 @@ import {
   readFlipLightsProgress,
   readFlipLightsRun,
 } from "../../src/pages/flip-lights/run";
+import { dailyLights, shortestSolution } from "../../src/pages/flip-lights/gameLogic";
 import { settleGame } from "../../src/services/gameSettlementService";
 import { createGameRun } from "../../src/utils/gameFlowSession";
 import { FLIP_LIGHTS_CLEARED_KEY } from "../../src/utils/trainingStorage";
@@ -231,4 +234,34 @@ test("tools restore the board and step count without renewing a hint or settling
   expect(applyFlipLightsTool(runId, "undo")).toBeNull();
   expect(applyFlipLightsTool(runId, "reset")).toBeNull();
   expect(settleGame).toHaveBeenCalledTimes(1);
+});
+
+test("daily boards are deterministic, solvable and have verified targets", () => {
+  for (let tier = 0; tier < 3; tier++) {
+    const boards = new Set();
+    for (let day=20000; day<20031; day++) {
+      const daily = dailyLights(tier,day);
+      expect(dailyLights(tier,day)).toEqual(daily);
+      expect(shortestSolution(daily.board, tier+3)?.length).toBe(daily.target);
+      expect(daily.target).toBeGreaterThanOrEqual([3,5,8][tier]);
+      boards.add(daily.board);
+    }
+    expect(boards.size).toBeGreaterThan(25);
+  }
+});
+
+test("daily play has its own reset and best, without campaign progress or points", () => {
+  for (let tier=0;tier<3;tier++) {
+    const {runId,payload} = createDailyLightsRun(tier);
+    pressFlipLightsSwitch(runId,0);
+    expect(applyFlipLightsTool(runId,"reset")?.payload.board).toBe(payload.board);
+    const path = shortestSolution(payload.board,tier+3)!;
+    for (const cell of path) pressFlipLightsSwitch(runId,cell);
+    expect(readDailyBest(tier)).toBe(path.length);
+    expect(readFlipLightsRun(runId)?.result?.awardedPoints).toBe(0);
+  }
+  abandonFlipLightsRun(createDailyLightsRun(0).runId);
+  expect(readFlipLightsProgress()).toEqual([0,0,0]);
+  expect(readBestMoves()).toEqual({});
+  expect(settleGame).not.toHaveBeenCalled();
 });

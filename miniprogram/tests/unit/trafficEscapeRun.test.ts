@@ -16,6 +16,7 @@ jest.mock("../../src/services/gameSettlementService", () => ({
 }));
 
 import {
+  readRouteProgress, markRoute, nextRouteIndex,
   abandonTrafficEscapeRun,
   createTrafficEscapeRun,
   readTrafficEscapeRun,
@@ -124,4 +125,21 @@ describe("traffic escape run", () => {
     expect(mockSettleGame).toHaveBeenCalledWith(settlementInput);
     expect(readTrafficEscapeRun(run.runId)?.status).toBe("abandoned");
   });
+});
+
+test("hard routes cover the pool before revisiting assisted clears", () => {
+  mockStorage.clear();
+  const seen = new Set();
+  for (let i=0;i<36;i++) {
+    const {payload} = createTrafficEscapeRun("hard",nextRouteIndex());
+    seen.add(payload.puzzle.id);
+    payload.trafficState.moveCount = payload.puzzle.solutionMoves.length;
+    payload.hintCount = i===4 ? 1 : 0;
+    markRoute(payload);
+    payload.hintCount = 1;
+    markRoute(payload);
+  }
+  expect(seen.size).toBe(36);
+  expect(readRouteProgress().filter(n => n===2)).toHaveLength(35);
+  expect(nextRouteIndex()).toBe(4);
 });

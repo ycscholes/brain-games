@@ -50,7 +50,7 @@ export default function FlipLightsPlay() {
       <View className="flip-hud">
         <View className="flip-heading">
           <Text>
-            {level.tierLabel} · 第 {level.number} 关
+            {level.tierLabel} · {run.payload.daily ? "每日电台" : `第 ${level.number} 关`}
           </Text>
           <Text className="flip-goal">熄灭所有灯</Text>
         </View>
