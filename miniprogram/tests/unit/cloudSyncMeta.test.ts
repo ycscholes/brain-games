@@ -32,6 +32,16 @@ describe("cloudSyncMeta", () => {
     expect(marked.lastLocalChangeAt).not.toBe(null);
   });
 
+  test("local gameplay preserves a failed login until the next sync attempt", () => {
+    saveCloudSyncMeta({ lastSyncStatus: "error", lastSyncError: "无法建立安全连接" });
+    markLocalDataChanged();
+    expect(readCloudSyncMeta()).toMatchObject({
+      lastSyncStatus: "error",
+      lastSyncError: "无法建立安全连接",
+      lastLocalChangeAt: expect.any(String),
+    });
+  });
+
   test("resets sync meta", () => {
     saveCloudSyncMeta({ cloudEnabled: true });
     resetCloudSyncMeta();

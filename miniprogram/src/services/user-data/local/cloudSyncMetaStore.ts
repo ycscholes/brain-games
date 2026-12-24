@@ -45,8 +45,12 @@ export function saveCloudSyncMeta(partial: Partial<CloudSyncMeta>): CloudSyncMet
 }
 
 export function markLocalDataChanged(): CloudSyncMeta {
+  const lastLocalChangeAt = new Date().toISOString();
+  if (readCloudSyncMeta().lastSyncStatus === "error") {
+    return saveCloudSyncMeta({ lastLocalChangeAt });
+  }
   return saveCloudSyncMeta({
-    lastLocalChangeAt: new Date().toISOString(),
+    lastLocalChangeAt,
     lastSyncStatus: "idle",
     lastSyncError: null,
   });
