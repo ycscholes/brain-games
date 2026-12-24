@@ -21,7 +21,7 @@ export interface GameCatalogItem {
   gauntletModeWeight: number;
 }
 
-export const GAME_CATEGORIES: Array<{ id: GameCategoryId; title: string }> = [
+const CATEGORIES: Array<{ id: GameCategoryId; title: string }> = [
   { id: "challenge", title: "综合挑战" },
   { id: "math", title: "计算与数理" },
   { id: "memory", title: "记忆与反应" },
@@ -224,23 +224,6 @@ export const GAME_CATALOG = [
     gauntletModeWeight: 1,
   },
   {
-    id: "music-theory",
-    title: "音符小探险",
-    badge: "乐理",
-    cardClass: "card-music-theory",
-    url: "/pages/music-theory/index",
-    category: "reasoning",
-    duration: "约 3 分钟",
-    skill: "乐理识谱",
-    level: "进阶",
-    isHot: false,
-    showInAllGames: true,
-    canAppearInGauntlet: true,
-    showBestScore: true,
-    recommendationWeight: 1,
-    gauntletModeWeight: 1,
-  },
-  {
     id: "netwalk",
     title: "网络回路",
     badge: "连通",
@@ -336,8 +319,8 @@ export const GAME_CATALOG = [
     skill: "语言重组",
     level: "标准",
     isHot: false,
-    showInAllGames: true,
-    canAppearInGauntlet: true,
+    showInAllGames: false,
+    canAppearInGauntlet: false,
     showBestScore: true,
     recommendationWeight: 1,
     gauntletModeWeight: 1,
@@ -408,7 +391,6 @@ const GAME_LIST_PRIORITIES: Partial<Record<TrainingGameId, number>> = {
   "tents-camp": 1,
   "loop-line": 2,
   "traffic-escape": 3,
-  "music-theory": 5,
   netwalk: 4,
 };
 
@@ -417,6 +399,10 @@ export const ALL_GAME_ITEMS = GAME_CATALOG
   .sort((left, right) => (
     (GAME_LIST_PRIORITIES[left.id] ?? 100) - (GAME_LIST_PRIORITIES[right.id] ?? 100)
   ));
+
+export const GAME_CATEGORIES = CATEGORIES.filter((category) =>
+  ALL_GAME_ITEMS.some((game) => game.category === category.id),
+);
 
 export interface HomeGameGroup {
   id: GameCategoryId;
@@ -461,14 +447,14 @@ export const GAME_TITLE_MAP: Record<TrainingGameId, string> = {
   "flip-lights": "翻灯电台",
   "sumplete-grid": "删数求和",
   "traffic-escape": "车阵突围",
-  "music-theory": "音符小探险",
+  "music-theory": "音符小探险", // 仅用于历史训练记录
   netwalk: "网络回路",
   "loop-line": "环线谜踪",
   "game-gauntlet": "游戏大闯关",
 };
 
 export function getGameById(gameId: TrainingGameId) {
-  return GAME_CATALOG.find((game) => game.id === gameId) ?? null;
+  return ALL_GAME_ITEMS.find((game) => game.id === gameId) ?? null;
 }
 
 function normalizeSearch(value: string) {

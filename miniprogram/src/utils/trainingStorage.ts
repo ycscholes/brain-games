@@ -245,7 +245,6 @@ const TRAINING_POINT_RATES: Record<string, number> = {
   "flip-lights": 1,
   "sumplete-grid": 1,
   "traffic-escape": 1,
-  "music-theory": 1,
   netwalk: 1,
   "loop-line": 1,
   "game-gauntlet": 1,

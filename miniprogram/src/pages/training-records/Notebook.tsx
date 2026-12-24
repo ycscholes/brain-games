@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { GAME_TITLE_MAP, getGameById } from "../../config/gameCatalog";
 import { day, due, review } from "../../domain/training/plan";
 import { ReviewShapes } from "../../components/TrainingSurface";
-import { matches, practiceMode, type Card, type Book } from "../../domain/training/notebook";
+import { isReviewableCard, matches, practiceMode, type Card, type Book } from "../../domain/training/notebook";
 import { readBook, saveBook, reportBookError } from "../../utils/notebook";
 
 export default function Notebook({ initial }: { initial: string }) {
@@ -34,7 +34,9 @@ export default function Notebook({ initial }: { initial: string }) {
     refresh();
     setLoaded(true);
   }, []);
-  const group = book.cards.filter((c) => game === "all" || game === c.gameId);
+  // Keep the complete book for writes, including cards from unavailable games.
+  const visibleCards = book.cards.filter(isReviewableCard);
+  const group = visibleCards.filter((c) => game === "all" || game === c.gameId);
   const today = day(new Date());
   const pending = group.filter((c) => due(c, today)).sort((a, b) => b.count - a.count);
   const future = group
@@ -180,7 +182,7 @@ export default function Notebook({ initial }: { initial: string }) {
         复习间隔为 1、3、7、14 天。答错从今天重新开始，提前练习不提前升级。
       </Text>
       <View className="book-filters">
-        {["all", ...new Set(book.cards.map((c) => c.gameId))].map((id) => (
+        {["all", ...new Set(visibleCards.map((c) => c.gameId))].map((id) => (
           <View
             key={id}
             className={game === id ? "book-selected" : "book-chip"}

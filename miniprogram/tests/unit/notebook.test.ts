@@ -27,7 +27,7 @@ test("storage stays bounded", () => {
   expect(book.runs).toHaveLength(500);
 });
 
-test("music quizzes retain options while staff placement stays in review", () => {
-  expect(practiceMode("music-theory", ["do", "re"])).toBe("answer");
-  expect(practiceMode("music-theory")).toBe("review");
+test("multiple choice cards support answers even for games normally reviewed", () => {
+  expect(practiceMode("pattern-completion", ["A", "B"])).toBe("answer");
+  expect(practiceMode("pattern-completion")).toBe("review");
 });

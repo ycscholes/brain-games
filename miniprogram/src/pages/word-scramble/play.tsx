@@ -30,7 +30,7 @@ const STORAGE_KEY_PREFIX = "word_scramble_best";
 const FEEDBACK_MS = 850;
 
 export default function WordScramblePlay() {
-  usePageShare("pages/word-scramble/index");
+  usePageShare("pages/index/index");
   const runId =
     typeof getCurrentInstance().router?.params?.runId === "string"
       ? (getCurrentInstance().router?.params?.runId ?? "")

@@ -1,6 +1,6 @@
 import { ALL_GAME_ITEMS, GAME_CATEGORIES, GAME_GAUNTLET_ID } from "../../config/gameCatalog";
 import type { TrainingRecord } from "./types";
-import type { Card } from "./notebook";
+import { isReviewableCard, type Card } from "./notebook";
 
 const intervals = [1, 3, 7, 14];
 
@@ -105,5 +105,6 @@ export function dailyPlan(records: TrainingRecord[], cards: Card[], now = new Da
           : "近 14 天未练";
     picks.push({ game: pick.game, reason });
   }
-  return { areas, completed, picks, ready: cards.filter((c) => due(c, today)).length };
+  const ready = cards.filter((c) => isReviewableCard(c) && due(c, today)).length;
+  return { areas, completed, picks, ready };
 }

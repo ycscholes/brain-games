@@ -16,7 +16,6 @@ const MIGRATED_GAME_IDS = [
   "loop-line",
   "netwalk",
   "pattern-completion",
-  "music-theory",
   "multiple-object-tracking",
 ] as const;
 
@@ -30,7 +29,6 @@ const CONFIG_INHERITED_GAME_IDS = [
   "hidato",
   "netwalk",
   "pattern-completion",
-  "music-theory",
   "multiple-object-tracking",
 ] as const;
 
@@ -39,6 +37,13 @@ describe("home game three-page route contract", () => {
     expect(existsSync(resolve(process.cwd(), "src/components/game-route/GameRouteBack.tsx"))).toBe(
       false,
     );
+  });
+
+  test("unregisters removed and hidden pages but keeps the word game source", () => {
+    const config = readFileSync(resolve(process.cwd(), "src/app.config.ts"), "utf8");
+    expect(config).not.toContain("pages/music-theory/");
+    expect(config).not.toContain("pages/word-scramble/");
+    expect(existsSync(resolve(root, "word-scramble/index.tsx"))).toBe(true);
   });
 
   test("registers index, play, and result for every ordinary home game", () => {

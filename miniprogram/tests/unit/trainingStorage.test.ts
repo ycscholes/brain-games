@@ -293,6 +293,11 @@ describe("trainingStorage", () => {
       expect(getAwardedPoints("head-count", 50, "hard")).toBe(60);
     });
 
+    test("retired music game no longer generates rewards", () => {
+      expect(getAwardedPoints("music-theory", 40, "normal")).toBe(0);
+      expect(getAwardedPoints("music-theory", 50, "hard")).toBe(0);
+    });
+
     test("word-scramble, bird-count, color-trap, spatial-rotation, hidato, tents-camp, sumplete-grid, traffic-escape, and netwalk use 1x conversion with difficulty caps", () => {
       expect(getAwardedPoints("word-scramble", 32, "normal")).toBe(32);
       expect(getAwardedPoints("word-scramble", 50, "normal")).toBe(40);
@@ -311,8 +316,6 @@ describe("trainingStorage", () => {
       expect(getAwardedPoints("sumplete-grid", 50, "hard")).toBe(60);
       expect(getAwardedPoints("traffic-escape", 40, "normal")).toBe(40);
       expect(getAwardedPoints("traffic-escape", 50, "hard")).toBe(60);
-      expect(getAwardedPoints("music-theory", 40, "normal")).toBe(40);
-      expect(getAwardedPoints("music-theory", 50, "hard")).toBe(60);
       expect(getAwardedPoints("netwalk", 40, "normal")).toBe(40);
       expect(getAwardedPoints("netwalk", 50, "hard")).toBe(60);
     });

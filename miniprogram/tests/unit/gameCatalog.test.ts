@@ -7,6 +7,8 @@ import {
   HOME_GAME_ITEMS,
   HOT_GAME_IDS,
   getGameCategoryClass,
+  getGameById,
+  GAME_TITLE_MAP,
   groupGames,
 } from "../../src/config/gameCatalog";
 
@@ -35,7 +37,12 @@ describe("gameCatalog", () => {
     expect(allGameIds).toContain("traffic-escape");
     expect(allGameIds).toContain("netwalk");
     expect(allGameIds).toContain("loop-line");
-    expect(allGameIds).toContain("music-theory");
+    expect(allGameIds).not.toContain("music-theory");
+    expect(allGameIds).not.toContain("word-scramble");
+    expect(getGameById("word-scramble")).toBeNull();
+    expect(getGameById("music-theory")).toBeNull();
+    expect(GAME_TITLE_MAP["music-theory"]).toBe("音符小探险");
+    expect(GAME_TITLE_MAP["word-scramble"]).toBe("词语拼盘");
     expect(allGameIds).toContain("game-gauntlet");
     expect(allGameIds).not.toContain("head-count");
     expect(allGameIds).not.toContain("dual-task");
@@ -85,7 +92,7 @@ describe("gameCatalog", () => {
   test("gauntlet candidate pool includes playable single games only", () => {
     const candidateIds = GAUNTLET_CANDIDATE_GAMES.map((game) => game.id);
 
-    expect(candidateIds).toHaveLength(19);
+    expect(candidateIds).toHaveLength(17);
     expect(new Set(candidateIds).size).toBe(candidateIds.length);
     expect(candidateIds).not.toContain("triad-match");
     expect(candidateIds).toContain("hidato");
@@ -96,7 +103,8 @@ describe("gameCatalog", () => {
     expect(candidateIds).toContain("traffic-escape");
     expect(candidateIds).toContain("netwalk");
     expect(candidateIds).toContain("loop-line");
-    expect(candidateIds).toContain("music-theory");
+    expect(candidateIds).not.toContain("music-theory");
+    expect(candidateIds).not.toContain("word-scramble");
     expect(candidateIds).not.toContain("game-gauntlet");
     expect(candidateIds).not.toContain("head-count");
     expect(candidateIds).not.toContain("dual-task");
@@ -109,7 +117,6 @@ describe("gameCatalog", () => {
       { id: "math", title: "计算与数理" },
       { id: "memory", title: "记忆与反应" },
       { id: "reasoning", title: "推理" },
-      { id: "language", title: "语言" },
     ]);
 
     const categories = new Map(GAME_CATALOG.map((game) => [game.id, game.category]));
@@ -127,7 +134,6 @@ describe("gameCatalog", () => {
       "game-category-math",
       "game-category-memory",
       "game-category-reasoning",
-      "game-category-language",
     ]);
   });
 
@@ -158,7 +164,8 @@ test("catalog search combines topics, spacing and levels across the whole catalo
   expect(ids("  ")).toHaveLength(ALL_GAME_ITEMS.length);
   expect(ids("24点")).toEqual(["twenty-four"]);
   expect(ids("nback")).toEqual(["memory-challenge"]);
-  expect(ids("语言 标准")).toEqual(["word-scramble"]);
+  expect(ids("记忆 轻松")).toEqual(["digit-span"]);
+  expect(ids("词语拼盘")).toEqual([]);
   expect(groupGames(ALL_GAME_ITEMS, "识谱", "轻松")).toEqual([]);
-  expect(ids("识谱")).toEqual(["music-theory"]);
+  expect(ids("识谱")).toEqual([]);
 });

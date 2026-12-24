@@ -158,7 +158,7 @@ describe("routed quiz game runs", () => {
 describe("routed quiz game route contract", () => {
   test("registers all quiz pages and uses the shared result component", () => {
     const config = readFileSync(resolve(process.cwd(), "src/app.config.ts"), "utf8");
-    for (const gameId of ["color-trap", "spatial-rotation", "word-scramble"]) {
+    for (const gameId of ["color-trap", "spatial-rotation"]) {
       expect(config).toContain(`pages/${gameId}/index`);
       expect(config).toContain(`pages/${gameId}/play`);
       expect(config).toContain(`pages/${gameId}/result`);

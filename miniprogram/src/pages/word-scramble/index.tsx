@@ -17,7 +17,7 @@ function readBestScore(difficulty: TrainingDifficulty) {
 }
 
 export default function WordScrambleStart() {
-  usePageShare("pages/word-scramble/index");
+  usePageShare("pages/index/index");
   const gauntletPreset = readGameGauntletModePreset();
   const isGauntletPreset = gauntletPreset !== null;
   const [difficulty, setDifficulty] = useState<TrainingDifficulty>(

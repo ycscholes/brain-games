@@ -13,6 +13,11 @@ export interface Book {
   runs: string[];
 }
 
+// Legacy IDs such as head-count still have reviewable cards outside the public catalog.
+export function isReviewableCard(card: Card) {
+  return card.gameId !== "music-theory" && card.gameId !== "word-scramble";
+}
+
 export function practiceMode(game: TrainingGameId, choices?: string[]) {
   if (choices?.length) return "answer";
   switch (game) {

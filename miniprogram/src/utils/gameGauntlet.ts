@@ -144,6 +144,24 @@ export function readGameGauntletSession(sessionId?: string) {
   const session = readSessionFromStorage();
   if (!session) return null;
   if (sessionId && session.id !== sessionId) return null;
+  // Replace only unavailable pending legs, keeping earlier results and the shared difficulty.
+  if (session.status === "active") {
+    for (const [index, id] of session.gameIds.entries()) {
+      if (session.results[index] || getGameById(id)?.canAppearInGauntlet) continue;
+      const seed = `${session.id}:replacement:${index}`;
+      const [game] = selectWeightedUniqueGauntletGames(
+        GAUNTLET_CANDIDATE_GAMES.filter((candidate) => !session.gameIds.includes(candidate.id)),
+        1,
+        seed,
+      );
+      if (!game) return null;
+      session.gameIds[index] = game.id;
+      session.legs[index] = {
+        gameId: game.id,
+        modePreset: createGameGauntletModePreset(game.id, session.difficulty, seed),
+      };
+    }
+  }
   return session;
 }
 

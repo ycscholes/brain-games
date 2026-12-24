@@ -101,6 +101,36 @@ describe("gameGauntlet", () => {
     expect(Taro.setStorageSync).toHaveBeenCalled();
   });
 
+  test("replaces unavailable pending legs consistently without losing earned progress", () => {
+    const old = createGameGauntletSession("old-preview");
+    old.gameIds = ["mental-math", "music-theory", "word-scramble"];
+    old.legs = old.gameIds.map((gameId) => ({ gameId, modePreset: { difficulty: old.difficulty } }));
+    old.results.push({ gameId: "mental-math", score: 20, awardedPoints: 20, outcome: "completed" });
+    old.currentLegIndex = 1;
+    startGameGauntletSession(old);
+
+    const resumed = readGameGauntletSession(old.id)!;
+    expect(resumed.currentLegIndex).toBe(1);
+    expect(resumed.results).toEqual(old.results);
+    expect(resumed.legs[0]).toEqual(old.legs[0]);
+    expect(new Set(resumed.gameIds).size).toBe(3);
+    expect(resumed.gameIds).toEqual(resumed.legs.map((leg) => leg.gameId));
+    for (const leg of resumed.legs) {
+      expect(GAUNTLET_CANDIDATE_GAMES.some((g) => g.id === leg.gameId)).toBe(true);
+      expect(leg.modePreset.difficulty).toBe(old.difficulty);
+    }
+    expect(readGameGauntletSession(old.id)).toEqual(resumed);
+  });
+
+  test("preserves results from a retired game when the leg was already played", () => {
+    const old = createGameGauntletSession("old-preview");
+    old.gameIds[0] = old.legs[0].gameId = "music-theory";
+    old.results.push({ gameId: "music-theory", score: 20, awardedPoints: 20, outcome: "completed" });
+    old.currentLegIndex = 1;
+    startGameGauntletSession(old);
+    expect(readGameGauntletSession(old.id)).toEqual(old);
+  });
+
   test("maps gauntlet presets for games with true gameplay modes", () => {
     expect(createGameGauntletModePreset("mental-math", "normal")).toMatchObject({
       difficulty: "normal",

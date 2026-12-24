@@ -55,6 +55,14 @@ test("plan targets repeat errors and varies categories, including old books", ()
   expect(plan.picks[1].game.category).not.toBe("math");
   expect(dailyPlan([], [], now).picks).toHaveLength(2);
 });
+test("unavailable games do not generate review reminders or training picks", () => {
+  const cards: Card[] = [{ ...card, gameId: "music-theory" }, { ...card, gameId: "word-scramble" }];
+  const plan = dailyPlan([], cards, now);
+  expect(plan.ready).toBe(0);
+  expect(dailyPlan([], [...cards, { ...card, gameId: "head-count" }], now).ready).toBe(1);
+  expect(plan.areas.every((a) => !a.focus && a.id !== "language")).toBe(true);
+  expect(plan.picks).toEqual(dailyPlan([], [], now).picks);
+});
 test("distinct completed games only, excludes interrupted, future and expired sessions", () => {
   const plan = dailyPlan(
     [

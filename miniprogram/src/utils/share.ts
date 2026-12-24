@@ -24,7 +24,6 @@ export const SHARE_PAGE_PATHS = [
   "pages/pattern-completion/index",
   "pages/number-order/index",
   "pages/head-count/index",
-  "pages/word-scramble/index",
   "pages/bird-count/index",
   "pages/bird-count/result",
   "pages/color-trap/index",
@@ -37,7 +36,6 @@ export const SHARE_PAGE_PATHS = [
   "pages/sumplete-grid/index",
   "pages/traffic-escape/index",
   "pages/traffic-escape/result",
-  "pages/music-theory/index",
   "pages/netwalk/index",
   "pages/netwalk/result",
   "pages/loop-line/index",
@@ -129,10 +127,6 @@ export const SHARE_PAGE_CONTENT: Record<SharePagePath, SharePageContent> = {
     title: "来玩小剧场清点，练动态心算",
     timelineTitle: "小剧场清点脑力训练",
   },
-  "pages/word-scramble/index": {
-    title: "来玩词语拼盘，练语言重组",
-    timelineTitle: "词语拼盘语言训练",
-  },
   "pages/bird-count/index": {
     title: "来玩宠物速数，练快速观察",
     timelineTitle: "宠物速数观察训练",
@@ -177,10 +171,6 @@ export const SHARE_PAGE_CONTENT: Record<SharePagePath, SharePageContent> = {
   "pages/traffic-escape/result": {
     title: "我完成了一局车阵突围，来挑战我的分数",
     timelineTitle: "车阵突围训练成绩",
-  },
-  "pages/music-theory/index": {
-    title: "来玩音符小探险，认识节拍和五线谱",
-    timelineTitle: "音符小探险乐理训练",
   },
   "pages/netwalk/index": {
     title: "来玩网络回路，练连通规划",

@@ -204,7 +204,6 @@ describe("sticker publishing", () => {
     const pageFiles = [
       "mental-math/components/MentalMathResultPanel.tsx",
       "pattern-completion/components/PatternResultPanel.tsx",
-      "music-theory/components/MusicTheoryResultPanel.tsx",
       "digit-span/result.tsx",
       "twenty-four/result.tsx",
       "rock-paper-scissors/result.tsx",
@@ -219,7 +218,6 @@ describe("sticker publishing", () => {
       "number-order/result.tsx",
       "memory-challenge/components/MemoryChallengeResultPanel.tsx",
       "multiple-object-tracking/result.tsx",
-      "word-scramble/result.tsx",
       "bird-count/components/FarmCountResult.tsx",
     ];
 

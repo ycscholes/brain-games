@@ -10,7 +10,7 @@ import { WORD_SCRAMBLE_TOTAL_QUESTIONS } from "./gameLogic";
 import { createWordScrambleRun, readWordScrambleRun } from "./run";
 
 export default function WordScrambleResult() {
-  usePageShare("pages/word-scramble/index");
+  usePageShare("pages/index/index");
   const runId = getCurrentInstance().router?.params?.runId ?? "";
   const [run] = useState(() => readWordScrambleRun(runId));
   const isGauntletPreset = readGameGauntletModePreset() !== null;
@@ -40,7 +40,7 @@ export default function WordScrambleResult() {
       <StickerShareButton
         gameTitle="词语拼盘"
         score={run.result.score}
-        pagePath="pages/word-scramble/index"
+        pagePath="pages/index/index"
         isGauntlet={isGauntletPreset}
       />
     </TrainingResult>
