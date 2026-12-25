@@ -68,6 +68,8 @@ compose.yaml                  后端部署配置（从仓库根目录执行）
 
 微信开发者工具导入 `miniprogram/`，构建产物位于 `miniprogram/dist/`。根目录不提供 npm 转发入口。
 
+真实微信小程序 AppID 保存在 Git 忽略的 `miniprogram/project.private.config.json` 中，使用顶层 `appid` 字段。仓库中的 `miniprogram/project.config.json` 使用 `touristappid`。
+
 ## 环境配置
 
 安装依赖前切换到 Node.js 22：
