@@ -482,7 +482,11 @@ export default function DigitSpan() {
               className={`submit-button ${inputValue.length === roundLength ? "" : "submit-button-disabled"}`}
               onClick={submitAnswer}
             >
-              <Text className="button-text">提交答案</Text>
+              <Text className="button-text">
+                {inputValue.length === roundLength
+                  ? "提交答案"
+                  : `还差 ${roundLength - inputValue.length} 位`}
+              </Text>
             </View>
           </View>
         </View>

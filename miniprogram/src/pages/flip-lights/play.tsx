@@ -97,7 +97,7 @@ export default function FlipLightsPlay() {
           ? `试试第 ${Math.floor(hint / level.columns) + 1} 行第 ${(hint % level.columns) + 1} 列的绿框灯格`
           : moves >= level.target
             ? "超过目标也能通关，试试从上往下逐行熄灯"
-            : "点击灯格，翻转自己和上下左右"}
+            : "点一格，自己和上下左右亮灭互换，斜角不变"}
       </Text>
       {compact && !legacy && (
         <View className="flip-tools">

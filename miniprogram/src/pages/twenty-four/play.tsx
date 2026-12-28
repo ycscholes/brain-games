@@ -647,7 +647,9 @@ export default function TwentyFour() {
               <Text className="tf-skip-button-text">换一题</Text>
             </View>
             <View className="tf-hint-button" onClick={showHint}>
-              <Text className="tf-hint-button-text">{hintUsed ? "看解法" : "提示首步"}</Text>
+              <Text className="tf-hint-button-text">
+                {hintUsed ? "看解法" : practice ? "提示首步" : "提示后不计分"}
+              </Text>
             </View>
           </View>
         </View>

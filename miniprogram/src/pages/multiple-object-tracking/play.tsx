@@ -226,6 +226,7 @@ export default function MultipleObjectTrackingPlay() {
         : current.payload.selectedIds.length >= current.payload.targetCount
           ? current.payload.selectedIds
           : [...current.payload.selectedIds, circleId];
+      if (selectedIds === current.payload.selectedIds) return;
       playTap();
       persist({ selectedIds });
     },
@@ -346,7 +347,11 @@ export default function MultipleObjectTrackingPlay() {
                 ? "追踪中"
                 : "作答阶段"}
           </Text>
-          <Text className="phase-desc">{payload.roundMessage}</Text>
+          <Text className="phase-desc">
+            {payload.phase === "selecting" && payload.selectedIds.length === payload.targetCount
+              ? "已选满，点已选圆圈可取消，再换选。"
+              : payload.roundMessage}
+          </Text>
           {payload.phase === "selecting" ? (
             <Text className="selection-tip">
               已选择 {payload.selectedIds.length} / {payload.targetCount}

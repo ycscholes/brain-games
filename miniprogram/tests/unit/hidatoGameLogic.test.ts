@@ -171,6 +171,9 @@ describe("hidato game logic", () => {
 
     expect(state.nextValue).toBe(12);
     expect(state.hintCount).toBe(2);
+    expect(applyHidatoHint(state, 12)).toBe(state);
+    expect(applyHidatoHint(state, 11).hintCount).toBe(3);
+    expect(applyHidatoHint(state, null).hintCount).toBe(3);
   });
 });
 

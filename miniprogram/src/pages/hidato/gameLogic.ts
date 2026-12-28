@@ -421,7 +421,11 @@ export function linkGivenCells(puzzle: HidatoPuzzle, state: HidatoClickState) {
   return next;
 }
 
-export function applyHidatoHint(state: HidatoClickState): HidatoClickState {
+export function applyHidatoHint(
+  state: HidatoClickState,
+  highlighted: number | null = null,
+): HidatoClickState {
+  if (highlighted === state.nextValue) return state;
   return {
     ...state,
     hintCount: state.hintCount + 1,

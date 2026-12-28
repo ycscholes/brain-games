@@ -320,11 +320,12 @@ export default function HidatoPage() {
     if (!puzzle || phase !== "playing" || finishedRef.current) return;
 
     const targetValue = clickState.nextValue;
-    const nextState = applyHidatoHint(clickState);
+    const nextState = applyHidatoHint(clickState, hintValue);
+    if (nextState === clickState) return;
     setClickState(nextState);
     persistRunState(puzzle, nextState);
     setHintValue(targetValue);
-    setFeedback(`提示已高亮 ${label(targetValue)}，本局分数会降低。`);
+    setFeedback(`请找高亮的 ${label(targetValue)}，提示会减少奖励分。`);
 
     if (hintTimerRef.current) {
       clearTimeout(hintTimerRef.current);
@@ -421,7 +422,9 @@ export default function HidatoPage() {
 
           <View className="action-row">
             <View className="secondary-button" onClick={useHint}>
-              <Text className="secondary-button-text">提示下一步</Text>
+              <Text className="secondary-button-text">
+                {hintValue === null ? "提示下一步" : "已高亮"}
+              </Text>
             </View>
             <View className="secondary-button secondary-button-quiet" onClick={leaveGame}>
               <Text className="secondary-button-text">重新选择</Text>

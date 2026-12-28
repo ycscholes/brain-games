@@ -58,7 +58,11 @@ export default function MentalMathPlayPanel({
             <Text className="top-bar-icon-text">⭐</Text>
           </View>
           <Text className="top-bar-text">
-            {gameMode === "timed" ? `${score} 分` : `${correctCount} 题`}
+            {feedback === "wrong"
+              ? `正确答案 ${currentProblem.answer}`
+              : gameMode === "timed"
+                ? `${score} 分`
+                : `${correctCount} 题`}
           </Text>
         </View>
       </View>

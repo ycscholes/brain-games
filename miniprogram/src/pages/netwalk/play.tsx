@@ -63,6 +63,7 @@ export default function Netwalk() {
   const challenge = routeRun?.payload.challenge ?? false;
   const persistedState = routeRun?.payload.state;
   const [puzzle, setPuzzle] = useState<NetwalkPuzzle | null>(() => persistedState?.puzzle ?? null);
+  const [toolFeedback, setToolFeedback] = useState("");
   const [locking, setLocking] = useState(false);
   const [locked, setLocked] = useState<string[]>([]);
   const [networkState, setNetworkState] = useState<NetwalkState | null>(
@@ -222,8 +223,9 @@ export default function Netwalk() {
   const rotateTile = useCallback(
     (tile: NetwalkTile, fromHint = false) => {
       if (!puzzle || !networkState || phase !== "playing") return;
+      setToolFeedback("");
       if (tile.isServer) {
-        setFeedback("琥珀服务器是固定核心，旋转周围的线路节点。 ");
+        setToolFeedback("琥珀服务器是固定核心，旋转周围的线路节点。 ");
         return;
       }
       const nextState = rotateNetwalkTile(networkState, tile.id);
@@ -271,8 +273,12 @@ export default function Netwalk() {
     }
     const tile = networkState.tiles.find((item) => item.id === hint.tileId);
     if (!tile) return;
-    if (locked.includes(tile.id)) setLocked((old) => old.filter((id) => id !== tile.id));
+    const wasLocked = locked.includes(tile.id);
+    if (wasLocked) setLocked((old) => old.filter((id) => id !== tile.id));
     rotateTile(tile, true);
+    setToolFeedback(
+      `提示：已${wasLocked ? "解锁并" : ""}旋转第 ${tile.row + 1} 行第 ${tile.col + 1} 列的节点。`,
+    );
     setHintCount((count) => count + 1);
   };
 
@@ -300,15 +306,19 @@ export default function Netwalk() {
         className={`netwalk-tile ${tile.isServer ? "netwalk-tile-server" : ""} ${isConnected ? "netwalk-tile-powered" : ""}`}
         style={{ gridColumn: `${tile.col + 1}`, gridRow: `${tile.row + 1}` }}
         onClick={() => {
-          if (!locking) {
-            if (!fixed) rotateTile(tile);
-            else setFeedback("切换到锁定工具可解除锁定");
+          if (tile.isServer) {
+            setToolFeedback("服务器固定，不能旋转或锁定。");
             return;
           }
-          if (!tile.isServer)
-            setLocked((old) =>
-              old.includes(tile.id) ? old.filter((id) => id !== tile.id) : [...old, tile.id],
-            );
+          if (!locking) {
+            if (!fixed) rotateTile(tile);
+            else setToolFeedback("节点已锁定，切换到锁定工具可解锁。");
+            return;
+          }
+          setToolFeedback(fixed ? "已解锁，返回旋转后可调整方向。" : "已锁定，再点一次可解锁。");
+          setLocked((old) =>
+            old.includes(tile.id) ? old.filter((id) => id !== tile.id) : [...old, tile.id],
+          );
         }}
       >
         {tile.connections.map((direction) => (
@@ -332,7 +342,7 @@ export default function Netwalk() {
                 : `旋转线路 · 已接通 ${connectedTileIds.size}/${puzzle.size * puzzle.size} 个节点`}
             </Text>
             <Text className="netwalk-feedback-copy">
-              {challenge ? "检查每对接口，所有节点接入后自动通关。" : feedback}
+              {toolFeedback || (challenge ? "检查每对接口，所有节点接入后自动通关。" : feedback)}
             </Text>
           </View>
 
@@ -368,13 +378,21 @@ export default function Netwalk() {
                 ? "点击节点锁定或解锁"
                 : `${puzzle.solutionTiles.filter((t) => t.connections.length >= 3).length} 个分岔 · 最少 ${puzzle.minimumMoves} 次`}
             </Text>
-            <View className="netwalk-secondary-button" onClick={() => setLocking(!locking)}>
+            <View
+              className="netwalk-secondary-button"
+              onClick={() => {
+                setToolFeedback("");
+                setLocking(!locking);
+              }}
+            >
               <Text className="netwalk-secondary-button-text">
                 {locking ? "返回旋转" : "锁定 / 解锁节点"}
               </Text>
             </View>
             <View className="netwalk-secondary-button" onClick={useHint}>
-              <Text className="netwalk-secondary-button-text">💡 提示一步（−5 分）</Text>
+              <Text className="netwalk-secondary-button-text">
+                {locked.length ? "提示可解锁（−5 分）" : "💡 提示一步（−5 分）"}
+              </Text>
             </View>
           </View>
         </View>

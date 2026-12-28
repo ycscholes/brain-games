@@ -138,9 +138,20 @@ export default function TrafficEscapePlay() {
       if (!updated) return;
       playCorrect();
       setRun(updated);
-      setFeedback(
-        usedHint ? "提示已完成一步调度。继续为红车让路。" : "调度成功，继续观察出口通道。",
-      );
+      const moved = run.payload.trafficState.vehicles.find((v) => v.id === move.vehicleId);
+      if (usedHint && moved) {
+        const direction =
+          moved.orientation === "vertical"
+            ? move.delta < 0
+              ? "上"
+              : "下"
+            : move.delta < 0
+              ? "左"
+              : "右";
+        setFeedback(
+          `提示：第${moved.row + 1}行第${moved.col + 1}列的车向${direction}移了${Math.abs(move.delta)}格。`,
+        );
+      } else setFeedback("调度成功，继续观察出口通道。");
       if (isTrafficEscapeSolved(updated.payload.puzzle, result.state))
         finishGame(updated, hintCount);
     },
@@ -318,7 +329,7 @@ export default function TrafficEscapePlay() {
             onClick={() => {
               const hint = getTrafficEscapeHint(payload.puzzle, payload.trafficState);
               if (hint) applyMove(hint, true);
-              else setFeedback("出口已经打开，试着把红车驶向右侧。");
+              else setFeedback("暂时找不到下一步，本次未扣分。");
             }}
           >
             <Text className="traffic-secondary-button-text">💡 提示一步（−4 分）</Text>

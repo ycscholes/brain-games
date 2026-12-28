@@ -202,9 +202,9 @@ export default function FarmCountPlayArea({
               {phase === "feedback"
                 ? `正确答案 ${yardQuestion.answer} · 本题 +${lastYardResult?.score ?? 0}`
                 : yardQuestion.cats
-                  ? "只数小猫，小狗不计"
+                  ? "开始全是猫，只算小猫进出"
                   : yardQuestion.peak
-                    ? "记住最多同时在场的数量"
+                    ? "初始也算，记住同时在场的最多只数"
                     : "在心里更新数量，不需要点击"}
             </Text>
           </View>

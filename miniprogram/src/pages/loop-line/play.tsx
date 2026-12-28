@@ -333,9 +333,13 @@ export default function LoopLinePage() {
     if (!puzzle || completedRef.current) return;
     const previous = history.current.pop();
     if (!previous) {
-      if (!challenge || !boardState.selectedEdges.length) return;
+      if (!challenge || !boardState.selectedEdges.length) {
+        setFeedback("没有可撤销的操作。");
+        return;
+      }
       const shorter = { ...boardState, selectedEdges: boardState.selectedEdges.slice(0, -1) };
       setBoardState(shorter);
+      setFeedback("已撤销上一步");
       setHintKey("");
       persistRunState(puzzle, shorter, hintCount, elapsedSeconds, "已撤销上一步");
       return;
@@ -447,7 +451,10 @@ export default function LoopLinePage() {
                 <View
                   key={label}
                   className={"training-choice " + (mark === !!i ? "training-chosen" : "")}
-                  onClick={() => setMark(!!i)}
+                  onClick={() => {
+                    setMark(!!i);
+                    setFeedback(i ? "点边标记 ×，再点取消排除。" : "点边画线，再点移除线段。");
+                  }}
                 >
                   <Text className="training-option">{label}</Text>
                 </View>

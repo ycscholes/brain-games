@@ -392,7 +392,7 @@ export default function RockPaperScissors() {
   const challenge = question.current;
   const shown = challenge?.shown ?? currentHand;
   const caption = challenge?.previous
-    ? "记住这手，下一题用"
+    ? "记住这手，下题用"
     : challenge?.transform
       ? `电脑要${OUTCOME_CONFIG[challenge.transform].name}下面这手`
       : variant === "recall"
@@ -456,9 +456,9 @@ export default function RockPaperScissors() {
               </View>
               <Text className="target-strip-hint">
                 {challenge?.previous
-                  ? "对上一手出拳"
+                  ? "看上一手作答，记住这一手"
                   : challenge?.transform
-                    ? "对推算出的电脑手势出拳"
+                    ? "先推算电脑出拳，再完成目标"
                     : OUTCOME_CONFIG[targetOutcome].prompt}
               </Text>
             </View>

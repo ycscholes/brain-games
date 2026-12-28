@@ -363,6 +363,7 @@ export default function TentsCamp() {
         );
       return;
     }
+    if (!selectedKeys.has(key) && selectedTents.length >= currentPuzzle.tents.length) return;
     setExcluded((old) => old.filter((id) => id !== mark));
     setSelectedTents((items) => {
       let nextItems: TentsCampCoord[];
@@ -554,7 +555,9 @@ export default function TentsCamp() {
           )}
           <View className="tents-actions">
             <Text className="tents-progress">
-              ⛺ 已放置 {selectedTents.length}/{currentPuzzle.tents.length}
+              {selectedTents.length === currentPuzzle.tents.length && phase === "playing"
+                ? "已放满 · 点帐篷可收回"
+                : `⛺ 已放置 ${selectedTents.length}/${currentPuzzle.tents.length}`}
             </Text>
             <View className="primary-button compact-button" onClick={submitPuzzle}>
               <Text className="primary-button-text">✓ 提交营地</Text>
