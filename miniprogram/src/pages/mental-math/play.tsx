@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { useGameClock } from "../../hooks/useGameClock";
 import { usePlayObservation } from "../../utils/usePlayObservation";
 import { COACH, readDrills, updateDrills, chooseProblem, expressionKey, weakest } from "./coach";
 import { addMistake } from "../../domain/training/review";
@@ -31,6 +32,7 @@ import {
   updateMentalMathRun,
   type MentalMathRunState,
 } from "./run";
+import "./textures.scss";
 import "./index.scss";
 
 type GameState = "playing";
@@ -43,13 +45,14 @@ interface HighScoreRecord {
 }
 
 export default function MentalMath() {
+  const clock = useGameClock();
   usePageShare("pages/mental-math/index");
   const gauntletPreset = readGameGauntletModePreset();
   const runId =
     typeof getCurrentInstance().router?.params?.runId === "string"
       ? (getCurrentInstance().router?.params?.runId ?? "")
       : "";
-  const routeRun = readMentalMathRun(runId);
+  const routeRun = useMemo(() => readMentalMathRun(runId), [runId]);
   usePlayObservation(routeRun);
   const allowSettledRef = useRef(false);
 
@@ -77,7 +80,7 @@ export default function MentalMath() {
   const [customConfig] = useState(routeRun?.payload.customConfig ?? DEFAULT_CUSTOM_MATH_CONFIG);
   const persistedState = routeRun?.payload.state;
   const review = useRef(persistedState?.review ?? []);
-  const [timeLeft, setTimeLeft] = useState(persistedState?.timeLeft ?? 60);
+  const [timeLeft, setTimeLeft] = useState(persistedState?.timeLeft ?? 30);
   const [currentProblem, setCurrentProblem] = useState<MathProblem | null>(
     persistedState?.currentProblem ?? null,
   );
@@ -91,10 +94,10 @@ export default function MentalMath() {
     persistedState?.feedback ?? "none",
   );
 
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const timerRef = useRef<number | null>(null);
   const correctCountRef = useRef(0);
   const scoreRef = useRef(0);
-  const feedbackTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const feedbackTimerRef = useRef<number | null>(null);
   const autoStartedRef = useRef(false);
   const startedAtRef = useRef(persistedState?.clockStartedAt ?? routeRun?.payload.startedAt ?? 0);
   const restoredTransientRef = useRef(persistedState?.feedback !== "none");
@@ -117,9 +120,9 @@ export default function MentalMath() {
 
   // Clear all pending timers
   const clearAllTimers = useCallback(() => {
-    if (timerRef.current) clearInterval(timerRef.current);
-    if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
-  }, []);
+    if (timerRef.current) clock.cancel(timerRef.current);
+    if (feedbackTimerRef.current) clock.cancel(feedbackTimerRef.current);
+  }, [clock]);
 
   const persistRunState = useCallback(
     (state: MentalMathRunState) => {
@@ -215,7 +218,7 @@ export default function MentalMath() {
 
   // 下一题
   const missing = routeRun?.payload.missing;
-  const shownAt = useRef(Date.now());
+  const shownAt = useRef(clock.now());
   const recentQuestions = useRef<string[]>([]);
   const nextProblem = useCallback(
     (nextTimeLeft = timeLeft) => {
@@ -231,7 +234,7 @@ export default function MentalMath() {
       recentQuestions.current = [...recentQuestions.current.slice(-4), expressionKey(problem)];
       if (missing) problem = missingOperand(problem);
       const opts = generateMathOptions(problem.answer);
-      shownAt.current = Date.now();
+      shownAt.current = clock.now();
       setCurrentProblem(problem);
       setOptions(opts);
       setSelectedAnswer(null);
@@ -247,14 +250,14 @@ export default function MentalMath() {
         clockStartedAt: startedAtRef.current,
       });
     },
-    [customConfig, gauntletPreset, missing, persistRunState, selectedStageId, timeLeft],
+    [clock, customConfig, gauntletPreset, missing, persistRunState, selectedStageId, timeLeft],
   );
 
   // 开始新游戏
   const startGame = useCallback(() => {
     playTap();
     clearAllTimers();
-    startedAtRef.current = Date.now();
+    startedAtRef.current = clock.now();
     setTimeLeft(30);
     setCorrectCount(0);
     correctCountRef.current = 0;
@@ -263,7 +266,7 @@ export default function MentalMath() {
     setSelectedAnswer(null);
     setFeedback("none");
     nextProblem(30);
-  }, [clearAllTimers, nextProblem]);
+  }, [clearAllTimers, clock, nextProblem]);
 
   const restoreGame = useCallback(() => {
     if (!persistedState) {
@@ -274,7 +277,7 @@ export default function MentalMath() {
     startedAtRef.current = persistedState.clockStartedAt;
     const restoredTimeLeft =
       gameMode === "timed"
-        ? Math.max(0, 30 - Math.floor((Date.now() - persistedState.clockStartedAt) / 1000))
+        ? Math.max(0, 30 - Math.floor((clock.now() - persistedState.clockStartedAt) / 1000))
         : persistedState.timeLeft;
     setTimeLeft(restoredTimeLeft);
     setCurrentProblem(persistedState.currentProblem);
@@ -286,7 +289,7 @@ export default function MentalMath() {
     setSelectedAnswer(persistedState.selectedAnswer);
     setFeedback(persistedState.feedback);
     restoredTransientRef.current = persistedState.feedback !== "none";
-  }, [clearAllTimers, gameMode, persistedState, startGame]);
+  }, [clearAllTimers, clock, gameMode, persistedState, startGame]);
 
   useEffect(() => {
     if (!routeRun || routeRun.status !== "active" || autoStartedRef.current) return;
@@ -316,7 +319,7 @@ export default function MentalMath() {
           {
             score: finalScore,
             awardedPoints: 0,
-            durationSeconds: Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1_000)),
+            durationSeconds: Math.max(1, Math.round((clock.now() - startedAtRef.current) / 1_000)),
             correctCount: correctCountRef.current,
             isNewBest: nextIsNewBest,
           },
@@ -332,6 +335,7 @@ export default function MentalMath() {
     void Taro.redirectTo({ url: `/pages/mental-math/result?runId=${encodeURIComponent(runId)}` });
   }, [
     clearAllTimers,
+    clock,
     gameMode,
     getEffectiveScoreForPoints,
     getTrainingModeRecord,
@@ -351,7 +355,7 @@ export default function MentalMath() {
   useEffect(() => {
     if (!restoredTransientRef.current || feedback === "none") return undefined;
     restoredTransientRef.current = false;
-    const timeout = setTimeout(
+    const timeout = clock.schedule(
       () => {
         if (feedback === "wrong" && gameMode === "death") {
           handleGameOverRef.current?.();
@@ -361,46 +365,47 @@ export default function MentalMath() {
       },
       feedback === "correct" ? 300 : 500,
     );
-    return () => clearTimeout(timeout);
-  }, [feedback, gameMode]);
+    return () => clock.cancel(timeout);
+  }, [clock, feedback, gameMode]);
 
   const handleRouteBack = useCallback(() => {
     if (!runId || !routeRun || routeRun.status !== "active") return;
     abandonMentalMathRun(runId, {
       gameId: "mental-math",
       score: 0,
-      durationSeconds: Math.max(1, Math.round((Date.now() - routeRun.payload.startedAt) / 1_000)),
+      durationSeconds: Math.max(1, Math.round((clock.now() - routeRun.payload.startedAt) / 1_000)),
       mode: `${routeRun.payload.mode}:${routeRun.payload.stageId}`,
       difficulty: routeRun.payload.difficulty,
       outcome: "interrupted",
     });
-  }, [routeRun, runId]);
+  }, [clock, routeRun, runId]);
   useUnload(handleRouteBack);
 
   // 计时器
   useEffect(() => {
     if (gameState === "playing" && gameMode === "timed") {
-      timerRef.current = setInterval(() => {
-        const remaining = Math.max(0, 30 - (Date.now() - startedAtRef.current) / 1000);
-        setTimeLeft(remaining);
+      timerRef.current = clock.repeat(() => {
+        const remaining = Math.max(0, 30 - (clock.now() - startedAtRef.current) / 1000);
+        setTimeLeft(Math.ceil(remaining));
         if (remaining === 0) handleGameOver();
-      }, 100);
+      }, 1000);
     } else {
-      if (timerRef.current) clearInterval(timerRef.current);
+      if (timerRef.current) clock.cancel(timerRef.current);
     }
     return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
+      if (timerRef.current) clock.cancel(timerRef.current);
     };
-  }, [gameState, gameMode, handleGameOver]);
+  }, [gameState, gameMode, handleGameOver, clock]);
 
   // 处理答案选择
   const handleSelect = (answer: number) => {
     if (gameState !== "playing" || feedback !== "none" || !currentProblem) return;
 
-    if (gameMode === "timed" && Date.now() - startedAtRef.current >= 30000) return handleGameOver();
+    if (gameMode === "timed" && clock.now() - startedAtRef.current >= 30000)
+      return handleGameOver();
     setSelectedAnswer(answer);
 
-    const elapsed = Date.now() - shownAt.current;
+    const elapsed = clock.now() - shownAt.current;
     if (!gauntletPreset) {
       const list = readDrills(Taro.getStorageSync(COACH));
       if (
@@ -434,7 +439,7 @@ export default function MentalMath() {
         clockStartedAt: startedAtRef.current,
       });
 
-      feedbackTimerRef.current = setTimeout(() => {
+      feedbackTimerRef.current = clock.schedule(() => {
         nextProblem();
       }, 300);
     } else {
@@ -452,7 +457,7 @@ export default function MentalMath() {
           feedback: "wrong",
           clockStartedAt: startedAtRef.current,
         });
-        feedbackTimerRef.current = setTimeout(() => {
+        feedbackTimerRef.current = clock.schedule(() => {
           handleGameOver();
         }, 500);
       } else {
@@ -470,7 +475,7 @@ export default function MentalMath() {
           clockStartedAt: startedAtRef.current,
         });
         // In timed mode: continue to next problem
-        feedbackTimerRef.current = setTimeout(() => {
+        feedbackTimerRef.current = clock.schedule(() => {
           nextProblem();
         }, 500);
       }

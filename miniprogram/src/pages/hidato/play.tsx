@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { useGameClock } from "../../hooks/useGameClock";
 import { usePlayObservation } from "../../utils/usePlayObservation";
 import { boardLength } from "../../utils/boardLength";
 import { addMistake, coordinate } from "../../domain/training/review";
@@ -41,13 +42,14 @@ function readBestScore(difficulty: TrainingDifficulty) {
 }
 
 export default function HidatoPage() {
+  const clock = useGameClock();
   usePageShare("pages/hidato/index");
   const gauntletPreset = readGameGauntletModePreset();
   const runId =
     typeof getCurrentInstance().router?.params?.runId === "string"
       ? (getCurrentInstance().router?.params?.runId ?? "")
       : "";
-  const routeRun = readHidatoRun(runId);
+  const routeRun = useMemo(() => readHidatoRun(runId), [runId]);
   usePlayObservation(routeRun);
   const allowSettledRef = useRef(false);
 
@@ -75,8 +77,8 @@ export default function HidatoPage() {
   const startedAtRef = useRef(persistedState?.clockStartedAt ?? routeRun?.payload.startedAt ?? 0);
   const finishedRef = useRef(false);
   const autoStartedRef = useRef(false);
-  const hintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const wrongTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hintTimerRef = useRef<number | null>(null);
+  const wrongTimerRef = useRef<number | null>(null);
 
   const clickedValueSet = useMemo(
     () => new Set(clickState.clickedValues),
@@ -95,14 +97,14 @@ export default function HidatoPage() {
 
   const clearTransientTimers = useCallback(() => {
     if (hintTimerRef.current) {
-      clearTimeout(hintTimerRef.current);
+      clock.cancel(hintTimerRef.current);
       hintTimerRef.current = null;
     }
     if (wrongTimerRef.current) {
-      clearTimeout(wrongTimerRef.current);
+      clock.cancel(wrongTimerRef.current);
       wrongTimerRef.current = null;
     }
-  }, []);
+  }, [clock]);
 
   const persistRunState = useCallback(
     (nextPuzzle: HidatoPuzzle, nextClickState: HidatoClickState) => {
@@ -137,14 +139,14 @@ export default function HidatoPage() {
         })
         .exec();
     };
-    const timer = setTimeout(measure, 0);
+    const timer = clock.schedule(measure, 0);
     if (process.env.TARO_ENV === "h5") window.addEventListener("resize", measure);
 
     return () => {
-      clearTimeout(timer);
+      clock.cancel(timer);
       if (process.env.TARO_ENV === "h5") window.removeEventListener("resize", measure);
     };
-  }, [difficulty, phase, puzzle]);
+  }, [clock, difficulty, phase, puzzle]);
 
   const finishGame = useCallback(
     (nextState: HidatoClickState) => {
@@ -154,7 +156,7 @@ export default function HidatoPage() {
       clearTransientTimers();
       playComplete();
 
-      const durationSeconds = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000));
+      const durationSeconds = Math.max(1, Math.round((clock.now() - startedAtRef.current) / 1000));
       const nextScore = scoreHidatoGame({
         difficulty,
         completed: true,
@@ -193,7 +195,7 @@ export default function HidatoPage() {
       if (routeSettlement.settlement.gauntletHandled) return;
       void Taro.redirectTo({ url: `/pages/hidato/result?runId=${encodeURIComponent(runId)}` });
     },
-    [clearTransientTimers, difficulty, puzzle, runId],
+    [clearTransientTimers, clock, difficulty, puzzle, runId],
   );
 
   const startGame = useCallback(() => {
@@ -205,7 +207,7 @@ export default function HidatoPage() {
         ? linkGivenCells(nextPuzzle, createInitialClickState())
         : createInitialClickState();
 
-    startedAtRef.current = Date.now();
+    startedAtRef.current = clock.now();
     finishedRef.current = false;
     setPuzzle(nextPuzzle);
     setClickState(nextState);
@@ -219,7 +221,7 @@ export default function HidatoPage() {
           : "先点击 1，再沿相邻格寻找下一个数字。",
     );
     persistRunState(nextPuzzle, nextState);
-  }, [clearTransientTimers, descending, difficulty, persistRunState]);
+  }, [clearTransientTimers, clock, descending, difficulty, persistRunState]);
 
   const restoreGame = useCallback(() => {
     if (!persistedState) {
@@ -246,7 +248,7 @@ export default function HidatoPage() {
     if (!runId || !routeRun || routeRun.status !== "active") return;
     const durationSeconds = Math.max(
       1,
-      Math.round((Date.now() - routeRun.payload.startedAt) / 1_000),
+      Math.round((clock.now() - routeRun.payload.startedAt) / 1_000),
     );
     abandonHidatoRun(runId, {
       gameId: "hidato",
@@ -255,7 +257,7 @@ export default function HidatoPage() {
       difficulty: routeRun.payload.difficulty,
       outcome: "interrupted",
     });
-  }, [routeRun, runId]);
+  }, [clock, routeRun, runId]);
   useUnload(handleRouteBack);
 
   const leaveGame = () => {
@@ -265,10 +267,10 @@ export default function HidatoPage() {
 
   const flashWrongCell = (cellId: string) => {
     if (wrongTimerRef.current) {
-      clearTimeout(wrongTimerRef.current);
+      clock.cancel(wrongTimerRef.current);
     }
     setLastWrongCellId(cellId);
-    wrongTimerRef.current = setTimeout(() => {
+    wrongTimerRef.current = clock.schedule(() => {
       setLastWrongCellId(null);
     }, 420);
   };
@@ -328,9 +330,9 @@ export default function HidatoPage() {
     setFeedback(`请找高亮的 ${label(targetValue)}，提示会减少奖励分。`);
 
     if (hintTimerRef.current) {
-      clearTimeout(hintTimerRef.current);
+      clock.cancel(hintTimerRef.current);
     }
-    hintTimerRef.current = setTimeout(() => {
+    hintTimerRef.current = clock.schedule(() => {
       setHintValue(null);
     }, HINT_FLASH_MS);
   };

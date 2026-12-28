@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Image, View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { useGameClock } from "../../hooks/useGameClock";
 import { usePlayObservation } from "../../utils/usePlayObservation";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { resolvePetSpriteUrl } from "../../config/remoteAssets";
@@ -95,7 +96,7 @@ function readHighScore(mode: MemoryChallengeMode, n: MemoryChallengeN): HighScor
 
 type ImageProbe = { id: number; url: string; finish: (ok: boolean) => void };
 
-function useImageProbes() {
+function useImageProbes(clock: ReturnType<typeof useGameClock>) {
   const [probes, setProbes] = useState<ImageProbe[]>([]);
   const nextId = useRef(0);
   const pending = useRef(new Map<number, () => void>());
@@ -110,6 +111,7 @@ function useImageProbes() {
   const preloadImage = useCallback(
     (url: string) =>
       new Promise<boolean>((resolve, reject) => {
+        if (clock.isDisposed()) return reject(new Error("Page unloaded"));
         const id = ++nextId.current;
         const finish = (ok: boolean) => {
           if (!pending.current.delete(id)) return;
@@ -124,7 +126,7 @@ function useImageProbes() {
         });
         setProbes((items) => [...items, { id, url, finish }]);
       }),
-    [],
+    [clock],
   );
   return { probes, preloadImage };
 }
@@ -193,6 +195,7 @@ function restoreOption(
 }
 
 export default function MemoryChallenge() {
+  const clock = useGameClock();
   usePageShare("pages/memory-challenge/index");
   const gauntletPreset = readGameGauntletModePreset();
   const presetMode = gauntletPreset?.memoryMode ?? "shape";
@@ -201,7 +204,7 @@ export default function MemoryChallenge() {
     typeof getCurrentInstance().router?.params?.runId === "string"
       ? (getCurrentInstance().router?.params?.runId ?? "")
       : "";
-  const routeRun = readMemoryChallengeRun(runId);
+  const routeRun = useMemo(() => readMemoryChallengeRun(runId), [runId]);
   usePlayObservation(routeRun);
   const allowSettledRef = useRef(false);
 
@@ -235,13 +238,13 @@ export default function MemoryChallenge() {
   const [selectedId, setSelectedId] = useState<string | null>(
     () => persistedState?.selectedId ?? null,
   );
-  const { probes, preloadImage } = useImageProbes();
+  const { probes, preloadImage } = useImageProbes(clock);
   const [petLoadFailed, setPetLoadFailed] = useState(false);
   const [isLoadingPets, setIsLoadingPets] = useState(false);
   const [petItems, setPetItems] = useState<MemoryChallengeItem[]>([]);
 
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const timeoutRefs = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const timerRef = useRef<number | null>(null);
+  const timeoutRefs = useRef<number[]>([]);
   const historyRef = useRef<MemoryChallengeItem[]>(
     (persistedState?.history ?? [])
       .map((item) => restoreItem(item, initialStaticPool))
@@ -302,17 +305,20 @@ export default function MemoryChallenge() {
 
   const clearTimers = useCallback(() => {
     if (timerRef.current) {
-      clearInterval(timerRef.current);
+      clock.cancel(timerRef.current);
       timerRef.current = null;
     }
-    timeoutRefs.current.forEach((timeout) => clearTimeout(timeout));
+    timeoutRefs.current.forEach((timeout) => clock.cancel(timeout));
     timeoutRefs.current = [];
-  }, []);
+  }, [clock]);
 
-  const schedule = useCallback((callback: () => void, delayMs: number) => {
-    const timeout = setTimeout(callback, delayMs);
-    timeoutRefs.current.push(timeout);
-  }, []);
+  const schedule = useCallback(
+    (callback: () => void, delayMs: number) => {
+      const timeout = clock.schedule(callback, delayMs);
+      timeoutRefs.current.push(timeout);
+    },
+    [clock],
+  );
 
   useEffect(() => clearTimers, [clearTimers]);
 
@@ -349,7 +355,7 @@ export default function MemoryChallenge() {
       if (!target) return;
 
       historyRef.current = nextHistory;
-      answerStartedAtRef.current = Date.now();
+      answerStartedAtRef.current = clock.now();
       const nextOptions = buildOptions(selectedMode, target, nextHistory);
       setCurrentItem(nextItem);
       setTargetItem(target);
@@ -373,7 +379,7 @@ export default function MemoryChallenge() {
         feedback: "none",
       });
     },
-    [buildOptions, persistRunState, round],
+    [buildOptions, clock, persistRunState, round],
   );
 
   const beginSession = useCallback(
@@ -389,7 +395,7 @@ export default function MemoryChallenge() {
       activePoolRef.current = initialPool;
       allPetItemsRef.current = selectedMode === "pet" ? itemPool : [];
       finishedRef.current = false;
-      startedAtRef.current = Date.now();
+      startedAtRef.current = clock.now();
       answerStartedAtRef.current = 0;
       scoreRef.current = 0;
       correctCountRef.current = 0;
@@ -451,7 +457,7 @@ export default function MemoryChallenge() {
 
       schedule(showNextItem, MEMORIZE_ITEM_MS);
     },
-    [clearTimers, persistRunState, schedule, startPlaying],
+    [clearTimers, clock, persistRunState, schedule, startPlaying],
   );
 
   const startGame = useCallback(async () => {
@@ -466,14 +472,15 @@ export default function MemoryChallenge() {
     setIsLoadingPets(true);
     try {
       const resolvedItems = petItems.length > 0 ? petItems : await resolvePetItems(preloadImage);
+      if (clock.isDisposed()) return;
       setPetItems(resolvedItems);
       beginSession(mode, memoryN, resolvedItems);
     } catch {
-      setPetLoadFailed(true);
+      if (!clock.isDisposed()) setPetLoadFailed(true);
     } finally {
-      setIsLoadingPets(false);
+      if (!clock.isDisposed()) setIsLoadingPets(false);
     }
-  }, [beginSession, isLoadingPets, memoryN, mode, petItems, preloadImage]);
+  }, [beginSession, clock, isLoadingPets, memoryN, mode, petItems, preloadImage]);
 
   const restoreGame = useCallback(async () => {
     if (!persistedState) {
@@ -490,6 +497,7 @@ export default function MemoryChallenge() {
             ? petItems
             : await resolvePetItems(preloadImage)
           : [];
+      if (clock.isDisposed()) return;
       if (mode === "pet") setPetItems(resolvedItems);
       const pool = mode === "shape" ? SHAPE_ITEMS : mode === "pet" ? resolvedItems : [];
       const restoredHistory = persistedState.history
@@ -521,7 +529,7 @@ export default function MemoryChallenge() {
               0,
               Math.min(
                 persistedState.timeLeft,
-                ANSWER_TIME_SECONDS - (Date.now() - persistedState.answerStartedAt) / 1000,
+                ANSWER_TIME_SECONDS - (clock.now() - persistedState.answerStartedAt) / 1000,
               ),
             )
           : persistedState.timeLeft;
@@ -568,21 +576,22 @@ export default function MemoryChallenge() {
         schedule(showNextItem, MEMORIZE_ITEM_MS);
       }
     } catch {
-      setPetLoadFailed(true);
+      if (!clock.isDisposed()) setPetLoadFailed(true);
     } finally {
-      setIsLoadingPets(false);
+      if (!clock.isDisposed()) setIsLoadingPets(false);
     }
   }, [
-    clearTimers,
-    memoryN,
-    mode,
     persistedState,
+    clearTimers,
+    mode,
+    startGame,
     petItems,
     preloadImage,
-    persistRunState,
+    memoryN,
+    clock,
     schedule,
-    startGame,
     startPlaying,
+    persistRunState,
   ]);
 
   useEffect(() => {
@@ -618,7 +627,7 @@ export default function MemoryChallenge() {
     const finalScore = scoreRef.current;
     const rewardDifficulty = getRewardDifficulty(selectedN);
     const rewardPolicy = getRewardPolicy(selectedMode, selectedN);
-    const durationSeconds = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000));
+    const durationSeconds = Math.max(1, Math.round((clock.now() - startedAtRef.current) / 1000));
     const settlementInput = {
       gameId: "memory-challenge",
       score: finalScore,
@@ -649,20 +658,20 @@ export default function MemoryChallenge() {
     void Taro.redirectTo({
       url: `/pages/memory-challenge/result?runId=${encodeURIComponent(runId)}`,
     });
-  }, [clearTimers, round, runId, updateHighScore]);
+  }, [clearTimers, clock, round, runId, updateHighScore]);
 
   const handleRouteBack = useCallback(() => {
     if (!runId || !routeRun || routeRun.status !== "active") return;
     abandonMemoryChallengeRun(runId, {
       gameId: "memory-challenge",
       score: 0,
-      durationSeconds: Math.max(1, Math.round((Date.now() - routeRun.payload.startedAt) / 1_000)),
+      durationSeconds: Math.max(1, Math.round((clock.now() - routeRun.payload.startedAt) / 1_000)),
       mode: `${routeRun.payload.mode}-${routeRun.payload.n}back`,
       difficulty: routeRun.payload.difficulty,
       outcome: "interrupted",
       rewardPolicy: getRewardPolicy(routeRun.payload.mode, routeRun.payload.n),
     });
-  }, [routeRun, runId]);
+  }, [clock, routeRun, runId]);
   useUnload(handleRouteBack);
 
   const nextRound = useCallback(() => {
@@ -674,7 +683,7 @@ export default function MemoryChallenge() {
     if (!target) return;
 
     historyRef.current = nextHistory;
-    answerStartedAtRef.current = Date.now();
+    answerStartedAtRef.current = clock.now();
     const nextOptions = buildOptions(selectedMode, target, nextHistory);
     const nextRoundNumber = round + 1;
     setCurrentItem(nextItem);
@@ -698,33 +707,33 @@ export default function MemoryChallenge() {
       selectedId: null,
       feedback: "none",
     });
-  }, [buildOptions, persistRunState, round]);
+  }, [buildOptions, clock, persistRunState, round]);
 
   useEffect(() => {
     if (!restoredTransientRef.current || gameState !== "playing" || feedback === "none") {
       return undefined;
     }
     restoredTransientRef.current = false;
-    const timeout = setTimeout(() => {
+    const timeout = clock.schedule(() => {
       if (feedback === "wrong") {
         handleGameOver();
       } else {
         nextRound();
       }
     }, FEEDBACK_MS);
-    return () => clearTimeout(timeout);
-  }, [feedback, gameState, handleGameOver, nextRound]);
+    return () => clock.cancel(timeout);
+  }, [clock, feedback, gameState, handleGameOver, nextRound]);
 
   useEffect(() => {
     if ((mode === "pet" && !petItems.length) || gameState !== "playing" || feedback !== "none") {
       if (timerRef.current) {
-        clearInterval(timerRef.current);
+        clock.cancel(timerRef.current);
         timerRef.current = null;
       }
       return;
     }
 
-    timerRef.current = setInterval(() => {
+    timerRef.current = clock.repeat(() => {
       setTimeLeft((current) => {
         if (current <= 0.1) {
           handleGameOver();
@@ -736,11 +745,11 @@ export default function MemoryChallenge() {
 
     return () => {
       if (timerRef.current) {
-        clearInterval(timerRef.current);
+        clock.cancel(timerRef.current);
         timerRef.current = null;
       }
     };
-  }, [feedback, gameState, handleGameOver, mode, petItems]);
+  }, [clock, feedback, gameState, handleGameOver, mode, petItems]);
 
   const handleSelect = useCallback(
     (id: string) => {

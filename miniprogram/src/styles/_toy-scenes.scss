@@ -72,11 +72,15 @@ $ink: #142947;
     content: "🔥 ";
   }
 }
+.tents-camp-page.training-play,
+.farm-count-page.training-play .farm-play {
+  --scene-meadow: #{$meadow4};
+}
 .tents-camp-page.training-play {
   position: relative;
   background:
     linear-gradient(#abe2fc, #e5f7ff 19%, #bee584 38%, #cee980 74%, transparent 92%),
-    $meadow4 center/100% 100%;
+    var(--scene-meadow) center/100% 100%;
   &:after {
     content: "";
     position: absolute;
@@ -362,7 +366,7 @@ $ink: #142947;
   }
 }
 .farm-count-page.training-play .farm-play {
-  background: $meadow4 center/100% 100%;
+  background: var(--scene-meadow) center/100% 100%;
   .farm-scene {
     background: none;
     border: none;

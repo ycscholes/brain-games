@@ -1,6 +1,7 @@
 import { Input, View, Text } from "@tarojs/components";
 import Taro, { useDidShow } from "@tarojs/taro";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useGameClock } from "../../hooks/useGameClock";
 import { readPetData, syncPetData } from "../../utils/petStorage";
 import { useUserDataChange } from "../../services/user-data/hooks/useUserDataChange";
 import { initializeCloudSync } from "../../services/user-data/sync/userDataSyncService";
@@ -29,6 +30,7 @@ import PetSprite from "../pet/components/PetSprite";
 import type { PetSpriteMood } from "../../domain/pet/sprite";
 import OfficialAccountPublishFeed from "../../components/stickers/OfficialAccountPublishFeed";
 import { GameList } from "../../components/GameList";
+import "./textures.scss";
 import "./index.scss";
 
 interface DashboardView {
@@ -101,6 +103,7 @@ function ensureHomeAssetsPreloaded() {
 }
 
 export default function Index() {
+  const clock = useGameClock();
   usePageShare("pages/index/index");
   useAmbientMusic(true);
 
@@ -122,7 +125,7 @@ export default function Index() {
   const [homePetMotion, setHomePetMotion] = useState<PetSpriteMood>("idle");
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const homePetMotionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const homePetMotionTimerRef = useRef<number | null>(null);
 
   const navigateTo = (url: string) => {
     playTap();
@@ -204,7 +207,7 @@ export default function Index() {
 
   useEffect(() => {
     if (homePetMotionTimerRef.current) {
-      clearTimeout(homePetMotionTimerRef.current);
+      clock.cancel(homePetMotionTimerRef.current);
       homePetMotionTimerRef.current = null;
     }
 
@@ -214,22 +217,22 @@ export default function Index() {
       return undefined;
     }
 
-    const intervalId = setInterval(() => {
+    const intervalId = clock.repeat(() => {
       setHomePetMotion("cuddle");
-      homePetMotionTimerRef.current = setTimeout(() => {
+      homePetMotionTimerRef.current = clock.schedule(() => {
         setHomePetMotion("idle");
         homePetMotionTimerRef.current = null;
       }, 900);
     }, 8000);
 
     return () => {
-      clearInterval(intervalId);
+      clock.cancel(intervalId);
       if (homePetMotionTimerRef.current) {
-        clearTimeout(homePetMotionTimerRef.current);
+        clock.cancel(homePetMotionTimerRef.current);
         homePetMotionTimerRef.current = null;
       }
     };
-  }, [activePetId, activePetStatus]);
+  }, [activePetId, activePetStatus, clock]);
 
   const petHungerPercent = activePet
     ? Math.max(0, Math.min(100, Math.round((activePet.hunger / MAX_HUNGER) * 100)))

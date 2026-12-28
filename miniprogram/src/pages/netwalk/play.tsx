@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { useGameClock } from "../../hooks/useGameClock";
 import { usePlayObservation } from "../../utils/usePlayObservation";
 import { nextPuzzles } from "../../utils/localPuzzleDeck";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
@@ -42,13 +43,14 @@ function readBestScore(difficulty: TrainingDifficulty) {
 }
 
 export default function Netwalk() {
+  const clock = useGameClock();
   usePageShare("pages/netwalk/index");
   const gauntletPreset = readGameGauntletModePreset();
   const runId =
     typeof getCurrentInstance().router?.params?.runId === "string"
       ? (getCurrentInstance().router?.params?.runId ?? "")
       : "";
-  const routeRun = readNetwalkRun(runId);
+  const routeRun = useMemo(() => readNetwalkRun(runId), [runId]);
   usePlayObservation(routeRun);
   const allowSettledRef = useRef(false);
 
@@ -101,11 +103,11 @@ export default function Netwalk() {
 
   useEffect(() => {
     if (phase !== "playing") return undefined;
-    const timer = setInterval(() => {
-      setElapsedSeconds(Math.max(1, Math.floor((Date.now() - startedAtRef.current) / 1000)));
+    const timer = clock.repeat(() => {
+      setElapsedSeconds(Math.max(1, Math.floor((clock.now() - startedAtRef.current) / 1000)));
     }, 1000);
-    return () => clearInterval(timer);
-  }, [phase]);
+    return () => clock.cancel(timer);
+  }, [clock, phase]);
 
   const finishGame = useCallback(
     (nextState: NetwalkState, nextHintCount: number) => {
@@ -117,7 +119,7 @@ export default function Netwalk() {
         Taro.setStorageSync(PERFECT_KEY, [...perfect]);
       }
       playComplete();
-      const durationSeconds = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000));
+      const durationSeconds = Math.max(1, Math.round((clock.now() - startedAtRef.current) / 1000));
       const nextScore = scoreNetwalkGame({
         difficulty,
         elapsedSeconds: durationSeconds,
@@ -157,7 +159,7 @@ export default function Netwalk() {
       setElapsedSeconds(durationSeconds);
       void Taro.redirectTo({ url: `/pages/netwalk/result?runId=${encodeURIComponent(runId)}` });
     },
-    [difficulty, puzzle, runId],
+    [clock, difficulty, puzzle, runId],
   );
 
   const startGame = useCallback(() => {
@@ -170,14 +172,14 @@ export default function Netwalk() {
     );
     const nextNetworkState = createNetwalkState(nextPuzzle);
     completedRef.current = false;
-    startedAtRef.current = Date.now();
+    startedAtRef.current = clock.now();
     setPuzzle(nextPuzzle);
     setNetworkState(nextNetworkState);
     setHintCount(0);
     setElapsedSeconds(0);
     setFeedback("对齐相邻接口，让所有线路亮起绿光。");
     persistRunState(nextPuzzle, nextNetworkState, 0, 0, "对齐相邻接口，让所有线路亮起绿光。");
-  }, [difficulty, persistRunState]);
+  }, [clock, difficulty, persistRunState]);
 
   const restoreGame = useCallback(() => {
     if (!persistedState) {
@@ -192,11 +194,11 @@ export default function Netwalk() {
     setElapsedSeconds(
       Math.max(
         persistedState.elapsedSeconds,
-        Math.floor((Date.now() - persistedState.clockStartedAt) / 1000),
+        Math.floor((clock.now() - persistedState.clockStartedAt) / 1000),
       ),
     );
     setFeedback(persistedState.feedback);
-  }, [persistedState, startGame]);
+  }, [clock, persistedState, startGame]);
 
   useEffect(() => {
     if (!routeRun || routeRun.status !== "active" || autoStartedRef.current) return;
@@ -208,7 +210,7 @@ export default function Netwalk() {
     if (!runId || !routeRun || routeRun.status !== "active") return;
     const durationSeconds = Math.max(
       1,
-      Math.round((Date.now() - routeRun.payload.startedAt) / 1_000),
+      Math.round((clock.now() - routeRun.payload.startedAt) / 1_000),
     );
     abandonNetwalkRun(runId, {
       gameId: "netwalk",
@@ -217,7 +219,7 @@ export default function Netwalk() {
       difficulty: routeRun.payload.difficulty,
       outcome: "interrupted",
     });
-  }, [routeRun, runId]);
+  }, [clock, routeRun, runId]);
   useUnload(handleRouteBack);
 
   const rotateTile = useCallback(
@@ -234,7 +236,7 @@ export default function Netwalk() {
       const nextHintCount = hintCount + (fromHint ? 1 : 0);
       const nextElapsedSeconds = Math.max(
         1,
-        Math.floor((Date.now() - startedAtRef.current) / 1000),
+        Math.floor((clock.now() - startedAtRef.current) / 1000),
       );
       if (isNetwalkSolved(puzzle, nextState)) {
         persistRunState(
@@ -259,7 +261,7 @@ export default function Netwalk() {
       setFeedback(nextFeedback);
       persistRunState(puzzle, nextState, hintCount, nextElapsedSeconds, nextFeedback);
     },
-    [challenge, finishGame, hintCount, networkState, persistRunState, phase, puzzle],
+    [challenge, clock, finishGame, hintCount, networkState, persistRunState, puzzle],
   );
 
   const useHint = () => {

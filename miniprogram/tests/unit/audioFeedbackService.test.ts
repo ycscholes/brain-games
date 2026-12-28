@@ -81,6 +81,25 @@ describe("audioFeedbackService", () => {
     jest.useRealTimers();
   });
 
+  test("backgrounding releases contexts and invalidates pending playback even after resume", async () => {
+    const audio = await import("../../src/services/audio/audioFeedbackService");
+    await audio.startAmbient();
+    audio.playCorrect();
+    await flushPromises();
+    expect(mockContexts).toHaveLength(2);
+    audio.playWrong();
+    audio.suspendAudio();
+    audio.playComplete();
+    audio.resumeAudio();
+    await flushPromises();
+    expect(mockContexts).toHaveLength(2);
+    mockContexts.forEach((ctx) => expect(ctx.destroy).toHaveBeenCalledTimes(1));
+    audio.playCorrect();
+    await flushPromises();
+    expect(mockContexts).toHaveLength(3);
+    expect(mockContexts[2].play).toHaveBeenCalledTimes(1);
+  });
+
   test("retries a failed cue only once and remembers the working URL", async () => {
     const { playCorrect } = await import("../../src/services/audio/audioFeedbackService");
     playCorrect();

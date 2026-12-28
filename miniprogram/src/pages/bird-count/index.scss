@@ -615,3 +615,12 @@ $page: #f7fee7;
   from { transform:rotate(-2deg); }
   to { transform:translateY(-5%) rotate(2deg); }
 }
+
+.farm-count-page.training-play.farm-paused {
+  .scroll-world,
+  .moving-yard-pet,
+  .farm-runner,
+  .farm-play .watch-time {
+    animation-play-state: paused;
+  }
+}

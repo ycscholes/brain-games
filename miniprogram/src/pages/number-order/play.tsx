@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { useGameClock } from "../../hooks/useGameClock";
 import { usePlayObservation } from "../../utils/usePlayObservation";
 import { addMistake } from "../../domain/training/review";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
@@ -34,6 +35,7 @@ const FEEDBACK_MS = 1500;
 const PLAYBACK_END_PAUSE_MS = 260;
 
 export default function NumberOrderPlay() {
+  const clock = useGameClock();
   usePageShare("pages/number-order/index");
   const runId =
     typeof getCurrentInstance().router?.params?.runId === "string"
@@ -43,7 +45,7 @@ export default function NumberOrderPlay() {
   usePlayObservation(run);
   const routeRun = run;
   const runRef = useRef(run);
-  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const timersRef = useRef<number[]>([]);
   const initializedRef = useRef(false);
   const finishedRef = useRef(false);
   const allowSettledRef = useRef(false);
@@ -60,12 +62,15 @@ export default function NumberOrderPlay() {
   }, [routeRun, runId]);
 
   const clearTimers = useCallback(() => {
-    timersRef.current.forEach((timer) => clearTimeout(timer));
+    timersRef.current.forEach((timer) => clock.cancel(timer));
     timersRef.current = [];
-  }, []);
-  const schedule = useCallback((callback: () => void, delay: number) => {
-    timersRef.current.push(setTimeout(callback, delay));
-  }, []);
+  }, [clock]);
+  const schedule = useCallback(
+    (callback: () => void, delay: number) => {
+      timersRef.current.push(clock.schedule(callback, delay));
+    },
+    [clock],
+  );
   const persist = useCallback(
     (patch: Partial<NumberOrderRunPayload>) => {
       const current = runRef.current;
@@ -106,7 +111,7 @@ export default function NumberOrderPlay() {
       clearTimers();
       const best =
         Number(Taro.getStorageSync(`${STORAGE_KEY_PREFIX}_${finalState.difficulty}`) || 0) || 0;
-      const durationSeconds = Math.max(1, Math.round((Date.now() - finalState.startedAt) / 1000));
+      const durationSeconds = Math.max(1, Math.round((clock.now() - finalState.startedAt) / 1000));
       const result = {
         score: finalState.score,
         best: Math.max(best, finalState.score),
@@ -133,7 +138,7 @@ export default function NumberOrderPlay() {
         url: `/pages/number-order/result?runId=${encodeURIComponent(runId)}`,
       });
     },
-    [clearTimers, runId],
+    [clearTimers, clock, runId],
   );
 
   const settleQuestionRef = useRef<(nextTappedIds: string[]) => void>(() => undefined);
@@ -187,7 +192,10 @@ export default function NumberOrderPlay() {
         correctQuestions: current.payload.correctQuestions + (result.allCorrect ? 1 : 0),
         activeEchoIndex: -1,
         phase: "feedback",
-        longestCorrect: Math.max(current.payload.longestCorrect ?? 0, result.allCorrect ? question.answerIds.length : 0),
+        longestCorrect: Math.max(
+          current.payload.longestCorrect ?? 0,
+          result.allCorrect ? question.answerIds.length : 0,
+        ),
         review: result.allCorrect
           ? current.payload.review
           : addMistake(current.payload.review, {
@@ -249,11 +257,11 @@ export default function NumberOrderPlay() {
     abandonNumberOrderRun(runId, {
       gameId: "number-order",
       score: 0,
-      durationSeconds: Math.max(1, Math.round((Date.now() - current.payload.startedAt) / 1000)),
+      durationSeconds: Math.max(1, Math.round((clock.now() - current.payload.startedAt) / 1000)),
       difficulty: current.payload.difficulty,
       outcome: "interrupted",
     });
-  }, [clearTimers, runId]);
+  }, [clearTimers, clock, runId]);
   useUnload(backToStart);
 
   const renderRouteSegment = (

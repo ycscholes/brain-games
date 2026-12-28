@@ -194,7 +194,7 @@ export function applyFlipLightsTool(runId: string, tool: "undo" | "reset" | "hin
   });
 }
 
-export function pressFlipLightsSwitch(runId: string, cell: number) {
+export function pressFlipLightsSwitch(runId: string, cell: number, now = Date.now()) {
   const run = readFlipLightsRun(runId);
   if (
     !run ||
@@ -239,7 +239,7 @@ export function pressFlipLightsSwitch(runId: string, cell: number) {
     mode: level.mode,
     score,
     outcome: "completed",
-    durationSeconds: elapsedSeconds(run.payload.startedAt),
+    durationSeconds: elapsedSeconds(run.payload.startedAt, now),
   });
   const progress = readFlipLightsProgress();
   if (level.number > progress[level.tierIndex]) {
@@ -259,11 +259,11 @@ export function pressFlipLightsSwitch(runId: string, cell: number) {
   return { ...(completed ?? settled), payload };
 }
 
-function elapsedSeconds(startedAt: number) {
-  return Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+function elapsedSeconds(startedAt: number, now: number) {
+  return Math.max(1, Math.round((now - startedAt) / 1000));
 }
 
-export function abandonFlipLightsRun(runId: string) {
+export function abandonFlipLightsRun(runId: string, now = Date.now()) {
   const run = readFlipLightsRun(runId);
   if (!run || !abandonGameRun<StoredRunPayload>(GAME_ID, runId)) return;
   const level = getFlipLightsRunLevel(run.payload);
@@ -274,6 +274,6 @@ export function abandonFlipLightsRun(runId: string) {
     mode: level.mode,
     score: 0,
     outcome: "interrupted",
-    durationSeconds: elapsedSeconds(run.payload.startedAt),
+    durationSeconds: elapsedSeconds(run.payload.startedAt, now),
   });
 }

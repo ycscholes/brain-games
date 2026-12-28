@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { View, Text } from "@tarojs/components";
 import Taro, { getCurrentInstance, useDidShow, useLoad, useUnload } from "@tarojs/taro";
+import { useGameClock } from "../../hooks/useGameClock";
 import { usePlayObservation } from "../../utils/usePlayObservation";
 import {
   MASTERY_KEY,
@@ -60,6 +61,7 @@ function tokenToText(token: Token) {
 }
 
 export default function TwentyFour() {
+  const clock = useGameClock();
   usePageShare("pages/twenty-four/index");
   const runId =
     typeof getCurrentInstance().router?.params?.runId === "string"
@@ -71,9 +73,9 @@ export default function TwentyFour() {
   const pool = pack === "review" ? pending : packs[Number(pack)];
   const fractions = practice && getCurrentInstance().router?.params?.pack === "fractions";
   const recent = useRef<string[]>([]);
-  const routeRun = readTwentyFourRun(runId);
+  const routeRun = useMemo(() => readTwentyFourRun(runId), [runId]);
   usePlayObservation(routeRun);
-  const advancing = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const advancing = useRef<number | null>(null);
   const allowSettledRef = useRef(false);
 
   useEffect(() => {
@@ -105,7 +107,7 @@ export default function TwentyFour() {
   );
   const [hintUsed, setHintUsed] = useState(() => persistedState?.hintUsed ?? false);
 
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const timerRef = useRef<number | null>(null);
   const scoreRef = useRef(persistedState?.score ?? 0);
   const solvedCountRef = useRef(persistedState?.solvedCount ?? 0);
   const startedAtRef = useRef(persistedState?.clockStartedAt ?? routeRun?.payload.startedAt ?? 0);
@@ -148,10 +150,10 @@ export default function TwentyFour() {
 
   const clearTimer = useCallback(() => {
     if (timerRef.current) {
-      clearInterval(timerRef.current);
+      clock.cancel(timerRef.current);
       timerRef.current = null;
     }
-  }, []);
+  }, [clock]);
 
   const refreshBest = useCallback(() => {
     const value = Number(
@@ -176,9 +178,9 @@ export default function TwentyFour() {
   useEffect(() => {
     return () => {
       clearTimer();
-      if (advancing.current) clearTimeout(advancing.current);
+      if (advancing.current) clock.cancel(advancing.current);
     };
-  }, [clearTimer]);
+  }, [clearTimer, clock]);
 
   const finishGame = useCallback(() => {
     clearTimer();
@@ -221,20 +223,20 @@ export default function TwentyFour() {
   // Token edits must not restart the countdown.
   useEffect(() => {
     if (practice || phase !== "playing" || !runId || allowSettledRef.current) return;
-    timerRef.current = setInterval(() => {
-      const remaining = GAME_SECONDS - Math.floor((Date.now() - startedAtRef.current) / 1000);
+    timerRef.current = clock.repeat(() => {
+      const remaining = GAME_SECONDS - Math.floor((clock.now() - startedAtRef.current) / 1000);
       setTimeLeft(Math.max(0, remaining));
       if (remaining <= 0) {
-        if (advancing.current) clearTimeout(advancing.current);
+        if (advancing.current) clock.cancel(advancing.current);
         finishGame();
       }
-    }, 250);
+    }, 1000);
     return clearTimer;
-  }, [clearTimer, finishGame, phase, practice, runId]);
+  }, [clearTimer, clock, finishGame, phase, practice, runId]);
 
   const startGame = useCallback(() => {
     playTap();
-    startedAtRef.current = Date.now();
+    startedAtRef.current = clock.now();
     scoreRef.current = 0;
     solvedCountRef.current = 0;
     const nextRound = generateRound();
@@ -246,7 +248,7 @@ export default function TwentyFour() {
     setFeedback("用四张牌和运算符凑出 24");
     setHintUsed(false);
     persistRunState(nextRound, [], 0, 0, GAME_SECONDS, false, "用四张牌和运算符凑出 24");
-  }, [persistRunState]);
+  }, [clock, persistRunState]);
 
   const restoreGame = useCallback(() => {
     if (!persistedState) {
@@ -267,11 +269,11 @@ export default function TwentyFour() {
         0,
         Math.min(
           persistedState.timeLeft,
-          GAME_SECONDS - Math.floor((Date.now() - persistedState.clockStartedAt) / 1000),
+          GAME_SECONDS - Math.floor((clock.now() - persistedState.clockStartedAt) / 1000),
         ),
       ),
     );
-  }, [persistedState, startGame]);
+  }, [clock, persistedState, startGame]);
 
   useEffect(() => {
     if (!routeRun || routeRun.status !== "active" || autoStartedRef.current) return;
@@ -284,12 +286,12 @@ export default function TwentyFour() {
     abandonTwentyFourRun(runId, {
       gameId: "twenty-four",
       score: 0,
-      durationSeconds: Math.max(1, Math.round((Date.now() - routeRun.payload.startedAt) / 1_000)),
+      durationSeconds: Math.max(1, Math.round((clock.now() - routeRun.payload.startedAt) / 1_000)),
       mode: `${GAME_SECONDS}s`,
       difficulty: routeRun.payload.difficulty,
       outcome: "interrupted",
     });
-  }, [routeRun, runId]);
+  }, [clock, routeRun, runId]);
   useUnload(handleRouteBack);
 
   function track(done = false) {
@@ -300,7 +302,7 @@ export default function TwentyFour() {
     setPending(list);
   }
   const nextRound = () => {
-    if (advancing.current) clearTimeout(advancing.current);
+    if (advancing.current) clock.cancel(advancing.current);
     advancing.current = null;
     recent.current = [handKey(round), ...recent.current.slice(0, 3)];
     const remaining = pack === "review" ? readPending(Taro.getStorageSync(REVIEW_KEY)) : pool;
@@ -447,7 +449,7 @@ export default function TwentyFour() {
   const submitExpression = () => {
     if (
       advancing.current ||
-      (!practice && Date.now() - startedAtRef.current >= GAME_SECONDS * 1000)
+      (!practice && clock.now() - startedAtRef.current >= GAME_SECONDS * 1000)
     )
       return;
     playTap();
@@ -494,7 +496,7 @@ export default function TwentyFour() {
       if (practice) {
         setSolvedCount((count) => count + 1);
         setFeedback("答对了，准备下一题");
-        advancing.current = setTimeout(nextRound, 650);
+        advancing.current = clock.schedule(nextRound, 650);
         return;
       }
       const roundPoints = getPointsForAttempt(solvedCountRef.current, isCorrect, hintUsed);
@@ -531,7 +533,7 @@ export default function TwentyFour() {
           nextFeedback,
         );
       }
-      advancing.current = setTimeout(nextRound, 450);
+      advancing.current = clock.schedule(nextRound, 450);
       return;
     }
 

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro, { getCurrentInstance } from "@tarojs/taro";
+import { useGameClock } from "../../hooks/useGameClock";
 import { TrainingResult } from "../../components/TrainingSurface";
 import StickerShareButton from "../../components/stickers/StickerShareButton";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
@@ -16,6 +17,7 @@ import {
 import { createMultipleObjectTrackingRun, readMultipleObjectTrackingRun } from "./run";
 
 export default function MultipleObjectTrackingResult() {
+  const clock = useGameClock();
   usePageShare("pages/multiple-object-tracking/index");
   const runId = getCurrentInstance().router?.params?.runId ?? "";
   const [run] = useState(() => readMultipleObjectTrackingRun(runId));
@@ -31,16 +33,16 @@ export default function MultipleObjectTrackingResult() {
   const duration = TRACKING_DURATION[run?.payload.difficulty ?? "normal"];
   useEffect(() => {
     if (!playing) return;
-    const start = Date.now();
+    const start = clock.now();
     const offset = elapsed ?? 0;
-    const timer = setInterval(() => {
-      const time = Math.min(duration, offset + (Date.now() - start) / 2);
+    const timer = clock.repeat(() => {
+      const time = Math.min(duration, offset + (clock.now() - start) / 2);
       if (time >= duration) {
         setPlaying(false);
         setElapsed(null);
       } else setElapsed(time);
     }, 40);
-    return () => clearInterval(timer);
+    return () => clock.cancel(timer);
     // Capture the offset only when playback starts or resumes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing, duration]);

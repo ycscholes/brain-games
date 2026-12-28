@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useDidShow, useUnload } from "@tarojs/taro";
+import { useGameClock } from "../../hooks/useGameClock";
 import { usePlayObservation } from "../../utils/usePlayObservation";
 import { loadImagePath } from "../../utils/publicImage";
 import { addMistake } from "../../domain/training/review";
@@ -47,7 +48,6 @@ import {
   type HeadCountQuestionResult,
   type HeadCountSpeedDifficulty,
 } from "../head-count/gameLogic";
-import { useTimerQueue } from "./useTimerQueue";
 import {
   abandonBirdCountRun,
   readBirdCountRun,
@@ -127,12 +127,6 @@ async function resolveDisplayPetSpriteUrl(item: PetDisplayItem, mood: PetSpriteM
     : resolvePetSpriteUrl(item.skin, mood);
 }
 
-function waitForMs(ms: number) {
-  return new Promise<void>((resolve) => {
-    setTimeout(resolve, ms);
-  });
-}
-
 async function preloadSpeedQuestionImages(
   questions: BirdCountQuestion[],
   petDisplayPool: PetDisplayItem[],
@@ -179,6 +173,8 @@ async function preloadSpeedQuestionImages(
 }
 
 export default function FarmCount() {
+  const [paused, setPaused] = useState(false);
+  const clock = useGameClock(setPaused);
   usePageShare("pages/bird-count/index");
   const gauntletPreset = readGameGauntletModePreset();
   const isGauntletPreset = gauntletPreset !== null;
@@ -190,7 +186,7 @@ export default function FarmCount() {
     typeof getCurrentInstance().router?.params?.runId === "string"
       ? (getCurrentInstance().router?.params?.runId ?? "")
       : "";
-  const routeRun = readBirdCountRun(runId);
+  const routeRun = useMemo(() => readBirdCountRun(runId), [runId]);
   usePlayObservation(routeRun);
   const allowSettledRef = useRef(false);
 
@@ -243,7 +239,7 @@ export default function FarmCount() {
   );
   const [loadProgress, setLoadProgress] = useState({ loaded: 0, total: 0 });
 
-  const { clear: clearTimers, schedule } = useTimerQueue();
+  const { clear: clearTimers, schedule } = clock;
   const startedAtRef = useRef(persistedState?.clockStartedAt ?? routeRun?.payload.startedAt ?? 0);
   const answerStartedAtRef = useRef(persistedState?.answerStartedAt ?? 0);
   const scoreRef = useRef(persistedState?.score ?? 0);
@@ -355,7 +351,7 @@ export default function FarmCount() {
       clearTimers();
       playComplete();
 
-      const durationSeconds = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000));
+      const durationSeconds = Math.max(1, Math.round((clock.now() - startedAtRef.current) / 1000));
       const settlementInput = {
         gameId: "bird-count",
         score: finalScore,
@@ -389,7 +385,7 @@ export default function FarmCount() {
         url: `/pages/bird-count/result?runId=${encodeURIComponent(runId)}`,
       });
     },
-    [best, clearTimers, difficulty, runId],
+    [best, clearTimers, clock, difficulty, runId],
   );
 
   const finishYardGame = useCallback(
@@ -402,7 +398,7 @@ export default function FarmCount() {
       clearTimers();
       playComplete();
 
-      const durationSeconds = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000));
+      const durationSeconds = Math.max(1, Math.round((clock.now() - startedAtRef.current) / 1000));
       const nextRewardDifficulty = getHeadCountRewardDifficulty(yardDifficulty, speedDifficulty);
       const settlementInput = {
         gameId: isGauntletPreset ? "bird-count" : "head-count",
@@ -437,7 +433,7 @@ export default function FarmCount() {
         url: `/pages/bird-count/result?runId=${encodeURIComponent(runId)}`,
       });
     },
-    [best, clearTimers, isGauntletPreset, runId, speedDifficulty, yardDifficulty],
+    [best, clearTimers, clock, isGauntletPreset, runId, speedDifficulty, yardDifficulty],
   );
 
   const beginSpeedQuestion = useCallback(
@@ -483,7 +479,7 @@ export default function FarmCount() {
           lastYardResult: null,
         });
         schedule(() => {
-          answerStartedAtRef.current = Date.now();
+          answerStartedAtRef.current = clock.now();
           setPhase("answering");
           persistRunState({
             speedQuestions: nextQuestions,
@@ -503,7 +499,7 @@ export default function FarmCount() {
         }, question?.revealMs ?? 1000);
       }, READY_MS);
     },
-    [clearTimers, persistRunState, schedule, speedQuestions],
+    [clearTimers, clock, persistRunState, schedule, speedQuestions],
   );
 
   const beginYardQuestion = useCallback(
@@ -574,7 +570,7 @@ export default function FarmCount() {
 
         schedule(
           () => {
-            answerStartedAtRef.current = Date.now();
+            answerStartedAtRef.current = clock.now();
             setEventIndex(-1);
             setPhase("answering");
             persistRunState({
@@ -597,7 +593,7 @@ export default function FarmCount() {
         );
       }, READY_MS);
     },
-    [clearTimers, persistRunState, schedule, yardQuestions],
+    [clearTimers, clock, persistRunState, schedule, yardQuestions],
   );
 
   const startSpeedGame = useCallback(
@@ -638,21 +634,29 @@ export default function FarmCount() {
 
       await Promise.all([
         preloadSpeedQuestionImages(nextQuestions, currentPetDisplayPool, (loaded, total) => {
-          if (preloadRunIdRef.current === preloadRunId) {
+          if (!clock.isDisposed() && preloadRunIdRef.current === preloadRunId) {
             setLoadProgress({ loaded, total });
           }
         }),
-        waitForMs(SPEED_LOADING_MIN_MS),
+        new Promise<void>((resolve) => clock.schedule(resolve, SPEED_LOADING_MIN_MS)),
       ]);
 
-      if (preloadRunIdRef.current !== preloadRunId) {
+      if (clock.isDisposed() || preloadRunIdRef.current !== preloadRunId) {
         return;
       }
 
-      startedAtRef.current = Date.now();
+      startedAtRef.current = clock.now();
       beginSpeedQuestion(0, nextQuestions);
     },
-    [beginSpeedQuestion, clearTimers, difficulty, persistRunState, petDisplayPool, resetRoundState],
+    [
+      beginSpeedQuestion,
+      clearTimers,
+      clock,
+      difficulty,
+      persistRunState,
+      petDisplayPool,
+      resetRoundState,
+    ],
   );
 
   const cats = routeRun?.payload.cats;
@@ -666,18 +670,19 @@ export default function FarmCount() {
     const nextQuestions = cats ? session.map(catsOnly) : session;
     resetRoundState();
     finishedRef.current = false;
-    startedAtRef.current = Date.now();
+    startedAtRef.current = clock.now();
     setYardQuestions(nextQuestions);
     setSpeedQuestions([]);
     beginYardQuestion(0, nextQuestions);
   }, [
-    beginYardQuestion,
     clearTimers,
-    cats,
     peak,
-    resetRoundState,
-    speedDifficulty,
     yardDifficulty,
+    speedDifficulty,
+    cats,
+    resetRoundState,
+    clock,
+    beginYardQuestion,
   ]);
 
   const startGame = useCallback(() => {
@@ -780,12 +785,12 @@ export default function FarmCount() {
     abandonBirdCountRun(runId, {
       gameId: "bird-count",
       score: 0,
-      durationSeconds: Math.max(1, Math.round((Date.now() - routeRun.payload.startedAt) / 1_000)),
+      durationSeconds: Math.max(1, Math.round((clock.now() - routeRun.payload.startedAt) / 1_000)),
       mode: routeRun.payload.mode,
       difficulty: routeRun.payload.difficulty,
       outcome: "interrupted",
     });
-  }, [routeRun, runId]);
+  }, [clock, routeRun, runId]);
   useUnload(handleRouteBack);
 
   const advanceAfterSpeedQuestion = useCallback(
@@ -808,7 +813,7 @@ export default function FarmCount() {
     const result = scoreBirdCountQuestion({
       selectedAnswer: answer,
       correctAnswer: speedQuestion.answer,
-      answerMs: Date.now() - answerStartedAtRef.current,
+      answerMs: clock.now() - answerStartedAtRef.current,
       currentCombo: combo,
     });
     playTap();
@@ -869,7 +874,7 @@ export default function FarmCount() {
     const result = scoreHeadCountQuestion({
       selectedAnswer: answer,
       correctAnswer: yardQuestion.answer,
-      answerMs: Date.now() - answerStartedAtRef.current,
+      answerMs: clock.now() - answerStartedAtRef.current,
       currentCombo: combo,
     });
     playTap();
@@ -944,7 +949,7 @@ export default function FarmCount() {
     : "宠物";
 
   return (
-    <View className="farm-count-page training-play">
+    <View className={`farm-count-page training-play${paused ? " farm-paused" : ""}`}>
       <FarmCountPlayArea
         mode={mode}
         phase={phase}

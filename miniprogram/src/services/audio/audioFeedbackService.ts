@@ -13,6 +13,8 @@ let ambientContext: AudioContext | null = null;
 let ambientRequested = false;
 let ambientRequestVersion = 0;
 let lastTapAt = 0;
+let suspended = false;
+let audioGeneration = 0;
 
 function getAudioUrl(assetId: AudioAssetId): Promise<string> {
   const cached = urlPromises.get(assetId);
@@ -28,7 +30,7 @@ function createContext(useWebAudioImplement: boolean, asset: AudioAssetId): Audi
   if (process.env.TARO_ENV !== "h5") context.obeyMuteSwitch = true;
   let retried = false;
   context.onError(() => {
-    if (retried) return;
+    if (retried || suspended) return;
     retried = true;
     const failedUrl = context.src;
     void resolveAudioAssetUrl(asset, { forceRefresh: true, failedUrl })
@@ -71,10 +73,11 @@ function getCueContext(cue: SoundCue): AudioContext {
 }
 
 async function playCue(cue: SoundCue): Promise<void> {
-  if (!readAppSettings().soundEnabled) return;
+  if (suspended || !readAppSettings().soundEnabled) return;
+  const generation = audioGeneration;
 
   const url = await getAudioUrl(cue);
-  if (!url || !readAppSettings().soundEnabled) return;
+  if (!url || generation !== audioGeneration || !readAppSettings().soundEnabled) return;
 
   try {
     const context = getCueContext(cue);
@@ -106,6 +109,7 @@ export function playComplete(): void {
 }
 
 export async function startAmbient(): Promise<void> {
+  if (suspended) return;
   ambientRequested = true;
   const requestVersion = ++ambientRequestVersion;
   if (!readAppSettings().musicEnabled) return;
@@ -148,12 +152,30 @@ export function applyAudioSettings(settings: Pick<AppSettings, "musicEnabled">):
   }
 }
 
-export function resetAudioFeedbackForTests(): void {
+export function suspendAudio(): void {
+  suspended = true;
+  audioGeneration++;
   stopAmbient();
-  ambientContext?.destroy();
+  const contexts = [...cueContexts.values()];
+  if (ambientContext) contexts.push(ambientContext);
   ambientContext = null;
-  cueContexts.forEach((context) => context.destroy());
   cueContexts.clear();
-  urlPromises.clear();
   lastTapAt = 0;
+  for (const context of contexts) {
+    try {
+      context.destroy();
+    } catch {
+      // A stale native context must not prevent cleanup of the others.
+    }
+  }
+}
+
+export function resumeAudio(): void {
+  suspended = false;
+}
+
+export function resetAudioFeedbackForTests(): void {
+  suspendAudio();
+  resumeAudio();
+  urlPromises.clear();
 }

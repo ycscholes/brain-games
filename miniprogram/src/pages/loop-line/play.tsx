@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { useGameClock } from "../../hooks/useGameClock";
 import { usePlayObservation } from "../../utils/usePlayObservation";
 import { nextPuzzles } from "../../utils/localPuzzleDeck";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
@@ -61,13 +62,14 @@ function buildBoardEdges(size: number) {
 }
 
 export default function LoopLinePage() {
+  const clock = useGameClock();
   usePageShare("pages/loop-line/index");
   const gauntletPreset = readGameGauntletModePreset();
   const runId =
     typeof getCurrentInstance().router?.params?.runId === "string"
       ? (getCurrentInstance().router?.params?.runId ?? "")
       : "";
-  const routeRun = readLoopLineRun(runId);
+  const routeRun = useMemo(() => readLoopLineRun(runId), [runId]);
   usePlayObservation(routeRun);
   const allowSettledRef = useRef(false);
 
@@ -121,22 +123,22 @@ export default function LoopLinePage() {
   );
   useEffect(() => {
     if (phase !== "playing") return undefined;
-    const timer = setInterval(() => {
+    const timer = clock.repeat(() => {
       const nextElapsedSeconds = Math.max(
         1,
-        Math.floor((Date.now() - startedAtRef.current) / 1000),
+        Math.floor((clock.now() - startedAtRef.current) / 1000),
       );
       setElapsedSeconds(nextElapsedSeconds);
     }, 1000);
-    return () => clearInterval(timer);
-  }, [phase]);
+    return () => clock.cancel(timer);
+  }, [clock, phase]);
 
   const finishGame = useCallback(
     (nextHintCount: number, nextBoardState = boardState) => {
       if (!puzzle || completedRef.current) return;
       completedRef.current = true;
       playComplete();
-      const durationSeconds = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000));
+      const durationSeconds = Math.max(1, Math.round((clock.now() - startedAtRef.current) / 1000));
       const nextScore = scoreLoopLineGame({
         difficulty,
         elapsedSeconds: durationSeconds,
@@ -174,13 +176,13 @@ export default function LoopLinePage() {
       setElapsedSeconds(durationSeconds);
       void Taro.redirectTo({ url: `/pages/loop-line/result?runId=${encodeURIComponent(runId)}` });
     },
-    [boardState, difficulty, puzzle, runId],
+    [boardState, clock, difficulty, puzzle, runId],
   );
 
   const startGame = useCallback(() => {
     playTap();
     completedRef.current = false;
-    startedAtRef.current = Date.now();
+    startedAtRef.current = clock.now();
     const nextPuzzle = createLoopLinePuzzle(
       difficulty,
       nextPuzzles("loop-line", difficulty, loopSize(difficulty))[0],
@@ -199,7 +201,7 @@ export default function LoopLinePage() {
       0,
       "每个数字表示它四周需要经过的线段数；所有线最后必须只组成一个闭环。",
     );
-  }, [difficulty, persistRunState]);
+  }, [clock, difficulty, persistRunState]);
 
   const restoreGame = useCallback(() => {
     if (!persistedState) {
@@ -214,12 +216,12 @@ export default function LoopLinePage() {
     setElapsedSeconds(
       Math.max(
         persistedState.elapsedSeconds,
-        Math.floor((Date.now() - persistedState.clockStartedAt) / 1000),
+        Math.floor((clock.now() - persistedState.clockStartedAt) / 1000),
       ),
     );
     setHintKey("");
     setFeedback(persistedState.feedback);
-  }, [persistedState, startGame]);
+  }, [clock, persistedState, startGame]);
 
   useEffect(() => {
     if (!routeRun || routeRun.status !== "active" || autoStartedRef.current) return;
@@ -231,7 +233,7 @@ export default function LoopLinePage() {
     if (!runId || !routeRun || routeRun.status !== "active") return;
     const durationSeconds = Math.max(
       1,
-      Math.round((Date.now() - routeRun.payload.startedAt) / 1_000),
+      Math.round((clock.now() - routeRun.payload.startedAt) / 1_000),
     );
     abandonLoopLineRun(runId, {
       gameId: "loop-line",
@@ -240,7 +242,7 @@ export default function LoopLinePage() {
       difficulty: routeRun.payload.difficulty,
       outcome: "interrupted",
     });
-  }, [routeRun, runId]);
+  }, [clock, routeRun, runId]);
   useUnload(handleRouteBack);
 
   const status = useMemo(
@@ -266,7 +268,7 @@ export default function LoopLinePage() {
     history.current = [...history.current.slice(-99), boardState];
     setBoardState(nextState);
     setHintKey("");
-    const nextElapsedSeconds = Math.max(1, Math.floor((Date.now() - startedAtRef.current) / 1000));
+    const nextElapsedSeconds = Math.max(1, Math.floor((clock.now() - startedAtRef.current) / 1000));
     if (nextStatus.solved) {
       persistRunState(puzzle, nextState, hintCount, nextElapsedSeconds, "路线已闭合，正在结算。 ");
       finishGame(hintCount, nextState);

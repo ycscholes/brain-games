@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { useGameClock } from "../../hooks/useGameClock";
 import { usePlayObservation } from "../../utils/usePlayObservation";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { useGameAtlas } from "../../hooks/useGameAtlas";
@@ -39,6 +40,7 @@ import "./index.scss";
 const STORAGE_KEY_PREFIX = "traffic_escape_best";
 
 export default function TrafficEscapePlay() {
+  const clock = useGameClock();
   usePageShare("pages/traffic-escape/index");
   const params = getCurrentInstance().router?.params ?? {};
   const runId = typeof params.runId === "string" ? params.runId : "";
@@ -59,17 +61,17 @@ export default function TrafficEscapePlay() {
 
   useEffect(() => {
     if (!runStartedAt || runStatus !== "active") return undefined;
-    const timer = setInterval(
-      () => setElapsedSeconds(Math.max(1, Math.floor((Date.now() - runStartedAt) / 1000))),
+    const timer = clock.repeat(
+      () => setElapsedSeconds(Math.max(1, Math.floor((clock.now() - runStartedAt) / 1000))),
       1_000,
     );
-    return () => clearInterval(timer);
-  }, [runStartedAt, runStatus]);
+    return () => clock.cancel(timer);
+  }, [clock, runStartedAt, runStatus]);
 
   const finishGame = useCallback(
     (nextRun: TrafficEscapeRun, nextHints: number) => {
       const { payload } = nextRun;
-      const durationSeconds = Math.max(1, Math.round((Date.now() - payload.startedAt) / 1_000));
+      const durationSeconds = Math.max(1, Math.round((clock.now() - payload.startedAt) / 1_000));
       const score = scoreTrafficEscapeGame({
         difficulty: payload.difficulty,
         elapsedSeconds: durationSeconds,
@@ -116,7 +118,7 @@ export default function TrafficEscapePlay() {
         url: `/pages/traffic-escape/result?runId=${encodeURIComponent(runId)}`,
       });
     },
-    [runId],
+    [clock, runId],
   );
 
   const applyMove = useCallback(
@@ -160,7 +162,7 @@ export default function TrafficEscapePlay() {
 
   const backToStart = useCallback(() => {
     if (!run || run.status !== "active") return;
-    const durationSeconds = Math.max(1, Math.round((Date.now() - run.payload.startedAt) / 1_000));
+    const durationSeconds = Math.max(1, Math.round((clock.now() - run.payload.startedAt) / 1_000));
     const settlement = abandonTrafficEscapeRun(runId, {
       gameId: "traffic-escape",
       score: 0,
@@ -170,7 +172,7 @@ export default function TrafficEscapePlay() {
     });
     if (!settlement || settlement.gauntletHandled) return;
     void Taro.navigateBack().catch(() => Taro.redirectTo({ url: "/pages/traffic-escape/index" }));
-  }, [run, runId]);
+  }, [clock, run, runId]);
 
   useUnload(backToStart);
 

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { View, Text } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { useGameClock } from "../../hooks/useGameClock";
 import { usePlayObservation } from "../../utils/usePlayObservation";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { MAX_POINTS_PER_SESSION, type TrainingDifficulty } from "../../utils/trainingStorage";
@@ -56,6 +57,7 @@ const OUTCOME_CONFIG: Record<
 };
 
 export default function RockPaperScissors() {
+  const clock = useGameClock();
   usePageShare("pages/rock-paper-scissors/index");
   const runId =
     typeof getCurrentInstance().router?.params?.runId === "string"
@@ -95,7 +97,7 @@ export default function RockPaperScissors() {
     () => persistedState?.selectedHand ?? null,
   );
 
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const timerRef = useRef<number | null>(null);
   const autoStartedRef = useRef(false);
   const startedAtRef = useRef(persistedState?.clockStartedAt ?? routeRun?.payload.startedAt ?? 0);
   const questionStartedAtRef = useRef(
@@ -173,7 +175,7 @@ export default function RockPaperScissors() {
     question.current = next;
     const randomHand = referenceHand(next);
     const randomOutcome = next.goal;
-    questionStartedAtRef.current = Date.now();
+    questionStartedAtRef.current = clock.now();
 
     answeredRef.current = false;
     setCurrentHand(randomHand);
@@ -191,11 +193,11 @@ export default function RockPaperScissors() {
       streakRef.current,
       bestStreakRef.current,
     );
-  }, [difficulty, persistRunState, variant]);
+  }, [clock, difficulty, persistRunState, variant]);
 
   const startGame = useCallback(() => {
     playTap();
-    startedAtRef.current = Date.now();
+    startedAtRef.current = clock.now();
     questionStartedAtRef.current = startedAtRef.current;
     scoreRef.current = 0;
     streakRef.current = 0;
@@ -205,7 +207,7 @@ export default function RockPaperScissors() {
     setBestStreak(0);
     setTimeLeft(DIFFICULTY_CONFIG[difficulty].time);
     generateQuestion();
-  }, [difficulty, generateQuestion]);
+  }, [clock, difficulty, generateQuestion]);
 
   const restoreGame = useCallback(() => {
     if (!persistedState) {
@@ -230,11 +232,11 @@ export default function RockPaperScissors() {
         Math.min(
           persistedState.timeLeft,
           DIFFICULTY_CONFIG[difficulty].time -
-            (Date.now() - persistedState.questionStartedAt) / 1000,
+            (clock.now() - persistedState.questionStartedAt) / 1000,
         ),
       ),
     );
-  }, [difficulty, persistedState, startGame]);
+  }, [clock, difficulty, persistedState, startGame]);
 
   useEffect(() => {
     if (!routeRun || routeRun.status !== "active" || autoStartedRef.current) return;
@@ -247,10 +249,10 @@ export default function RockPaperScissors() {
   }, [difficulty]);
 
   const handleGameOver = useCallback(() => {
-    if (timerRef.current) clearInterval(timerRef.current);
+    if (timerRef.current) clock.cancel(timerRef.current);
     const finalScore = Math.min(MAX_POINTS_PER_SESSION, scoreRef.current);
     const rewardDifficulty = getRewardDifficulty();
-    const durationSeconds = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1_000));
+    const durationSeconds = Math.max(1, Math.round((clock.now() - startedAtRef.current) / 1_000));
     const settlementInput = {
       gameId: "rock-paper-scissors",
       score: finalScore,
@@ -280,26 +282,28 @@ export default function RockPaperScissors() {
     void Taro.redirectTo({
       url: `/pages/rock-paper-scissors/result?runId=${encodeURIComponent(runId)}`,
     });
-  }, [difficulty, getRewardDifficulty, runId, updateHighScore]);
+  }, [clock, difficulty, getRewardDifficulty, runId, updateHighScore]);
 
   useEffect(() => {
     if (feedback === "none") return;
     const timer =
-      feedback === "wrong" ? setTimeout(handleGameOver, 1100) : setTimeout(generateQuestion, 420);
-    return () => clearTimeout(timer);
-  }, [feedback, generateQuestion, handleGameOver]);
+      feedback === "wrong"
+        ? clock.schedule(handleGameOver, 1100)
+        : clock.schedule(generateQuestion, 420);
+    return () => clock.cancel(timer);
+  }, [clock, feedback, generateQuestion, handleGameOver]);
 
   const handleRouteBack = useCallback(() => {
     if (!runId || !routeRun || routeRun.status !== "active") return;
     abandonRockPaperScissorsRun(runId, {
       gameId: "rock-paper-scissors",
       score: 0,
-      durationSeconds: Math.max(1, Math.round((Date.now() - routeRun.payload.startedAt) / 1_000)),
+      durationSeconds: Math.max(1, Math.round((clock.now() - routeRun.payload.startedAt) / 1_000)),
       mode: `D${routeRun.payload.level}`,
       difficulty: routeRun.payload.difficulty,
       outcome: "interrupted",
     });
-  }, [routeRun, runId]);
+  }, [clock, routeRun, runId]);
   useUnload(handleRouteBack);
 
   const handleSelect = (hand: HandType) => {
@@ -309,7 +313,7 @@ export default function RockPaperScissors() {
       !remainingSeconds(
         questionStartedAtRef.current,
         DIFFICULTY_CONFIG[difficulty].time,
-        Date.now(),
+        clock.now(),
       )
     ) {
       handleGameOver();
@@ -372,12 +376,12 @@ export default function RockPaperScissors() {
 
   useEffect(() => {
     if (feedback !== "none" || routeRun?.status !== "active") return;
-    const timer = setInterval(() => {
+    const timer = clock.repeat(() => {
       if (answeredRef.current) return;
       const left = remainingSeconds(
         questionStartedAtRef.current,
         DIFFICULTY_CONFIG[difficulty].time,
-        Date.now(),
+        clock.now(),
       );
       setTimeLeft(left);
       if (left === 0) {
@@ -386,8 +390,8 @@ export default function RockPaperScissors() {
       }
     }, 100);
     timerRef.current = timer;
-    return () => clearInterval(timer);
-  }, [difficulty, feedback, handleGameOver, routeRun]);
+    return () => clock.cancel(timer);
+  }, [clock, difficulty, feedback, handleGameOver, routeRun]);
 
   const challenge = question.current;
   const shown = challenge?.shown ?? currentHand;

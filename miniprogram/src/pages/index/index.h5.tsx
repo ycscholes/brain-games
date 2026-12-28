@@ -10,6 +10,7 @@ import {
 } from "../../utils/trainingStorage";
 import { dailyPlan } from "../../domain/training/plan";
 import { readPlanCards } from "../../utils/notebook";
+import "./textures.scss";
 import "./lobby.scss";
 
 function openPage(url: string) {

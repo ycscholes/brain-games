@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { useGameClock } from "../../hooks/useGameClock";
 import { usePlayObservation } from "../../utils/usePlayObservation";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { usePageShare } from "../../utils/share";
@@ -35,17 +36,8 @@ import {
 import { readBestScore } from "./bestScore";
 import "./index.scss";
 
-const requestFrame = (callback: (time: number) => void): number => {
-  if (typeof requestAnimationFrame === "function") return requestAnimationFrame(callback);
-  return setTimeout(() => callback(Date.now()), 16) as unknown as number;
-};
-
-const cancelFrame = (frameId: number) => {
-  if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(frameId);
-  else clearTimeout(frameId as unknown as ReturnType<typeof setTimeout>);
-};
-
 export default function MultipleObjectTrackingPlay() {
+  const clock = useGameClock();
   usePageShare("pages/multiple-object-tracking/index");
   const runId =
     typeof getCurrentInstance().router?.params?.runId === "string"
@@ -61,7 +53,7 @@ export default function MultipleObjectTrackingPlay() {
   const circlesRef = useRef<MovingCircle[]>(run?.payload.circles ?? []);
   const phaseRef = useRef(run?.payload.phase ?? "preview");
   const frameRef = useRef<number | null>(null);
-  const previewTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const previewTimerRef = useRef<number | null>(null);
   const initializedRef = useRef(false);
   const finishedRef = useRef(false);
   const allowSettledRef = useRef(false);
@@ -87,14 +79,14 @@ export default function MultipleObjectTrackingPlay() {
 
   const clearRoundRuntime = useCallback(() => {
     if (previewTimerRef.current) {
-      clearTimeout(previewTimerRef.current);
+      clock.cancel(previewTimerRef.current);
       previewTimerRef.current = null;
     }
     if (frameRef.current !== null) {
-      cancelFrame(frameRef.current);
+      clock.cancel(frameRef.current);
       frameRef.current = null;
     }
-  }, []);
+  }, [clock]);
 
   const persist = useCallback(
     (patch: Partial<MultipleObjectTrackingRunPayload>) => {
@@ -114,21 +106,21 @@ export default function MultipleObjectTrackingPlay() {
   const stopTracking = useCallback(
     (nextCircles: MovingCircle[]) => {
       if (frameRef.current !== null) {
-        cancelFrame(frameRef.current);
+        clock.cancel(frameRef.current);
         frameRef.current = null;
       }
       const current = runRef.current;
       if (!current || current.status !== "active") return;
       persist({
         phase: "selecting",
-        phaseStartedAt: Date.now(),
+        phaseStartedAt: clock.now(),
         replayStart: current.payload.circles,
         circles: nextCircles,
         selectedIds: [],
         roundMessage: `请选择 ${current.payload.targetCount} 个你一直在追踪的目标圆圈`,
       });
     },
-    [persist],
+    [clock, persist],
   );
 
   const startTracking = useCallback(
@@ -138,40 +130,43 @@ export default function MultipleObjectTrackingPlay() {
       if (!resume) {
         persist({
           phase: "tracking",
-          phaseStartedAt: Date.now(),
+          phaseStartedAt: clock.now(),
           roundMessage: `持续追踪 ${TRACKING_DURATION[current.payload.difficulty] / 1000} 秒，记住目标`,
         });
       }
       phaseRef.current = "tracking";
       const { boardSize, difficulty } = current.payload;
-      const startedAt = resume ? current.payload.phaseStartedAt : Date.now();
+      const startedAt = resume ? current.payload.phaseStartedAt : clock.now();
       const duration = TRACKING_DURATION[difficulty];
       let frame = { circles: current.payload.circles, steps: 0 };
 
       const animate = () => {
         if (phaseRef.current !== "tracking") return;
-        const elapsed = Date.now() - startedAt;
-        frame = advanceTracking(frame, boardSize, Math.min(elapsed, duration));
-        circlesRef.current = frame.circles;
-        if (current.payload.occlusion)
-          setHidden(hiddenDuringTracking(elapsed, difficulty, current.payload.score));
-        setCircles(frame.circles);
+        const elapsed = clock.now() - startedAt;
+        const next = advanceTracking(frame, boardSize, Math.min(elapsed, duration));
+        if (next !== frame) {
+          frame = next;
+          circlesRef.current = frame.circles;
+          if (current.payload.occlusion)
+            setHidden(hiddenDuringTracking(elapsed, difficulty, current.payload.score));
+          setCircles(frame.circles);
+        }
         if (elapsed >= duration) {
           stopTracking(frame.circles);
           return;
         }
-        frameRef.current = requestFrame(animate);
+        frameRef.current = clock.frame(animate);
       };
 
-      frameRef.current = requestFrame(animate);
+      frameRef.current = clock.frame(animate);
     },
-    [persist, stopTracking],
+    [clock, persist, stopTracking],
   );
 
   const schedulePreview = useCallback(
     (delay: number) => {
-      if (previewTimerRef.current) clearTimeout(previewTimerRef.current);
-      previewTimerRef.current = setTimeout(
+      if (previewTimerRef.current) clock.cancel(previewTimerRef.current);
+      previewTimerRef.current = clock.schedule(
         () => {
           previewTimerRef.current = null;
           startTracking();
@@ -179,7 +174,7 @@ export default function MultipleObjectTrackingPlay() {
         Math.max(0, delay),
       );
     },
-    [startTracking],
+    [clock, startTracking],
   );
 
   const startRound = useCallback(
@@ -196,24 +191,24 @@ export default function MultipleObjectTrackingPlay() {
         selectedIds: [],
         circles: nextCircles,
         phase: "preview",
-        phaseStartedAt: Date.now(),
+        phaseStartedAt: clock.now(),
         roundMessage: "记住高亮的目标圆圈",
       });
       schedulePreview(PREVIEW_DURATION[current.payload.difficulty]);
     },
-    [clearRoundRuntime, persist, schedulePreview],
+    [clearRoundRuntime, clock, persist, schedulePreview],
   );
 
   useEffect(() => {
     if (initializedRef.current || !run || run.status !== "active") return;
     initializedRef.current = true;
     if (run.payload.phase === "preview") {
-      const elapsed = Date.now() - run.payload.phaseStartedAt;
+      const elapsed = clock.now() - run.payload.phaseStartedAt;
       schedulePreview(PREVIEW_DURATION[run.payload.difficulty] - elapsed);
     } else if (run.payload.phase === "tracking") {
       startTracking(true);
     }
-  }, [run, schedulePreview, startTracking]);
+  }, [clock, run, schedulePreview, startTracking]);
 
   useEffect(() => () => clearRoundRuntime(), [clearRoundRuntime]);
 
@@ -242,14 +237,14 @@ export default function MultipleObjectTrackingPlay() {
       clearRoundRuntime();
       const prepared = persist({
         phase: "finished",
-        phaseStartedAt: Date.now(),
+        phaseStartedAt: clock.now(),
         roundMessage: message,
       });
       if (!prepared) return;
       const result = {
         score: prepared.payload.score,
         awardedPoints: 0,
-        durationSeconds: Math.max(1, Math.round((Date.now() - prepared.payload.startedAt) / 1000)),
+        durationSeconds: Math.max(1, Math.round((clock.now() - prepared.payload.startedAt) / 1000)),
         isNewBest: prepared.payload.isNewBest,
       };
       allowSettledRef.current = true;
@@ -270,7 +265,7 @@ export default function MultipleObjectTrackingPlay() {
         url: `/pages/multiple-object-tracking/result?runId=${encodeURIComponent(runId)}`,
       });
     },
-    [clearRoundRuntime, persist, runId],
+    [clearRoundRuntime, clock, persist, runId],
   );
 
   const submitSelection = useCallback(() => {
@@ -310,11 +305,11 @@ export default function MultipleObjectTrackingPlay() {
     abandonMultipleObjectTrackingRun(runId, {
       gameId: "multiple-object-tracking",
       score: current.payload.score,
-      durationSeconds: Math.max(1, Math.round((Date.now() - current.payload.startedAt) / 1000)),
+      durationSeconds: Math.max(1, Math.round((clock.now() - current.payload.startedAt) / 1000)),
       difficulty: current.payload.difficulty,
       outcome: "interrupted",
     });
-  }, [clearRoundRuntime, runId]);
+  }, [clearRoundRuntime, clock, runId]);
   useUnload(handleUnload);
 
   if (!run || run.status !== "active") return null;

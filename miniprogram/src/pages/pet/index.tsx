@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { View } from "@tarojs/components";
-import Taro, { useDidShow } from "@tarojs/taro";
+import Taro, { useDidHide, useDidShow } from "@tarojs/taro";
 import { useUserDataChange } from "../../services/user-data/hooks/useUserDataChange";
 import {
   readPetData,
@@ -111,12 +111,22 @@ export default function PetPage() {
     }
   }, []);
 
+  const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelRefresh = useCallback(() => {
+    if (refreshTimer.current !== null) clearTimeout(refreshTimer.current);
+    refreshTimer.current = null;
+  }, []);
+  useDidHide(cancelRefresh);
+  useEffect(() => cancelRefresh, [cancelRefresh]);
+
   const loadAndRefreshPetsDeferred = useCallback(() => {
     loadAndRefreshPets();
-    setTimeout(() => {
+    cancelRefresh();
+    refreshTimer.current = setTimeout(() => {
+      refreshTimer.current = null;
       loadAndRefreshPets({ syncPets: true });
     }, 300);
-  }, [loadAndRefreshPets]);
+  }, [cancelRefresh, loadAndRefreshPets]);
 
   useDidShow(() => {
     loadAndRefreshPetsDeferred();

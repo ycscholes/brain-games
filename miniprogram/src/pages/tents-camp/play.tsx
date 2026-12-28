@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { useGameClock } from "../../hooks/useGameClock";
 import { usePlayObservation } from "../../utils/usePlayObservation";
 import { nextPuzzles as drawPuzzles } from "../../utils/localPuzzleDeck";
 import { addMistake, coordinate } from "../../domain/training/review";
@@ -54,13 +55,14 @@ function toCoord(index: number, size: number): TentsCampCoord {
 }
 
 export default function TentsCamp() {
+  const clock = useGameClock();
   usePageShare("pages/tents-camp/index");
   const gauntletPreset = readGameGauntletModePreset();
   const runId =
     typeof getCurrentInstance().router?.params?.runId === "string"
       ? (getCurrentInstance().router?.params?.runId ?? "")
       : "";
-  const routeRun = readTentsCampRun(runId);
+  const routeRun = useMemo(() => readTentsCampRun(runId), [runId]);
   usePlayObservation(routeRun);
   const allowSettledRef = useRef(false);
 
@@ -89,7 +91,7 @@ export default function TentsCamp() {
     persistedState?.lastResult ?? null,
   );
 
-  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const timersRef = useRef<number[]>([]);
   const startedAtRef = useRef(persistedState?.clockStartedAt ?? routeRun?.payload.startedAt ?? 0);
   const puzzleStartedAtRef = useRef(persistedState?.puzzleStartedAt ?? 0);
   const finishedRef = useRef(false);
@@ -116,9 +118,9 @@ export default function TentsCamp() {
   );
 
   const clearTimers = useCallback(() => {
-    timersRef.current.forEach((timer) => clearTimeout(timer));
+    timersRef.current.forEach((timer) => clock.cancel(timer));
     timersRef.current = [];
-  }, []);
+  }, [clock]);
 
   const persistRunState = useCallback(
     (
@@ -153,10 +155,13 @@ export default function TentsCamp() {
     [runId],
   );
 
-  const schedule = useCallback((callback: () => void, delay: number) => {
-    const timer = setTimeout(callback, delay);
-    timersRef.current.push(timer);
-  }, []);
+  const schedule = useCallback(
+    (callback: () => void, delay: number) => {
+      const timer = clock.schedule(callback, delay);
+      timersRef.current.push(timer);
+    },
+    [clock],
+  );
 
   useEffect(() => {
     return () => clearTimers();
@@ -198,7 +203,7 @@ export default function TentsCamp() {
       clearTimers();
       playComplete();
 
-      const durationSeconds = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000));
+      const durationSeconds = Math.max(1, Math.round((clock.now() - startedAtRef.current) / 1000));
       const settlementInput = {
         gameId: "tents-camp",
         score: finalScore,
@@ -232,7 +237,7 @@ export default function TentsCamp() {
         url: `/pages/tents-camp/result?runId=${encodeURIComponent(runId)}`,
       });
     },
-    [clearTimers, difficulty, runId],
+    [clearTimers, clock, difficulty, runId],
   );
 
   const beginPuzzle = useCallback(
@@ -245,7 +250,7 @@ export default function TentsCamp() {
       setExcluded([]);
       selectedTentsRef.current = [];
       setLastResult(null);
-      puzzleStartedAtRef.current = Date.now();
+      puzzleStartedAtRef.current = clock.now();
       setPhase("playing");
       phaseRef.current = "playing";
       persistRunState(
@@ -260,7 +265,7 @@ export default function TentsCamp() {
         "playing",
       );
     },
-    [clearTimers, persistRunState, puzzles],
+    [clearTimers, clock, persistRunState, puzzles],
   );
 
   const startGame = useCallback(() => {
@@ -271,7 +276,7 @@ export default function TentsCamp() {
       drawPuzzles("tents-camp", difficulty, campSize(difficulty), TENTS_CAMP_TOTAL_PUZZLES),
     );
     finishedRef.current = false;
-    startedAtRef.current = Date.now();
+    startedAtRef.current = clock.now();
     setPuzzles(nextPuzzles);
     setCurrentIndex(0);
     setSelectedTents([]);
@@ -289,7 +294,7 @@ export default function TentsCamp() {
     phaseRef.current = "playing";
     puzzleStartedAtRef.current = startedAtRef.current;
     persistRunState(nextPuzzles, 0, [], 0, 0, 0, 0, null, "playing");
-  }, [clearTimers, difficulty, persistRunState]);
+  }, [clearTimers, clock, difficulty, persistRunState]);
 
   const restoreGame = useCallback(() => {
     if (!persistedState) {
@@ -337,7 +342,7 @@ export default function TentsCamp() {
     if (!runId || !routeRun || routeRun.status !== "active") return;
     const durationSeconds = Math.max(
       1,
-      Math.round((Date.now() - routeRun.payload.startedAt) / 1_000),
+      Math.round((clock.now() - routeRun.payload.startedAt) / 1_000),
     );
     abandonTentsCampRun(runId, {
       gameId: "tents-camp",
@@ -346,7 +351,7 @@ export default function TentsCamp() {
       difficulty: routeRun.payload.difficulty,
       outcome: "interrupted",
     });
-  }, [routeRun, runId]);
+  }, [clock, routeRun, runId]);
   useUnload(handleRouteBack);
 
   const toggleTent = (coord: TentsCampCoord) => {
@@ -397,7 +402,7 @@ export default function TentsCamp() {
     const result = scoreTentsCampPuzzle({
       puzzle: currentPuzzle,
       selectedTents: selectedTentsRef.current,
-      answerMs: Date.now() - puzzleStartedAtRef.current,
+      answerMs: clock.now() - puzzleStartedAtRef.current,
       currentCombo: comboRef.current,
     });
     if (!result.correct)

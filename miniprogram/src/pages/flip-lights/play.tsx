@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button, Text, View } from "@tarojs/components";
 import { useUnload } from "@tarojs/taro";
+import { useGameClock } from "../../hooks/useGameClock";
 import { usePlayObservation } from "../../utils/usePlayObservation";
 import { playComplete, playTap } from "../../services/audio/audioFeedbackService";
 import { goToGameResult, goToGameStart, readGameRouteParams } from "../../utils/gameRoute";
@@ -12,9 +13,11 @@ import {
   pressFlipLightsSwitch,
   readFlipLightsRun,
 } from "./run";
+import "./textures.scss";
 import "./index.scss";
 
 export default function FlipLightsPlay() {
+  const clock = useGameClock();
   usePageShare("pages/flip-lights/index");
   const { runId = "" } = readGameRouteParams();
   const [run, setRun] = useState(() => readFlipLightsRun(runId));
@@ -24,10 +27,10 @@ export default function FlipLightsPlay() {
   useEffect(() => {
     if (!valid) void goToGameStart("flip-lights");
   }, [valid]);
-  useUnload(() => abandonFlipLightsRun(runId));
+  useUnload(() => abandonFlipLightsRun(runId, clock.now()));
 
   function press(cell: number) {
-    const next = pressFlipLightsSwitch(runId, cell);
+    const next = pressFlipLightsSwitch(runId, cell, clock.now());
     if (!next) return;
     if (next.status === "settled") {
       playComplete();

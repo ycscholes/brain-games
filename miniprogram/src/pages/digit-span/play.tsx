@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { View, Text } from "@tarojs/components";
 import Taro, { getCurrentInstance, useDidShow, useLoad, useUnload } from "@tarojs/taro";
+import { useGameClock } from "../../hooks/useGameClock";
 import { usePlayObservation } from "../../utils/usePlayObservation";
 import { practiceAnswer, practiceKey, practiceStart } from "./practice";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
@@ -42,6 +43,7 @@ function buildSequence(length: number): string {
 }
 
 export default function DigitSpan() {
+  const clock = useGameClock();
   usePageShare("pages/digit-span/index");
   const gauntletPreset = readGameGauntletModePreset();
   const runId =
@@ -52,7 +54,7 @@ export default function DigitSpan() {
   const practice = !runId && (params?.reverse === "1" || params?.ordered === "1");
   const exercise = params?.ordered === "1" ? "ordered" : "reverse";
   const exerciseLabel = exercise === "ordered" ? "排序" : "倒序";
-  const routeRun = readDigitSpanRun(runId);
+  const routeRun = useMemo(() => readDigitSpanRun(runId), [runId]);
   usePlayObservation(routeRun);
   const allowSettledRef = useRef(false);
 
@@ -83,7 +85,7 @@ export default function DigitSpan() {
   const [inputValue, setInputValue] = useState(() => persistedState?.inputValue ?? "");
   const [displayStep, setDisplayStep] = useState(() => persistedState?.displayStep ?? 0);
 
-  const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const timeoutsRef = useRef<number[]>([]);
   const autoStartedRef = useRef(false);
   const startedAtRef = useRef(persistedState?.clockStartedAt ?? routeRun?.payload.startedAt ?? 0);
   const revealStartedAtRef = useRef(persistedState?.revealStartedAt ?? 0);
@@ -108,9 +110,9 @@ export default function DigitSpan() {
   );
 
   const clearTimers = useCallback(() => {
-    timeoutsRef.current.forEach((timer) => clearTimeout(timer));
+    timeoutsRef.current.forEach((timer) => clock.cancel(timer));
     timeoutsRef.current = [];
-  }, []);
+  }, [clock]);
 
   const refreshBest = useCallback(() => {
     const value = Number(
@@ -135,14 +137,13 @@ export default function DigitSpan() {
   useEffect(() => {
     return () => {
       clearTimers();
-      playComplete();
     };
   }, [clearTimers]);
 
   const finishGame = useCallback(
     (finalScore: number) => {
       clearTimers();
-      const durationSeconds = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1_000));
+      const durationSeconds = Math.max(1, Math.round((clock.now() - startedAtRef.current) / 1_000));
       const settlementInput = {
         gameId: "digit-span",
         score: finalScore,
@@ -165,6 +166,7 @@ export default function DigitSpan() {
       );
       const settlement = routeSettlement?.settlement ?? null;
       if (!settlement) return;
+      playComplete();
       if (settlement.gauntletHandled) {
         return;
       }
@@ -177,7 +179,7 @@ export default function DigitSpan() {
         url: `/pages/digit-span/result?runId=${encodeURIComponent(runId)}`,
       });
     },
-    [best, clearTimers, rewardDifficulty, runId],
+    [best, clearTimers, clock, rewardDifficulty, runId],
   );
 
   const startRound = useCallback(
@@ -185,7 +187,7 @@ export default function DigitSpan() {
       clearTimers();
 
       const nextSequence = buildSequence(length);
-      const revealStartedAt = Date.now();
+      const revealStartedAt = clock.now();
       revealStartedAtRef.current = revealStartedAt;
       setRoundLength(length);
       setSequence(nextSequence);
@@ -204,7 +206,7 @@ export default function DigitSpan() {
       });
 
       for (let index = 1; index < nextSequence.length; index += 1) {
-        const timer = setTimeout(() => {
+        const timer = clock.schedule(() => {
           setDisplayStep(index + 1);
           setCurrentDigit(nextSequence.charAt(index));
           persistRunState({
@@ -221,7 +223,7 @@ export default function DigitSpan() {
         timeoutsRef.current.push(timer);
       }
 
-      const doneTimer = setTimeout(() => {
+      const doneTimer = clock.schedule(() => {
         setCurrentDigit("");
         setDisplayStep(0);
         setPhase("input");
@@ -238,12 +240,12 @@ export default function DigitSpan() {
 
       timeoutsRef.current.push(doneTimer);
     },
-    [clearTimers, persistRunState, rewardDifficulty],
+    [clearTimers, clock, persistRunState, rewardDifficulty],
   );
 
   const startGame = useCallback(() => {
     playTap();
-    startedAtRef.current = Date.now();
+    startedAtRef.current = clock.now();
     scoreRef.current = 0;
     setScore(0);
     const bestLength =
@@ -254,7 +256,7 @@ export default function DigitSpan() {
       practice ? practiceStart(rewardDifficulty, bestLength) : INITIAL_LENGTH[rewardDifficulty],
       0,
     );
-  }, [exercise, basePractice, practice, rewardDifficulty, startRound]);
+  }, [clock, practice, basePractice, exercise, rewardDifficulty, startRound]);
 
   const restoreGame = useCallback(() => {
     if (!persistedState) {
@@ -276,11 +278,11 @@ export default function DigitSpan() {
     if (persistedState.phase !== "showing" || !persistedState.sequence) return;
 
     const revealDuration = REVEAL_MS[rewardDifficulty];
-    const elapsed = Math.max(0, Date.now() - persistedState.revealStartedAt);
+    const elapsed = Math.max(0, clock.now() - persistedState.revealStartedAt);
     const nextIndex = Math.max(1, persistedState.displayStep);
     for (let index = nextIndex; index < persistedState.sequence.length; index += 1) {
       const delay = Math.max(0, index * revealDuration - elapsed);
-      const timer = setTimeout(() => {
+      const timer = clock.schedule(() => {
         setDisplayStep(index + 1);
         setCurrentDigit(persistedState.sequence.charAt(index));
         persistRunState({
@@ -296,7 +298,7 @@ export default function DigitSpan() {
       timeoutsRef.current.push(timer);
     }
     const doneDelay = Math.max(0, persistedState.sequence.length * revealDuration - elapsed);
-    const doneTimer = setTimeout(() => {
+    const doneTimer = clock.schedule(() => {
       setCurrentDigit("");
       setDisplayStep(0);
       setPhase("input");
@@ -311,7 +313,7 @@ export default function DigitSpan() {
       });
     }, doneDelay);
     timeoutsRef.current.push(doneTimer);
-  }, [clearTimers, persistedState, persistRunState, rewardDifficulty, startGame]);
+  }, [persistedState, clearTimers, rewardDifficulty, clock, startGame, persistRunState]);
 
   useEffect(() => {
     if ((!practice && routeRun?.status !== "active") || autoStartedRef.current) return;
@@ -324,11 +326,11 @@ export default function DigitSpan() {
     abandonDigitSpanRun(runId, {
       gameId: "digit-span",
       score: 0,
-      durationSeconds: Math.max(1, Math.round((Date.now() - routeRun.payload.startedAt) / 1_000)),
+      durationSeconds: Math.max(1, Math.round((clock.now() - routeRun.payload.startedAt) / 1_000)),
       difficulty: routeRun.payload.difficulty,
       outcome: "interrupted",
     });
-  }, [routeRun, runId]);
+  }, [clock, routeRun, runId]);
   useUnload(handleRouteBack);
 
   const appendDigit = (digit: string) => {
