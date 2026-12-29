@@ -40,57 +40,69 @@ export function nextChallenge(variant: Variant, last?: Challenge): Challenge {
   // in chain mode uses the opposite transformation for each pair.
   let remaining = last?.remaining?.slice() ?? [];
   if (!remaining.length) {
-    // Compare whole shuffled decks so the final hand isn't forced by greedy choices.
-    let best = Infinity;
-    for (let trial = 0; trial < 24; trial++) {
-      const first = shuffle(Array.from({ length: 9 }, (_, i) => i)).map((i) =>
-        variant === "chain" && Math.random() < 0.5 ? i + 9 : i,
-      );
-      const second = variant === "chain" ? shuffle(first.map((i) => (i + 9) % 18)) : [];
-      if (last && first[0] % 9 === hands.indexOf(last.shown) * 3 + goals.indexOf(last.goal))
-        first.push(first.shift()!);
-      if (second.length && second[0] % 9 === first[8] % 9) second.push(second.shift()!);
-      const block = [...first, ...second];
-      let previous = last?.shown;
-      const answers = [...(last?.recentAnswers ?? [])];
-      const rules = [...(last?.recentGoals ?? [])];
-      let cost = 0;
-      for (const i of block) {
-        const shown = hands[Math.floor((i % 9) / 3)],
-          goal = goals[i % 3];
-        const opponent =
-          variant === "recall" && previous
-            ? previous
-            : variant === "chain"
-              ? requiredHand(shown, i < 9 ? "win" : "lose")
-              : shown;
-        const answer = requiredHand(opponent, goal);
-        if (answers[answers.length - 1] === answer)
-          cost += answers[answers.length - 2] === answer ? 12 : 0.5;
-        if (
-          answers[answers.length - 2] === answer &&
-          answers[answers.length - 1] === answers[answers.length - 3] &&
-          answers.length >= 3
-        )
-          cost += 4;
-        const n = answers.length;
-        if (
-          n >= 5 &&
-          answer === answers[n - 3] &&
-          answers[n - 1] === answers[n - 4] &&
-          answers[n - 2] === answers[n - 5]
-        )
-          cost += 5;
-        if (rules[rules.length - 1] === goal && rules[rules.length - 2] === goal) cost += 6;
-        answers.push(answer);
-        rules.push(goal);
-        previous = shown;
+    // Optimize each nine-prompt block separately, carrying rhythm across both boundaries.
+    let priorAnswers = last?.recentAnswers ?? [];
+    let priorGoals = last?.recentGoals ?? [];
+    let priorPair = last ? hands.indexOf(last.shown) * 3 + goals.indexOf(last.goal) : -1;
+    const pairs = Array.from({ length: 9 }, (_, i) => i);
+    for (let half = 0; half < (variant === "chain" ? 2 : 1); half++) {
+      const pool = half ? remaining.map((i) => (i + 9) % 18) : pairs;
+      let best = Infinity;
+      let winner: number[] = [];
+      let bestAnswers = priorAnswers;
+      let bestGoals = priorGoals;
+      for (let trial = 0; trial < 24; trial++) {
+        const block = shuffle(pool).map((i) =>
+          !half && variant === "chain" && Math.random() < 0.5 ? i + 9 : i,
+        );
+        if (block[0] % 9 === priorPair) block.push(block.shift()!);
+        let previous = last?.shown;
+        const answers = [...priorAnswers];
+        const rules = [...priorGoals];
+        let cost = 0;
+        for (const i of block) {
+          const shown = hands[Math.floor((i % 9) / 3)],
+            goal = goals[i % 3];
+          const opponent =
+            variant === "recall" && previous
+              ? previous
+              : variant === "chain"
+                ? requiredHand(shown, i < 9 ? "win" : "lose")
+                : shown;
+          const answer = requiredHand(opponent, goal);
+          if (answers[answers.length - 1] === answer)
+            cost += answers[answers.length - 2] === answer ? 12 : 0.5;
+          if (
+            answers[answers.length - 2] === answer &&
+            answers[answers.length - 1] === answers[answers.length - 3] &&
+            answers.length >= 3
+          )
+            cost += 4;
+          const n = answers.length;
+          if (
+            n >= 5 &&
+            answer === answers[n - 3] &&
+            answers[n - 1] === answers[n - 4] &&
+            answers[n - 2] === answers[n - 5]
+          )
+            cost += 5;
+          if (rules[rules.length - 1] === goal && rules[rules.length - 2] === goal) cost += 6;
+          answers.push(answer);
+          rules.push(goal);
+          previous = shown;
+        }
+        if (cost < best) {
+          winner = block;
+          bestAnswers = answers;
+          bestGoals = rules;
+          best = cost;
+        }
+        if (!cost) break;
       }
-      if (cost < best) {
-        remaining = block;
-        best = cost;
-      }
-      if (!cost) break;
+      remaining.push(...winner);
+      priorAnswers = bestAnswers.slice(-5);
+      priorGoals = bestGoals.slice(-2);
+      priorPair = winner[8] % 9;
     }
   }
   const index = remaining.shift()!;

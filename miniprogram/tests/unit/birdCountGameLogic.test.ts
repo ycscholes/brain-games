@@ -83,6 +83,17 @@ describe("bird-count game logic", () => {
     });
   });
 
+  test("hard rounds keep three-row spacing and leave time after scrolling", () => {
+    for (const q of createBirdCountSession("hard")) {
+      expect(q.scrollMs).toBeGreaterThanOrEqual(q.totalPets * 100);
+      expect(q.revealMs - q.scrollMs).toBeGreaterThanOrEqual(200);
+      // Three rows share a strip 240% as wide as the viewport.
+      q.pets.slice(3).forEach((pet, i) => {
+        expect((pet.x - q.pets[i].x) * 2.4).toBeGreaterThan(28);
+      });
+    }
+  });
+
   test("generated pets have unique ids and bounded scroll positions", () => {
     const question = createBirdCountQuestion("hard", 7);
     const ids = new Set(question.pets.map((pet) => pet.id));

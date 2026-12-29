@@ -70,12 +70,12 @@ const TOTAL_PET_STEPS: Record<BirdCountDifficulty, number[]> = {
 
 const REVEAL_MS: Record<BirdCountDifficulty, number[]> = {
   normal: [3600, 3400, 3200, 3000, 2800, 2650, 2500, 2350],
-  hard: [2800, 2650, 2500, 2350, 2200, 2050, 1950, 1850],
+  hard: [2800, 2720, 2640, 2560, 2480, 2420, 2360, 2300],
 };
 
 const SCROLL_MS: Record<BirdCountDifficulty, number[]> = {
   normal: [3300, 3200, 3050, 2920, 2800, 2680, 2560, 2450],
-  hard: [2500, 2380, 2260, 2160, 2060, 1960, 1880, 1800],
+  hard: [2500, 2440, 2380, 2320, 2260, 2200, 2140, 2100],
 };
 
 const GROUND_LANE_Y = [60, 68, 76, 84];
@@ -212,7 +212,8 @@ export function createBirdCountQuestion(
   const petsWithoutTargetOrder = petPoolForQuestion.map((pet, index) => {
     const lane = (index * 2 + safeQuestionIndex) % laneCount;
     const segmentCenter = STRIP_X_MIN + segmentWidth * (index + 0.5);
-    const xJitter = (Math.random() - 0.5) * Math.min(5.5, segmentWidth * 0.72);
+    const xJitter =
+      (Math.random() - 0.5) * Math.min(5.5, segmentWidth * (totalPets > 13 ? 0.2 : 0.72));
     const yJitter = Math.floor(Math.random() * 5) - 2;
     const groundDepth = lane / Math.max(1, laneCount - 1);
     const size =

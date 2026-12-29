@@ -74,8 +74,8 @@ test("whole-deck scheduling limits runs and short cycles without making repeats 
             cycles++;
       }
       expect(pairs).toBeGreaterThan(100);
-      expect(triples).toBeLessThan(25);
-      expect(cycles).toBeLessThan(125);
+      expect(triples).toBeLessThan(variant === "chain" ? 5 : 25);
+      expect(cycles).toBeLessThan(variant === "chain" ? 45 : 125);
     }
   } finally {
     random.mockRestore();
