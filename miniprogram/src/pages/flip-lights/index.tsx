@@ -147,7 +147,8 @@ export default function FlipLightsStart() {
         </View>
         {improve && (
           <Button className="training-choice" onClick={() => setSelectedNumber(improve.number)}>
-            选中第 {improve.number} 关 · 挑战少走 {best[improve.id] - improve.target} 步
+            {selected.id === improve.id ? "已选" : "切换到"}第 {improve.number} 关 · 挑战少走{" "}
+            {best[improve.id] - improve.target} 步
           </Button>
         )}
         <Text className="training-rule">

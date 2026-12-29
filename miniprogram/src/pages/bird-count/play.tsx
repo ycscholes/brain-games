@@ -182,10 +182,11 @@ export default function FarmCount() {
   const presetDifficulty = gauntletPreset?.difficulty ?? "normal";
   const presetYardSpeed =
     gauntletPreset?.yardSpeed ?? (presetDifficulty === "hard" ? "standard" : "slow");
-  const runId =
-    typeof getCurrentInstance().router?.params?.runId === "string"
-      ? (getCurrentInstance().router?.params?.runId ?? "")
-      : "";
+  // Pausing re-renders this page after the active router has moved to the covering page.
+  const [runId] = useState(() => {
+    const id = getCurrentInstance().router?.params?.runId;
+    return typeof id === "string" ? id : "";
+  });
   const routeRun = useMemo(() => readBirdCountRun(runId), [runId]);
   usePlayObservation(routeRun);
   const allowSettledRef = useRef(false);
