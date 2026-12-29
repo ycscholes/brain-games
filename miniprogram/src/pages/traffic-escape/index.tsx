@@ -59,7 +59,7 @@ export default function TrafficEscapeStart() {
       <View className="training-box">
         <Text className="training-heading">游戏规则</Text>
         <Text className="training-rule">1. 车辆只能沿朝向直线移动，不能转弯。</Text>
-        <Text className="training-rule">2. 点车再选方向和格数，直线移动多格也只算一步。</Text>
+        <Text className="training-rule">2. 按住车辆拖动，松手停靠。一次拖动多格也只算一步。</Text>
         <Text className="training-rule">3. 红车抵达右侧出口即通关；少移动、少提示得分更高。</Text>
       </View>
       {!gauntletPreset ? (

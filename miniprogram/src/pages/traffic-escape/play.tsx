@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Text, View } from "@tarojs/components";
-import Taro, { getCurrentInstance, useUnload } from "@tarojs/taro";
+import { Text, View, type ITouchEvent } from "@tarojs/components";
+import Taro, { getCurrentInstance, useUnload, useReady, useResize, useDidHide } from "@tarojs/taro";
 import { useGameClock } from "../../hooks/useGameClock";
 import { usePlayObservation } from "../../utils/usePlayObservation";
 import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
@@ -35,6 +35,7 @@ import {
   getTrafficVehicleAtlasCropStyle,
   getTrafficVehicleAtlasMaskStyle,
 } from "./vehicleAtlas";
+import { createTrafficDrag } from "./drag";
 import "./index.scss";
 
 const STORAGE_KEY_PREFIX = "traffic_escape_best";
@@ -48,9 +49,33 @@ export default function TrafficEscapePlay() {
   usePlayObservation(run);
   const allowSettledRef = useRef(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [feedback, setFeedback] = useState("红车驶向右侧出口。先腾出它前方的车道。");
+  const [feedback, setFeedback] = useState("按住车身拖动，横车左右移，竖车上下移。");
   const vehicleAtlasUrl = useGameAtlas("vehicles");
   const overheadUrl = useGameAtlas("overhead");
+
+  const cellSize = useRef(0);
+  const drag = useRef<{ id: string; track: ReturnType<typeof createTrafficDrag> } | null>(null);
+  const [preview, setPreview] = useState<{ id: string; offset: number } | null>(null);
+  const cancelDrag = () => {
+    drag.current = null;
+    setPreview(null);
+  };
+  const measureCell = () => {
+    Taro.nextTick(() => {
+      Taro.createSelectorQuery()
+        .select(".traffic-cell")
+        .boundingClientRect((rect) => {
+          if (rect && !Array.isArray(rect) && rect.width > 0) cellSize.current = rect.width;
+        })
+        .exec();
+    });
+  };
+  useReady(measureCell);
+  useResize(() => {
+    cancelDrag();
+    measureCell();
+  });
+  useDidHide(cancelDrag);
 
   useEffect(() => {
     if (shouldRedirectInvalidGameRun(runId, run?.status, allowSettledRef.current))
@@ -178,29 +203,10 @@ export default function TrafficEscapePlay() {
 
   if (!run || run.status !== "active") return null;
   const { payload } = run;
-  const selectedVehicle =
-    payload.trafficState.vehicles.find((vehicle) => vehicle.id === payload.selectedVehicleId) ??
-    null;
-  const choices = getTrafficEscapeLegalMoves(payload.puzzle, payload.trafficState)
-    .filter((move) => move.vehicleId === selectedVehicle?.id)
-    .sort((a, b) => a.delta - b.delta);
-  const moveButton = (delta: number, label: string) => (
-    <View
-      key={delta}
-      className="traffic-move-button"
-      onClick={() => {
-        if (!selectedVehicle) {
-          setFeedback("先选中一辆车。");
-          return;
-        }
-        applyMove({ vehicleId: selectedVehicle.id, delta });
-      }}
-    >
-      <Text className="traffic-move-button-text">{label}</Text>
-    </View>
-  );
+  const selectedVehicle = payload.trafficState.vehicles.find((v) => v.id === preview?.id);
   const renderVehicle = (vehicle: TrafficVehicle) => {
-    const selected = vehicle.id === payload.selectedVehicleId;
+    const selected = vehicle.id === preview?.id;
+    const horizontal = vehicle.orientation === "horizontal";
     const appearance = vehicle.appearance ?? "sport";
     const overheadColumn =
       vehicle.length === 3
@@ -225,13 +231,38 @@ export default function TrafficEscapePlay() {
         style={{
           gridColumn: `${vehicle.col + 1} / span ${vehicle.orientation === "horizontal" ? vehicle.length : 1}`,
           gridRow: `${vehicle.row + 1} / span ${vehicle.orientation === "horizontal" ? 1 : vehicle.length}`,
+          transform: selected ? `translate${horizontal ? "X" : "Y"}(${preview.offset}px)` : "",
         }}
-        onClick={() => {
-          const updated = updateTrafficEscapeRun(runId, {
-            selectedVehicleId: vehicle.id,
-            hintMove: null,
-          });
-          if (updated) setRun(updated);
+        onTouchStart={(event) => {
+          const e = event as ITouchEvent;
+          if (e.touches.length !== 1) return cancelDrag();
+          if (!cellSize.current) return measureCell();
+          const deltas = getTrafficEscapeLegalMoves(payload.puzzle, payload.trafficState)
+            .filter((move) => move.vehicleId === vehicle.id)
+            .map((move) => move.delta);
+          drag.current = {
+            id: vehicle.id,
+            track: createTrafficDrag(horizontal, e.touches[0], cellSize.current, deltas),
+          };
+          setPreview({ id: vehicle.id, offset: 0 });
+        }}
+        onTouchMove={(event) => {
+          const e = event as ITouchEvent;
+          if (drag.current?.id !== vehicle.id) return;
+          if (e.touches.length !== 1) return cancelDrag();
+          const { offset } = drag.current.track(e.touches[0]);
+          setPreview({ id: vehicle.id, offset });
+        }}
+        onTouchCancel={cancelDrag}
+        onTouchEnd={(event) => {
+          const e = event as ITouchEvent;
+          const active = drag.current;
+          if (active?.id !== vehicle.id) return;
+          cancelDrag();
+          if (!e.changedTouches.length || e.touches.length) return;
+          const { delta, blocked } = active.track(e.changedTouches[0]);
+          if (delta) applyMove({ vehicleId: vehicle.id, delta });
+          else if (blocked) setFeedback("这边被挡住了，换个方向或先移开其他车。");
         }}
       >
         {vehicle.orientation === "vertical" ? (
@@ -285,12 +316,12 @@ export default function TrafficEscapePlay() {
         <View className="traffic-feedback-card">
           <Text className="traffic-feedback-title">
             {selectedVehicle
-              ? `${selectedVehicle.isTarget ? "红车" : "已选车辆"} · 可向${selectedVehicle.orientation === "vertical" ? "上 / 下" : "左 / 右"}调度`
+              ? `${selectedVehicle.isTarget ? "红车" : "拖动车辆"} · 向${selectedVehicle.orientation === "vertical" ? "上 / 下" : "左 / 右"}拖动`
               : "让红车开到右侧出口"}
           </Text>
           <Text className="traffic-feedback-copy">{feedback}</Text>
         </View>
-        <View className="traffic-board-shell">
+        <View className="traffic-board-shell" catchMove>
           <View
             className="traffic-exit-sign"
             style={{ top: `${(100 * (payload.puzzle.exitRow + 0.5)) / payload.puzzle.size}%` }}
@@ -305,30 +336,26 @@ export default function TrafficEscapePlay() {
             }}
           >
             {Array.from({ length: payload.puzzle.size * payload.puzzle.size }, (_, index) => (
-              <View className="traffic-cell" key={index} />
+              <View
+                className="traffic-cell"
+                key={index}
+                style={{
+                  gridColumn: String((index % payload.puzzle.size) + 1),
+                  gridRow: String(Math.floor(index / payload.puzzle.size) + 1),
+                }}
+              />
             ))}
             {payload.trafficState.vehicles.map(renderVehicle)}
           </View>
         </View>
         <View className="traffic-controls-card">
           <Text className="traffic-controls-label">
-            移动已选车辆 · 参考 {payload.puzzle.solutionMoves.length} 步
+            一次拖动多格也算一步 · 参考 {payload.puzzle.solutionMoves.length} 步
           </Text>
-          <View
-            className="traffic-controls-row"
-            style={{ gridTemplateColumns: `repeat(${Math.max(1, choices.length)}, minmax(0,1fr))` }}
-          >
-            {!choices.length && (
-              <Text className="traffic-feedback-copy">这辆车被挡住了，先选另一辆车</Text>
-            )}
-            {choices.map(({ delta }) => {
-              const arrows = selectedVehicle?.orientation === "vertical" ? ["↑", "↓"] : ["←", "→"];
-              return moveButton(delta, arrows[delta < 0 ? 0 : 1] + " " + Math.abs(delta) + "格");
-            })}
-          </View>
           <View
             className="traffic-secondary-button"
             onClick={() => {
+              if (drag.current) return;
               const hint = getTrafficEscapeHint(payload.puzzle, payload.trafficState);
               if (hint) applyMove(hint, true);
               else setFeedback("暂时找不到下一步，本次未扣分。");

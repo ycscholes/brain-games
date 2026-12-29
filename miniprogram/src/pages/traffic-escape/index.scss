@@ -29,13 +29,6 @@
   padding: 26px;
 }
 
-.traffic-controls-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-  margin-top: 17px;
-}
-
 .traffic-escape-page .traffic-play {
   min-height: 100vh;
   margin: -28px -24px -56px;
@@ -44,8 +37,7 @@
   background: #081522;
 }
 
-.traffic-secondary-button,
-.traffic-move-button {
+.traffic-secondary-button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -54,8 +46,7 @@
   box-sizing: border-box;
 }
 
-.traffic-secondary-button-text,
-.traffic-move-button-text {
+.traffic-secondary-button-text {
   font-size: 28px;
   font-weight: 900;
 }
@@ -108,6 +99,8 @@
 }
 
 .traffic-board-shell {
+  touch-action: none;
+  user-select: none;
   position: relative;
   padding: 18px;
   overflow: visible;
@@ -158,7 +151,6 @@
   background: transparent;
   box-shadow: none;
   transition:
-    transform 160ms ease,
     filter 160ms ease,
     outline-color 160ms ease;
 }
@@ -262,14 +254,6 @@
   font-weight: 800;
   text-align: center;
 }
-.traffic-move-button {
-  min-height: 70px;
-  background: #1e455c;
-  border: 2px solid rgba(111, 205, 208, 0.22);
-}
-.traffic-move-button-text {
-  color: #ecfeff;
-}
 .traffic-secondary-button {
   margin-top: 14px;
   min-height: 66px;
@@ -281,9 +265,7 @@
   font-size: 25px;
 }
 
-.traffic-secondary-button:active,
-.traffic-move-button:active,
-.traffic-vehicle:active {
+.traffic-secondary-button:active {
   transform: scale(0.98);
 }
 
