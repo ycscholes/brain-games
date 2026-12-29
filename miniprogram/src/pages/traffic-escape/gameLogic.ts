@@ -1,3 +1,4 @@
+import { normalRoutes } from "./normal.generated";
 import type { TrainingDifficulty } from "../../utils/trainingStorage";
 import { CERTIFIED_TRAFFIC_ESCAPE_HARD_PUZZLES } from "./hardPuzzles.generated";
 
@@ -428,6 +429,39 @@ export function getTrafficEscapePuzzlePool(difficulty: TrafficEscapeDifficulty) 
       ? puzzle.solutionMoves.map((move) => ({ ...move }))
       : [...puzzle.solutionMoves],
   }));
+}
+
+export function loadNormalRoute(index: number, seed: number): TrafficEscapePuzzle {
+  const [positions, moves] = normalRoutes[index];
+  const layout = createSolvedTrafficLayout();
+  const vehicles = layout.vehicles.slice(0, positions.length);
+  vehicles.forEach((vehicle, i) => {
+    if (vehicle.orientation === "horizontal") vehicle.col = positions[i];
+    else vehicle.row = positions[i];
+  });
+  return {
+    ...layout,
+    id: "traffic-normal-" + index,
+    vehicles: assignTrafficVehicleAppearances(vehicles, createSeededRandom(seed)),
+    solutionMoves: moves.map(([i, delta]) => ({ vehicleId: vehicles[i].id, delta })),
+  };
+}
+
+const recentRoutes: number[] = [];
+let remainingRoutes: number[] = [];
+
+export function drawNormalRoute(seed: number) {
+  if (!remainingRoutes.length) remainingRoutes = normalRoutes.map((_, index) => index);
+  // At the start of a new cycle, skip the last five without removing them from the bag.
+  const random = createSeededRandom(seed);
+  let slot = Math.floor(random() * remainingRoutes.length);
+  while (recentRoutes.includes(remainingRoutes[slot])) {
+    slot = (slot + 1) % remainingRoutes.length;
+  }
+  const [index] = remainingRoutes.splice(slot, 1);
+  recentRoutes.push(index);
+  if (recentRoutes.length > 5) recentRoutes.shift();
+  return loadNormalRoute(index, seed);
 }
 
 export function createTrafficEscapePuzzle(difficulty: TrafficEscapeDifficulty, seed = Date.now()) {

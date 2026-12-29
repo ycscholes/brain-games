@@ -27,7 +27,7 @@ import {
   canAppend,
   evaluateExpression,
   GAME_SECONDS,
-  generateRound,
+  generateTimedRound,
   getPointsForAttempt,
   type CardValue,
   type Operator,
@@ -94,7 +94,7 @@ export default function TwentyFour() {
       persistedState?.round ??
       (practice
         ? drawPractice(readMastery(Taro.getStorageSync(MASTERY_KEY)), fractions, [], pool)
-        : generateRound()),
+        : generateTimedRound()),
   );
   const [phase] = useState<Phase>("playing");
   const [tokens, setTokens] = useState<Token[]>(() => persistedState?.tokens ?? []);
@@ -239,7 +239,7 @@ export default function TwentyFour() {
     startedAtRef.current = clock.now();
     scoreRef.current = 0;
     solvedCountRef.current = 0;
-    const nextRound = generateRound();
+    const nextRound = generateTimedRound();
     setRound(nextRound);
     setTokens([]);
     setScore(0);
@@ -317,7 +317,7 @@ export default function TwentyFour() {
           recent.current,
           remaining,
         )
-      : generateRound();
+      : generateTimedRound();
     setRound(nextGeneratedRound);
     setTokens([]);
     setHintUsed(false);

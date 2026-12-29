@@ -46,6 +46,24 @@
     background: var(--start-tint);
   }
 }
+.training-sheet.training-start {
+  .training-cover {
+    background: linear-gradient(115deg, #ffffff45, transparent 72%), var(--start-tint);
+    box-shadow: 0 4rpx 12rpx #26394e0d;
+  }
+  .training-box {
+    box-shadow: 0 4rpx 14rpx #26394e09;
+  }
+  .training-choice {
+    transition: background-color 120ms ease, border-color 120ms ease;
+  }
+  .training-chosen {
+    box-shadow: inset 0 0 0 2rpx #ffffff80;
+  }
+  .training-dock {
+    box-shadow: 0 -4rpx 18rpx #26394e08;
+  }
+}
 .start-heading,
 .start-meta {
   display: flex;
@@ -201,8 +219,8 @@
   background: linear-gradient(#ffffff12, transparent 70%), var(--start-accent);
   box-shadow:
     inset 0 4rpx 0 #ffffff36,
-    0 8rpx 0 #172f48,
-    0 14rpx 20rpx #102a431a;
+    0 3rpx 0 #183c5529,
+    0 7rpx 14rpx #183c5512;
   color: #fff;
   font-size: 36rpx;
   letter-spacing: 1rpx;
@@ -215,15 +233,15 @@
   }
   &:active,
   &.start-pressed {
-    transform: translateY(6rpx);
+    transform: translateY(3rpx);
     box-shadow:
       inset 0 3rpx 0 #0002,
-      0 2rpx 0 #172f48;
+      0 1rpx 0 #183c551f;
   }
   &[disabled] {
     background: #dce4e5;
     color: #495e65;
-    box-shadow: 0 5rpx 0 #bccbce;
+    box-shadow: 0 2rpx 0 #bccbce;
     transform: none;
     cursor: default;
   }
@@ -235,7 +253,7 @@
   background: #ffda75;
   box-shadow:
     inset 0 3rpx 0 #fff2b5,
-    0 3rpx 0 #1c304e66;
+    0 2rpx 0 #1c304e33;
   flex: none;
   display: flex;
   align-items: center;
@@ -251,7 +269,7 @@
 .start-detail {
   padding: 6rpx 16rpx;
   font-size: 26rpx;
-  background: #10264042;
+  background: #ffffff21;
   border-radius: 24rpx;
   white-space: nowrap;
 }

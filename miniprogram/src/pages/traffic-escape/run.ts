@@ -14,6 +14,7 @@ import { settleGame } from "../../services/gameSettlementService";
 import type { GameSettlementInput, GameSettlementResult } from "../../domain/training/settlement";
 import {
   createTrafficEscapePuzzle,
+  drawNormalRoute,
   createTrafficEscapeState,
   type TrafficEscapeMove,
   type TrafficEscapePuzzle,
@@ -66,7 +67,12 @@ export function nextRouteIndex(previousId?: string) {
   return indices.find(i => !progress[i]) ?? indices.find(i => progress[i] === 1 && routes[i].id !== previousId) ?? indices[0];
 }
 
-export function createTrafficEscapeRun(difficulty: TrainingDifficulty, seed = Date.now(), startedAt = Date.now(), puzzle = createTrafficEscapePuzzle(difficulty, seed)) {
+export function createTrafficEscapeRun(
+  difficulty: TrainingDifficulty,
+  seed = Date.now(),
+  startedAt = Date.now(),
+  puzzle = difficulty === "normal" ? drawNormalRoute(seed) : createTrafficEscapePuzzle(difficulty, seed),
+) {
   return createGameRun("traffic-escape", {
     difficulty,
     puzzle,

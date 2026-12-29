@@ -15,6 +15,7 @@ import {
   localDay,
   flip,
   getFlipLightsLevel,
+  savedLevels,
   scoreRound,
   shortestSolution,
 } from "./gameLogic";
@@ -49,11 +50,9 @@ interface RunResult {
 export function readBestMoves(): Record<number, number> {
   const raw = Taro.getStorageSync(FLIP_LIGHTS_BEST_MOVES_KEY);
   const best: Record<number, number> = {};
-  for (const { levels } of FLIP_LIGHTS_TIERS) {
-    for (const { id, target } of levels) {
-      const moves = raw?.[id];
-      if (Number.isSafeInteger(moves) && moves >= target) best[id] = moves;
-    }
+  for (const { id, target } of savedLevels.values()) {
+    const moves = raw?.[id];
+    if (Number.isSafeInteger(moves) && moves >= target) best[id] = moves;
   }
   return best;
 }
@@ -175,6 +174,7 @@ export function applyFlipLightsTool(runId: string, tool: "undo" | "reset" | "hin
   if (!run || run.status !== "active" || !run.payload.compact || run.payload.legacy) return null;
   const { board, moves, history = [], levelId, hint } = run.payload;
   const level = getFlipLightsLevel(levelId);
+  if (!level) return null;
   if (tool === "hint") {
     if (hint !== undefined) return null;
     const cell = shortestSolution(board, level.columns)?.[0];

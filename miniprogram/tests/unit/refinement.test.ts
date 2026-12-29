@@ -21,7 +21,7 @@ import {
   perfectBoards,
 } from "../../src/pages/netwalk/gameLogic";
 import { campReason } from "../../src/pages/tents-camp/gameLogic";
-import { FLIP_LIGHTS_TIERS } from "../../src/pages/flip-lights/gameLogic";
+import { FLIP_LIGHTS_TIERS, getFlipLightsLevel } from "../../src/pages/flip-lights/gameLogic";
 
 test("both home surfaces follow the curated sequence", () => {
   expect(groupGames(HOME_GAME_ITEMS, "").flatMap((g) => g.games)).toEqual(HOME_GAME_ITEMS);
@@ -122,7 +122,11 @@ test("extended lights preserve every old id and unlock the new half in order", (
   FLIP_LIGHTS_TIERS.forEach((t, i) =>
     t.levels.forEach((l, j) => {
       expect(l.number).toBe(j + 1);
-      expect(l.id).toBe(i * 10 + (j % 10) + 1 + (j >= 10 ? 30 : 0));
+      const oldId = i * 10 + (j % 10) + 1 + (j >= 10 ? 30 : 0);
+      const old = getFlipLightsLevel(oldId);
+      expect(old).toMatchObject({ id: oldId, tierIndex: i, number: j + 1 });
+      expect(l.id).toBe(old?.board === l.board ? oldId : oldId + 100);
+      expect(getFlipLightsLevel(l.id)).toEqual(l);
     }),
   );
 });

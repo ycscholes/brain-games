@@ -93,9 +93,23 @@ export function solveTwentyFour(values: number[], tier = 3): string | null {
   return search(values.map((value) => ({ value, expression: String(value) })));
 }
 
-export function generateRound(): GeneratedRound {
+const recentHands: string[] = [];
+
+function handKey(values: number[]) {
+  return [...values].sort((a, b) => a - b).join(",");
+}
+
+export function generateTimedRound(): GeneratedRound {
+  const round = generateRound(recentHands);
+  recentHands.push(handKey(round.cards.map(card => card.value)));
+  if (recentHands.length > 4) recentHands.shift();
+  return round;
+}
+
+export function generateRound(excluded: readonly string[] = []): GeneratedRound {
   for (let attempt = 0; attempt < 200; attempt += 1) {
     const values = Array.from({ length: 4 }, () => randomInt(MIN_CARD_VALUE, MAX_CARD_VALUE));
+    if (excluded.length && excluded.includes(handKey(values))) continue;
     const solution = solveTwentyFour(values);
     if (solution) {
       return {
@@ -105,9 +119,12 @@ export function generateRound(): GeneratedRound {
     }
   }
 
+  // Five distinct solvable hands guarantee an option outside the four-hand window.
+  const values = [[3, 3, 8, 8], [1, 2, 3, 4], [2, 2, 2, 3], [1, 1, 4, 6], [1, 1, 3, 8]]
+    .find(hand => !excluded.includes(handKey(hand)))!;
   return {
-    cards: [3, 3, 8, 8].map((value) => ({ value, label: String(value) })),
-    solution: "(8÷(3-8÷3))",
+    cards: values.map(value => ({ value, label: String(value) })),
+    solution: solveTwentyFour(values)!,
   };
 }
 

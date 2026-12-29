@@ -82,8 +82,8 @@ const TIER_DEFINITIONS = [
   { label: "高级", columns: 5, difficulty: "hard" },
 ] as const;
 
-// Keep IDs 1–30 stable for saved runs and personal records.
-export const FLIP_LIGHTS_LEVELS = BOARDS.map(([board, target], index) => {
+// Keep old boards addressable for saved runs. Progress is by slot, records by board ID.
+const originalLevels = BOARDS.map(([board, target], index) => {
   const tierIndex = Math.floor((index % 30) / 10);
   return {
     id: index + 1,
@@ -94,12 +94,42 @@ export const FLIP_LIGHTS_LEVELS = BOARDS.map(([board, target], index) => {
     target,
   };
 });
+const replacements: Partial<Record<number, [string, number]>> = {
+  17: ["0110010011100010", 5],
+  18: ["0111110111110000", 5],
+  19: ["1001000011111111", 6],
+  20: ["1010011000000101", 6],
+  46: ["1101110100111110", 7],
+  47: ["1000000100100101", 7],
+  48: ["0100100101011111", 7],
+  27: ["1101100000001001010000000", 8],
+  28: ["0111110000101000001111011", 8],
+  29: ["1000110110011011111001010", 9],
+  30: ["0010111111011010000110100", 9],
+  51: ["1100101111100100011011010", 9],
+  52: ["1011000101101101011000000", 10],
+  53: ["1011110011001000101101000", 10],
+  54: ["1011001010100110010111110", 10],
+  55: ["0100001111101100111100101", 11],
+  56: ["1001111001001001011110000", 11],
+  57: ["1101010000100100000100110", 11],
+};
+export const FLIP_LIGHTS_LEVELS = originalLevels.map(level => {
+  const replacement = replacements[level.id];
+  if (!replacement) return level;
+  const [board, target] = replacement;
+  return { ...level, id: level.id + 100, board, target };
+});
 export const FLIP_LIGHTS_TIERS = TIER_DEFINITIONS.map((tier, index) => ({
   ...tier,
   levels: FLIP_LIGHTS_LEVELS.filter((level) => level.tierIndex === index),
 }));
+export const savedLevels = new Map(
+  [...originalLevels, ...FLIP_LIGHTS_LEVELS].map(level => [level.id, level]),
+);
+
 export function getFlipLightsLevel(id: number) {
-  return FLIP_LIGHTS_LEVELS[id - 1];
+  return savedLevels.get(id);
 }
 
 export function scoreRound(moves: number, target: number) {

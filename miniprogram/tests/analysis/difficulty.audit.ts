@@ -60,7 +60,7 @@ for (const d of ["normal", "hard"] as const) {
       const seed = traffic.createSeededRandom(20261229);
       const roads =
         d === "normal"
-          ? sample(200, () => traffic.createTrafficEscapePuzzle(d, Math.floor(seed() * 2 ** 32)))
+          ? sample(200, () => traffic.drawNormalRoute(Math.floor(seed() * 2 ** 32)))
           : traffic.getTrafficEscapePuzzlePool(d);
       const fallback = new Set(
         traffic.getTrafficEscapePuzzlePool("normal").map(traffic.trafficLayoutKey),
@@ -153,7 +153,7 @@ test("math and memory", () => {
 test("timed 24 and hand streaks", () => {
   const keys = sample(1000, () =>
     cards
-      .generateRound()
+      .generateTimedRound()
       .cards.map((c) => c.value)
       .sort((a, b) => a - b)
       .join(","),

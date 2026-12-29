@@ -5,6 +5,7 @@ import {
   MIN_CARD_VALUE,
   evaluateExpression,
   generateRound,
+  generateTimedRound,
   getPointsForAttempt,
   getPointsForSolvedRound,
   solveTwentyFour,
@@ -87,4 +88,20 @@ describe("twenty-four game logic", () => {
 
     expect(evaluateExpression(tokens)).toBeCloseTo(24);
   });
+});
+
+test("timed hands exclude the previous four even with a stuck random source", () => {
+  const rng = jest.spyOn(Math, "random").mockReturnValue(0);
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      const { cards, solution } = generateTimedRound();
+      const key = cards.map(card => card.value).sort().join(",");
+      expect(keys.slice(-4)).not.toContain(key);
+      expect(solution).toBeTruthy();
+      keys.push(key);
+    }
+  } finally {
+    rng.mockRestore();
+  }
 });

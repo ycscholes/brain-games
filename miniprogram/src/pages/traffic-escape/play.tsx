@@ -133,7 +133,7 @@ export default function TrafficEscapePlay() {
       if (!settled) return;
       markRoute(payload);
       playComplete();
-      // Ordinary boards are generated on demand. Keep only the 100 most recent layouts.
+      // Keep only the 100 most recent layouts.
       delete records[layout];
       records[layout] = bestMoves;
       Taro.setStorageSync(storageKey, Object.fromEntries(Object.entries(records).slice(-100)));
