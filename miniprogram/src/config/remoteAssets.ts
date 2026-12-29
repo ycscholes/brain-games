@@ -7,7 +7,9 @@ import remoteAssetManifest from "../../config/remote-assets.json";
 const PET_ASSET_BASE_PATH = `assets/${remoteAssetManifest.petAssetVersion}/pets`;
 const AUDIO_ASSET_BASE_PATH = `assets/audio/${remoteAssetManifest.audioAssetVersion}`;
 const AUDIO_ASSET_PATHS = {
-  ambient: `${AUDIO_ASSET_BASE_PATH}/focus-ambient.m4a`,
+  home: `${AUDIO_ASSET_BASE_PATH}/home.m4a`,
+  focus: `${AUDIO_ASSET_BASE_PATH}/focus.m4a`,
+  gauntlet: `${AUDIO_ASSET_BASE_PATH}/gauntlet.m4a`,
   tap: `${AUDIO_ASSET_BASE_PATH}/tap.m4a`,
   correct: `${AUDIO_ASSET_BASE_PATH}/correct.m4a`,
   wrong: `${AUDIO_ASSET_BASE_PATH}/wrong.m4a`,

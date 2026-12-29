@@ -38,7 +38,7 @@ export default function GameGauntlet() {
   const [completedSession, setCompletedSession] = useState<GameGauntletSession | null>(null);
   const [awardedPoints, setAwardedPoints] = useState(0);
   const [status, setStatus] = useState<PageStatus>("ready");
-  useAmbientMusic(status === "ready");
+  useAmbientMusic(status === "ready" && session !== null, "gauntlet");
   const pendingNavigationRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastAutoEnteredLegKeyRef = useRef("");
 

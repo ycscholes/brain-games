@@ -149,7 +149,7 @@ export default function SettingsPage() {
         <View className="setting-row">
           <View>
             <Text className="setting-title">背景音乐</Text>
-            <Text className="setting-desc">仅在首页和训练准备阶段播放低音量专注音乐。</Text>
+            <Text className="setting-desc">首页、训练准备和闯关入口各有配乐，答题时自动停止。</Text>
           </View>
           <Switch checked={settings.musicEnabled} onChange={() => handleToggle("musicEnabled")} color="#4f46e5" />
         </View>

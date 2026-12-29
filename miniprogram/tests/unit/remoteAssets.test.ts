@@ -26,8 +26,13 @@ describe("HTTP remote assets", () => {
       "https://assets.example.test/assets/v1/pets/cat-idle.png",
     );
     await expect(resolveAudioAssetUrl("tap")).resolves.toBe(
-      "https://assets.example.test/assets/audio/v1/tap.m4a",
+      "https://assets.example.test/assets/audio/v2/tap.m4a",
     );
+    for (const scene of ["home", "focus", "gauntlet"] as const) {
+      await expect(resolveAudioAssetUrl(scene)).resolves.toBe(
+        `https://assets.example.test/assets/audio/v2/${scene}.m4a`,
+      );
+    }
     expect(getGameAtlasUrls("vehicles")).toEqual([
       "https://assets.example.test/assets/games/traffic-escape/v9/vehicle-atlas.png",
     ]);
@@ -114,7 +119,7 @@ test("retries public pet sprites on the HTTPS mirror and can switch back", async
         forceRefresh: true,
         failedUrl: await resolveAudioAssetUrl("tap"),
       }),
-    ).toBe("https://mirror.example.test/assets/audio/v1/tap.m4a");
+    ).toBe("https://mirror.example.test/assets/audio/v2/tap.m4a");
     await expect(
       resolvePetSpriteUrl("cat", "idle", {
         forceRefresh: true,

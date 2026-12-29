@@ -3,6 +3,7 @@ import Taro from "@tarojs/taro";
 import { getTrainingDifficultyLabel } from "../../utils/trainingStorage";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
 import { usePageShare } from "../../utils/share";
+import { useAmbientMusic } from "../../hooks/useAmbientMusic";
 import { buildGameRouteQuery, readGameRouteParams } from "../../utils/gameRoute";
 import MentalMathStartPanel, { type MentalMathGameMode } from "./components/MentalMathStartPanel";
 import {
@@ -38,6 +39,7 @@ function readStoredScore(gameMode: MentalMathGameMode, stageId: MathStageId) {
 export default function MentalMathStart() {
   usePageShare("pages/mental-math/index");
   const preset = readGameGauntletModePreset();
+  useAmbientMusic(!preset);
   const isGauntletPreset = preset !== null;
   const presetStageId =
     preset?.stageId && MATH_STAGES.some((stage) => stage.id === preset.stageId)

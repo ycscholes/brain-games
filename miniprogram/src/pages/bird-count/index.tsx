@@ -3,6 +3,7 @@ import Taro from "@tarojs/taro";
 import type { TrainingDifficulty } from "../../utils/trainingStorage";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
 import { usePageShare } from "../../utils/share";
+import { useAmbientMusic } from "../../hooks/useAmbientMusic";
 import { buildGameRouteQuery, readGameRouteParams } from "../../utils/gameRoute";
 import type { HeadCountDifficulty, HeadCountSpeedDifficulty } from "../head-count/gameLogic";
 import FarmCountStartPanel, { type FarmCountMode } from "./components/FarmCountStartPanel";
@@ -28,6 +29,7 @@ function readBest(
 export default function BirdCountStart() {
   usePageShare("pages/bird-count/index");
   const preset = readGameGauntletModePreset();
+  useAmbientMusic(!preset);
   const isGauntletPreset = preset !== null;
   const [mode, setMode] = useState<FarmCountMode>(
     preset?.farmMode ?? (readGameRouteParams().mode === "yard" ? "yard" : "speed"),

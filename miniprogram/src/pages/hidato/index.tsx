@@ -6,6 +6,7 @@ import { TrainingStart } from "../../components/TrainingSurface";
 import { getTrainingDifficultyLabel, type TrainingDifficulty } from "../../utils/trainingStorage";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
 import { usePageShare } from "../../utils/share";
+import { useAmbientMusic } from "../../hooks/useAmbientMusic";
 import { buildGameRouteQuery, readGameRouteParams } from "../../utils/gameRoute";
 import { HIDATO_CONFIG } from "./gameLogic";
 import { createHidatoRun } from "./run";
@@ -18,6 +19,7 @@ function readBest(difficulty: TrainingDifficulty) {
 export default function HidatoStart() {
   usePageShare("pages/hidato/index");
   const preset = readGameGauntletModePreset();
+  useAmbientMusic(!preset);
   const isGauntletPreset = preset !== null;
   const [difficulty, setDifficulty] = useState<TrainingDifficulty>(preset?.difficulty ?? "normal");
   const [descending, changeVariant] = useState(false);

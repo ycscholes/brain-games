@@ -1,5 +1,7 @@
 # 第三方音频台账
 
+以下台账仅适用于 v1。v2 的三首场景配乐及提示音说明见[音频备份](../asset-backups/aliyun-audio/README.md)。
+
 | 运行时文件 | 来源 | 作者 | 许可证 | 下载日期 | 转换 |
 | --- | --- | --- | --- | --- | --- |
 | `focus-ambient.m4a` | https://opengameart.org/content/sunset-walk-ambient-quiet-sweet-loop | KiluaBoy | CC0 | 2026-07-11 | `afconvert -f m4af -d aac -b 96000 SunsetWalk.wav focus-ambient.m4a` |

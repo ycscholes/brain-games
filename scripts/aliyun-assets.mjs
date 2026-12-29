@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
 const manifest = JSON.parse(
@@ -36,7 +36,7 @@ if (
 const directory = resolve(root, "asset-backups/aliyun-" + kind);
 const files = new Map();
 if (kind === "audio") {
-  for (const cue of ["focus-ambient", "tap", "correct", "wrong", "complete"]) {
+  for (const cue of ["home", "focus", "gauntlet", "tap", "correct", "wrong", "complete"]) {
     files.set(cue + ".m4a", "audio/" + audio + "/" + cue + ".m4a");
   }
 } else {
@@ -149,12 +149,19 @@ if (action === "verify" && pending.length)
   throw Error("Missing: " + pending.map((p) => p.target).join(", "));
 for (const { target, local, check, hash } of pending) {
   // Paths come exclusively from the manifest versions and the fixed public list.
-  const temp = "/tmp/brain-asset-" + randomUUID();
+  // Workbench uploads into an existing directory and keeps the local basename.
+  const directory = "/tmp/brain-asset-" + randomUUID();
+  const temp = directory + "/" + basename(local);
   const staged = target + "." + randomUUID();
-  workbench("upload", local, temp);
-  remote(
-    `trap 'rm -f ${temp} ${staged}' EXIT; echo '${hash}  ${temp}' | sha256sum -c -; mkdir -p ${dirname(target)}; install -m644 ${temp} ${staged}; ln ${staged} ${target}; ${check}`,
-  );
+  remote(`mkdir -m700 ${directory}`);
+  try {
+    workbench("upload", local, directory + "/");
+    remote(
+      `echo '${hash}  ${temp}' | sha256sum -c -; mkdir -p ${dirname(target)}; install -m644 ${temp} ${staged}; ln ${staged} ${target}; ${check}`,
+    );
+  } finally {
+    remote(`rm -f ${temp} ${staged}; rmdir ${directory}`);
+  }
 }
 console.log(
   "ECS verified " + plan.length + " files, uploaded " + pending.length,

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import Taro from "@tarojs/taro";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
 import { usePageShare } from "../../utils/share";
+import { useAmbientMusic } from "../../hooks/useAmbientMusic";
 import { buildGameRouteQuery, readGameRouteParams } from "../../utils/gameRoute";
 import MemoryChallengeStartPanel from "./components/MemoryChallengeStartPanel";
 import {
@@ -44,6 +45,7 @@ function readHighScore(mode: MemoryChallengeMode, n: MemoryChallengeN) {
 export default function MemoryChallengeStart() {
   usePageShare("pages/memory-challenge/index");
   const preset = readGameGauntletModePreset();
+  useAmbientMusic(!preset);
   const isGauntletPreset = preset !== null;
   const [mode, setMode] = useState<MemoryChallengeMode>(preset?.memoryMode ?? "shape");
   const [memoryN, setMemoryN] = useState<MemoryChallengeN>(preset?.memoryN === "3" ? 3 : 1);

@@ -49,7 +49,10 @@ test("ECS dry run matches the runtime versions and excludes private and design f
   );
   expect(images).not.toMatch(/\.env|reference-sheet|previews|app-icons|users\//);
   const audio = run("audio", "upload", "--dry-run");
-  expect(audio).toContain("/assets/audio/" + manifest.audioAssetVersion + "/tap.m4a");
+  for (const name of ["home", "focus", "gauntlet", "tap", "correct", "wrong", "complete"]) {
+    expect(audio).toContain(`/assets/audio/${manifest.audioAssetVersion}/${name}.m4a`);
+  }
+  expect(audio).not.toContain("focus-ambient");
   expect(audio).not.toContain("source-wav");
 });
 

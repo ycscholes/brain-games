@@ -5,6 +5,7 @@ import { TrainingStart } from "../../components/TrainingSurface";
 import FlipLightsIcon from "../../components/FlipLightsIcon";
 import { goToGamePlay } from "../../utils/gameRoute";
 import { usePageShare } from "../../utils/share";
+import { useAmbientMusic } from "../../hooks/useAmbientMusic";
 import { FLIP_LIGHTS_LEVELS, FLIP_LIGHTS_TIERS } from "./gameLogic";
 import {
   createDailyLightsRun,
@@ -17,6 +18,7 @@ import "./index.scss";
 
 export default function FlipLightsStart() {
   usePageShare("pages/flip-lights/index");
+  useAmbientMusic(true);
   const [best, setBest] = useState(readBestMoves);
   const [progress, setProgress] = useState(readFlipLightsProgress);
   const [daily, setDaily] = useState(() => FLIP_LIGHTS_TIERS.map((_, i) => readDailyBest(i)));

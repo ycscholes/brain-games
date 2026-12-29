@@ -105,7 +105,7 @@ function ensureHomeAssetsPreloaded() {
 export default function Index() {
   const clock = useGameClock();
   usePageShare("pages/index/index");
-  useAmbientMusic(true);
+  useAmbientMusic(true, "home");
 
   const [records, setRecords] = useState<TrainingRecord[]>([]);
   const [dashboard, setDashboard] = useState<DashboardView>({

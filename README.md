@@ -109,7 +109,7 @@ npm run assets:check    # 检查阿里云图片源文件
 
 小程序输出到 `miniprogram/dist/`。网页生产构建输出到 `miniprogram/dist-web/games/`，将该目录发布到 HTTPS 站点的 `/games/`，保留目录层级。官网 `website/index.html` 已链接到游戏大厅。使用哈希路由，刷新子页面时服务器只需提供 `/games/index.html` 及其静态资源。
 
-网页大厅位于 `miniprogram/src/pages/index/index.h5.tsx`，与小程序共用游戏目录、对局和结算逻辑。生产网页使用浏览器本地存储，按来源隔离，未启用微信登录、跨端同步或自动背景音乐。素材从同源 `/assets/` 加载，版本见 `miniprogram/config/remote-assets.json`。本地预览时以 `miniprogram/dist-web/` 为网站根目录，将宠物、车辆图集和音效分别映射到 `/assets/v1/pets/`、`/assets/games/traffic-escape/v8/`、`/assets/audio/v1/`。发布时仅上传 `games/`，沿用源站现有素材。
+网页大厅位于 `miniprogram/src/pages/index/index.h5.tsx`，与小程序共用游戏目录、对局和结算逻辑。生产网页使用浏览器本地存储，按来源隔离，未启用微信登录、跨端同步或自动背景音乐。素材从同源 `/assets/` 加载，版本见 `miniprogram/config/remote-assets.json`。本地预览时以 `miniprogram/dist-web/` 为网站根目录，将宠物、车辆图集和音效分别映射到 `/assets/v1/pets/`、`/assets/games/traffic-escape/v8/`、`/assets/audio/v2/`。发布时仅上传 `games/`，沿用源站现有素材。
 
 生产静态资源由阿里云 ECS 上的 Nginx 提供。历史导出工具只用于迁移恢复。
 

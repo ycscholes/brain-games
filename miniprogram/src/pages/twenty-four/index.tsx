@@ -13,6 +13,7 @@ import {
 } from "./practice";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
 import { usePageShare } from "../../utils/share";
+import { useAmbientMusic } from "../../hooks/useAmbientMusic";
 import { buildGameRouteQuery, readGameRouteParams } from "../../utils/gameRoute";
 import { createTwentyFourRun } from "./run";
 import { GAME_SECONDS } from "./gameLogic";
@@ -22,6 +23,7 @@ const STORAGE_KEY_PREFIX = "twenty_four_best";
 export default function TwentyFourStart() {
   usePageShare("pages/twenty-four/index");
   const preset = readGameGauntletModePreset();
+  useAmbientMusic(!preset);
   const [mastered, setMastered] = useState(() => readMastery(Taro.getStorageSync(MASTERY_KEY)));
   const [pending, setPending] = useState<string[]>([]);
   useDidShow(() => {

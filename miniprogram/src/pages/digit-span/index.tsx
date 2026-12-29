@@ -5,6 +5,7 @@ import { TrainingStart } from "../../components/TrainingSurface";
 import type { TrainingDifficulty } from "../../utils/trainingStorage";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
 import { usePageShare } from "../../utils/share";
+import { useAmbientMusic } from "../../hooks/useAmbientMusic";
 import { buildGameRouteQuery, readGameRouteParams } from "../../utils/gameRoute";
 import { createNumberOrderRun } from "../number-order/run";
 import { practiceKey, practiceStart } from "./practice";
@@ -21,6 +22,7 @@ function readBest(stars: boolean, difficulty: TrainingDifficulty) {
 
 export default function DigitSpanStart() {
   const preset = readGameGauntletModePreset();
+  useAmbientMusic(!preset);
   const [stars, setStars] = useState(() => !preset && readGameRouteParams().mode === "stars");
   const [difficulty, setDifficulty] = useState<TrainingDifficulty>(preset?.difficulty ?? "normal");
   const [best, setBest] = useState(() => readBest(stars, difficulty));

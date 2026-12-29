@@ -128,7 +128,7 @@ describe("audioFeedbackService", () => {
       "../../src/services/audio/audioFeedbackService"
     );
     await startAmbient();
-    mockResolveAudioAssetUrl.mockResolvedValueOnce("https://backup.example/ambient.m4a");
+    mockResolveAudioAssetUrl.mockResolvedValueOnce("https://backup.example/focus.m4a");
     mockContexts[0].onError.mock.calls[0][0]();
     stopAmbient();
     await flushPromises();
@@ -195,7 +195,7 @@ describe("audioFeedbackService", () => {
     );
 
     await startAmbient();
-    expect(mockResolveAudioAssetUrl).toHaveBeenCalledWith("ambient");
+    expect(mockResolveAudioAssetUrl).toHaveBeenCalledWith("focus");
     expect(mockContexts[0].options).toEqual({ useWebAudioImplement: false });
     expect(mockContexts[0].loop).toBe(true);
     expect(mockContexts[0].volume).toBe(0.18);
@@ -205,12 +205,67 @@ describe("audioFeedbackService", () => {
     expect(mockContexts[0].stop).toHaveBeenCalledTimes(1);
   });
 
-  test("silently drops ambient playback when URL resolution fails or music is disabled", async () => {
+  test("only the foreground page controls the loop, even if the previous page unloads late", async () => {
+    const { startAmbient, stopAmbient } = await import(
+      "../../src/services/audio/audioFeedbackService"
+    );
+    const home = Symbol();
+    const training = Symbol();
+    await Promise.all([startAmbient("home", home), startAmbient("home", home)]);
+    await startAmbient("home", home);
+    expect(mockContexts).toHaveLength(1);
+    expect(mockContexts[0].src).toBe("https://audio.example/home.m4a");
+    expect(mockContexts[0].play).toHaveBeenCalledTimes(1);
+
+    await startAmbient("focus", training);
+    expect(mockContexts[0].stop).toHaveBeenCalledTimes(1);
+    expect(mockContexts[0].destroy).toHaveBeenCalledTimes(1);
+    stopAmbient(home);
+    expect(mockContexts[1].stop).not.toHaveBeenCalled();
+    expect(mockContexts[1].src).toBe("https://audio.example/focus.m4a");
+    stopAmbient(training);
+    expect(mockContexts[1].destroy).toHaveBeenCalledTimes(1);
+  });
+
+  test("a slow home request cannot interrupt the gauntlet or its mirror retry", async () => {
+    const { startAmbient } = await import("../../src/services/audio/audioFeedbackService");
+    let finishHome!: (url: string) => void;
+    mockResolveAudioAssetUrl.mockReturnValueOnce(
+      new Promise<string>((resolve) => {
+        finishHome = resolve;
+      }),
+    );
+    const pending = startAmbient("home");
+    await startAmbient("gauntlet");
+    finishHome("https://audio.example/home.m4a");
+    await pending;
+    expect(mockContexts).toHaveLength(1);
+    expect(mockContexts[0].src).toBe("https://audio.example/gauntlet.m4a");
+    mockResolveAudioAssetUrl.mockResolvedValueOnce("https://backup.example/gauntlet.m4a");
+    mockContexts[0].onError.mock.calls[0][0]();
+    await flushPromises();
+    expect(mockContexts[0].src).toBe("https://backup.example/gauntlet.m4a");
+    expect(mockContexts[0].loop).toBe(true);
+  });
+
+  test("music can be disabled independently from cues", async () => {
+    mockReadAppSettings.mockReturnValue({ soundEnabled: true, musicEnabled: false });
+    const { startAmbient, playTap } = await import("../../src/services/audio/audioFeedbackService");
+    await startAmbient("home");
+    playTap();
+    await flushPromises();
+    expect(mockResolveAudioAssetUrl).toHaveBeenCalledTimes(1);
+    expect(mockContexts[0].src).toBe("https://audio.example/tap.m4a");
+  });
+
+  test("a failed URL can be resolved again on the next visit", async () => {
     mockResolveAudioAssetUrl.mockResolvedValueOnce("");
     const { startAmbient } = await import("../../src/services/audio/audioFeedbackService");
 
     await startAmbient();
     expect(mockContexts).toHaveLength(0);
+    await startAmbient();
+    expect(mockContexts).toHaveLength(1);
   });
 
   test("stops ambient music immediately when music is disabled from settings", async () => {

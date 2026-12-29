@@ -5,13 +5,15 @@ import { readAppSettings, type AppSettings } from "../../utils/trainingStorage";
 type AudioContext = ReturnType<typeof Taro.createInnerAudioContext>;
 type SoundCue = "tap" | "correct" | "wrong" | "complete";
 
+export type MusicScene = Exclude<AudioAssetId, SoundCue>;
+
 const TAP_THROTTLE_MS = 80;
 const AMBIENT_VOLUME = 0.18;
 const cueContexts = new Map<SoundCue, AudioContext>();
 const urlPromises = new Map<AudioAssetId, Promise<string>>();
-let ambientContext: AudioContext | null = null;
-let ambientRequested = false;
-let ambientRequestVersion = 0;
+type AmbientRequest = { owner: symbol; scene: MusicScene; context?: AudioContext };
+const defaultOwner = Symbol("ambient");
+let ambient: AmbientRequest | null = null;
 let lastTapAt = 0;
 let suspended = false;
 let audioGeneration = 0;
@@ -37,8 +39,8 @@ function createContext(useWebAudioImplement: boolean, asset: AudioAssetId): Audi
       .then((url) => {
         if (!url || url === failedUrl || context.src !== failedUrl) return;
         const settings = readAppSettings();
-        if (asset === "ambient") {
-          if (!ambientRequested || !settings.musicEnabled || ambientContext !== context) return;
+        if (asset === "home" || asset === "focus" || asset === "gauntlet") {
+          if (!settings.musicEnabled || ambient?.context !== context) return;
         } else if (!settings.soundEnabled || cueContexts.get(asset) !== context) return;
         urlPromises.set(asset, Promise.resolve(url));
         context.src = url;
@@ -108,41 +110,54 @@ export function playComplete(): void {
   void playCue("complete");
 }
 
-export async function startAmbient(): Promise<void> {
+export async function startAmbient(
+  scene: MusicScene = "focus",
+  owner = defaultOwner,
+): Promise<void> {
   if (suspended) return;
-  ambientRequested = true;
-  const requestVersion = ++ambientRequestVersion;
-  if (!readAppSettings().musicEnabled) return;
-
-  const url = await getAudioUrl("ambient");
-  if (
-    !url ||
-    !ambientRequested ||
-    requestVersion !== ambientRequestVersion ||
-    !readAppSettings().musicEnabled
-  ) {
+  if (!readAppSettings().musicEnabled) {
+    stopAmbient();
+    return;
+  }
+  // Page show and mount can both request the same track.
+  if (ambient?.owner === owner && ambient.scene === scene) return;
+  stopAmbient();
+  const request: AmbientRequest = { owner, scene };
+  ambient = request;
+  const url = await getAudioUrl(scene);
+  if (ambient !== request) return;
+  if (!url || !readAppSettings().musicEnabled) {
+    if (!url) urlPromises.delete(scene);
+    ambient = null;
     return;
   }
 
   try {
-    const context = ambientContext || createContext(false, "ambient");
-    ambientContext = context;
+    const context = createContext(false, scene);
+    request.context = context;
     context.loop = true;
     context.volume = AMBIENT_VOLUME;
     context.src = url;
     playSafely(context);
   } catch {
-    // Ambient music is deliberately best-effort.
+    stopAmbient(owner);
   }
 }
 
-export function stopAmbient(): void {
-  ambientRequested = false;
-  ambientRequestVersion += 1;
+export function stopAmbient(owner?: symbol): void {
+  // A previous page may finish unloading after the next one has started.
+  if (!ambient || (owner && ambient.owner !== owner)) return;
+  const { context } = ambient;
+  ambient = null;
   try {
-    ambientContext?.stop();
+    context?.stop();
   } catch {
-    // Ignore a stale native context.
+    // A stale native context can reject stop but still needs disposal.
+  }
+  try {
+    context?.destroy();
+  } catch {
+    // Ignore an already released native context.
   }
 }
 
@@ -157,8 +172,6 @@ export function suspendAudio(): void {
   audioGeneration++;
   stopAmbient();
   const contexts = [...cueContexts.values()];
-  if (ambientContext) contexts.push(ambientContext);
-  ambientContext = null;
   cueContexts.clear();
   lastTapAt = 0;
   for (const context of contexts) {

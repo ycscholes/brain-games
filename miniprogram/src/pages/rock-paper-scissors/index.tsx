@@ -5,6 +5,7 @@ import { TrainingStart } from "../../components/TrainingSurface";
 import { getTrainingDifficultyLabel, type TrainingDifficulty } from "../../utils/trainingStorage";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
 import { usePageShare } from "../../utils/share";
+import { useAmbientMusic } from "../../hooks/useAmbientMusic";
 import { buildGameRouteQuery, readGameRouteParams } from "../../utils/gameRoute";
 import { readRockPaperScissorsHighScore } from "./highScoreStorage";
 import { variants, type Variant } from "./gameLogic";
@@ -22,6 +23,7 @@ const DIFFICULTY_CONFIG = {
 export default function RockPaperScissorsStart() {
   usePageShare("pages/rock-paper-scissors/index");
   const preset = readGameGauntletModePreset();
+  useAmbientMusic(!preset);
   const isGauntletPreset = preset !== null;
   const [difficulty, setDifficulty] = useState<Difficulty>(
     preset?.mode === "3" || preset?.difficulty === "hard" ? 3 : 1,
