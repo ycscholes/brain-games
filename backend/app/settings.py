@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     wechat_app_id: str = ""
     wechat_app_secret: str = ""
     public_base_url: str = "http://127.0.0.1:8000"
+    custom_pet_generation_enabled: bool = False
     ai_provider_url: str = ""
     ai_provider_token: str = Field(default="", max_length=4096)
     ai_provider_timeout_seconds: int = Field(default=60, ge=2, le=300)

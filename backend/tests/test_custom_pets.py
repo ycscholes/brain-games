@@ -202,6 +202,7 @@ def add_candidate_files(engine, settings, job_id: str, *, version: int = 1, mood
 
 
 def enable_test_ai(settings) -> None:
+    settings.custom_pet_generation_enabled = True
     object.__setattr__(settings, "ai_provider_url", "https://ai.example.test/v1/custom-pet")
     object.__setattr__(settings, "ai_provider_token", "test-provider-token")
     object.__setattr__(settings, "ai_provider_timeout_seconds", 3)
@@ -222,6 +223,7 @@ def pet_client(settings, engine, tmp_path):
 
 
 def test_unconfigured_ai_rejects_new_chargeable_actions_without_reserving_points(settings, engine, pet_client) -> None:
+    settings.custom_pet_generation_enabled = True
     seed_snapshot(engine)
     client, token = pet_client
     headers = {"Authorization": f"Bearer {token}"}
@@ -771,9 +773,30 @@ def test_deleting_two_adopted_pets_during_new_upload_intent_queues_both(settings
         assert session.get(CustomPetJob, "adopted-1").status == "deleting"
 
 
-def test_exact_three_hundred_point_balance_can_be_reserved_and_refunded(settings, engine, pet_client) -> None:
+def test_generation_paused_even_with_provider(settings, engine, pet_client) -> None:
     enable_test_ai(settings)
-    seed_snapshot(engine, snapshot(balance=300, reserved=0))
+    settings.custom_pet_generation_enabled = False
+    seed_snapshot(engine)
+    client, token = pet_client
+    for action in ("createUploadIntent", "submit", "reroll"):
+        response = client.post("/api/custom-pets", headers={"Authorization": f"Bearer {token}"}, json={"action": action})
+        assert response.status_code == 503
+    with Session(engine) as session:
+        assert session.scalar(select(CustomPetJob)) is None
+        assert session.scalar(select(PetAccount)).balance == 1000
+
+
+def test_exact_price_cannot_start_generation(settings, engine, pet_client) -> None:
+    enable_test_ai(settings)
+    seed_snapshot(engine, snapshot(balance=300))
+    client, token = pet_client
+    response = client.post("/api/custom-pets", headers={"Authorization": f"Bearer {token}"}, json={"action": "createUploadIntent"})
+    assert response.status_code == 409
+
+
+def test_balance_above_price_can_be_reserved_and_refunded(settings, engine, pet_client) -> None:
+    enable_test_ai(settings)
+    seed_snapshot(engine, snapshot(balance=301, reserved=0))
     client, token = pet_client
     headers = {"Authorization": f"Bearer {token}"}
     intent = client.post("/api/custom-pets", headers=headers, json={"action": "createUploadIntent"}).json()["data"]
@@ -787,7 +810,7 @@ def test_exact_three_hundred_point_balance_can_be_reserved_and_refunded(settings
     assert submitted.status_code == 200, submitted.text
     with Session(engine) as session:
         account = session.scalar(select(PetAccount))
-        assert account.balance == Decimal(0)
+        assert account.balance == Decimal(1)
         assert account.reserved_balance == Decimal(300)
 
     cancelled = client.post("/api/custom-pets", headers=headers, json={"action": "cancel", "jobId": intent["jobId"]})
@@ -795,13 +818,13 @@ def test_exact_three_hundred_point_balance_can_be_reserved_and_refunded(settings
     assert cancelled.status_code == 200
     with Session(engine) as session:
         account = session.scalar(select(PetAccount))
-        assert account.balance == Decimal(300)
+        assert account.balance == Decimal(301)
         assert account.reserved_balance == Decimal(0)
 
 
 @pytest.mark.parametrize(
     ("balance", "reserved"),
-    [(300, 0), (500.75, 0.25)],
+    [(301, 0), (500.75, 0.25)],
 )
 def test_reserved_balance_snapshot_can_sync_after_custom_pet_submission(
     settings, engine, pet_client, balance: int | float, reserved: int | float,

@@ -799,6 +799,7 @@ def test_reroll_worker_failure_restores_previous_version_and_preview(settings, e
     settings.public_base_url = "http://testserver"
     settings.ai_provider_url = "https://provider.invalid"
     settings.ai_provider_token = "test-token"
+    settings.custom_pet_generation_enabled = True
     seed_preview_for_reroll(engine, settings)
     app = create_app(settings=settings, engine=engine)
     token = create_access_token("user-1", settings)

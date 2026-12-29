@@ -95,6 +95,8 @@ def _save_snapshot(session: Session, owner_id: str, snapshot: dict[str, Any], pe
 
 
 def _require_ai(settings: Any) -> None:
+    if not settings.custom_pet_generation_enabled:
+        raise HTTPException(status_code=503, detail="自定义宠物生成已暂停")
     if not is_configured(settings):
         raise HTTPException(status_code=503, detail="AI image generation is not configured")
 
@@ -146,7 +148,7 @@ def _create_upload_intent(session: Session, owner_id: str, settings: Any) -> dic
             continue
         raise HTTPException(status_code=409, detail="custom pet task already active")
 
-    if _decimal(pet_data.get("balance")) < CUSTOM_PET_PRICE:
+    if _decimal(pet_data.get("balance")) <= CUSTOM_PET_PRICE:
         raise HTTPException(status_code=409, detail="insufficient pet points")
     job_id = f"custom_pet_job_{uuid.uuid4().hex}"
     object_path = f"users/{owner_id}/custom-pets/{job_id}/source/source.jpg"
@@ -215,7 +217,7 @@ def _submit(session: Session, owner_id: str, event: dict[str, Any], settings: An
 
     pet_data = _pet_data(snapshot)
     balance = _decimal(pet_data.get("balance"))
-    if balance < CUSTOM_PET_PRICE:
+    if balance <= CUSTOM_PET_PRICE:
         raise HTTPException(status_code=409, detail="insufficient pet points")
     entitlement = _entitlement(session, user.id, create=True)
     if _generation_count(entitlement) >= MAX_CUSTOM_PET_GENERATIONS:

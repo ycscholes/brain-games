@@ -74,6 +74,7 @@ export default defineConfig<"webpack5">(async (merge) => {
     //   data: `@use "@nutui/nutui-taro/dist/styles/variables.scss";`,
     // },
     defineConstants: {
+      __CUSTOM_PET_GENERATION_ENABLED__: "false",
       __TARO_API_BASE_URL__: JSON.stringify(apiBaseUrl),
       __PET_FALLBACK_URL__: JSON.stringify(
         process.env.TARO_ENV === "weapp" ? resolveEnvValue("TARO_PET_FALLBACK_URL") : "",

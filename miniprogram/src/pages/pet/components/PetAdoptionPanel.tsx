@@ -11,7 +11,7 @@ export interface PetAdoptionPanelProps {
   onSkinChange: (skin: PetSkin) => void;
   onNameChange: (name: string) => void;
   onAdopt: () => void;
-  onOpenCustomPet: () => void;
+  onOpenCustomPet?: () => void;
 }
 
 export default function PetAdoptionPanel({
@@ -81,9 +81,11 @@ export default function PetAdoptionPanel({
             {nextAdoptionCost === 0 ? "免费领养" : `${nextAdoptionCost} 积分领养`}
           </Text>
         </View>
-        <View className="stage-button custom-adoption-button" onClick={onOpenCustomPet}>
-          <Text className="stage-button-text">AI 自定义宠物 · 预冻 300 积分</Text>
-        </View>
+        {__CUSTOM_PET_GENERATION_ENABLED__ && onOpenCustomPet && (
+          <View className="stage-button custom-adoption-button" onClick={onOpenCustomPet}>
+            <Text className="stage-button-text">AI 自定义宠物 · 预冻 300 积分</Text>
+          </View>
+        )}
       </View>
     </View>
   );

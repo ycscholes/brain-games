@@ -34,3 +34,4 @@ declare namespace NodeJS {
     TARO_DEV_IDENTITY: string;
   }
 }
+declare const __CUSTOM_PET_GENERATION_ENABLED__: boolean;
