@@ -1,12 +1,15 @@
-import { ScrollView, Text, View } from "@tarojs/components";
-import type { FoodItem, PetData, PetSkin } from "../../../domain/pet/types";
+import { useState } from "react";
+import { Image, ScrollView, Text, View } from "@tarojs/components";
+import { getPetGardenUrl } from "../../../config/remoteAssets";
+import type { FoodItem, PetData } from "../../../domain/pet/types";
 import type { PetSpriteMood } from "../../../domain/pet/sprite";
 import PetSprite from "./PetSprite";
-import PetFoodPanel, { FoodIcon } from "./PetFoodPanel";
+import PetFoodPanel from "./PetFoodPanel";
 
 export interface PetFeedBurst {
   id: number;
   food: FoodItem;
+  hunger: number;
 }
 
 export interface PetOverviewPanelProps {
@@ -14,7 +17,7 @@ export interface PetOverviewPanelProps {
   orderedPets: PetData[];
   activePet: PetData | null;
   activePetId: string | undefined;
-  selectedSkin: PetSkin;
+
   balance: number;
   hungerPercent: number;
   statusText: string;
@@ -39,7 +42,7 @@ export default function PetOverviewPanel({
   orderedPets,
   activePet,
   activePetId,
-  selectedSkin,
+
   balance,
   hungerPercent,
   statusText,
@@ -58,47 +61,54 @@ export default function PetOverviewPanel({
   onCuddle,
   onFeed,
 }: PetOverviewPanelProps) {
+  const [failed, setFailed] = useState(false);
+  const garden = getPetGardenUrl();
   const canFeed = Boolean(activePet && activePet.status !== "dead");
 
   return (
     <>
       <View className="pet-stage">
-        <View className="stage-sky">
-          <View className="stage-cloud stage-cloud-left" />
-          <View className="stage-cloud stage-cloud-right" />
-        </View>
-        <View className="stage-hills" />
-
-        <View className="stage-hud" onClick={() => pets.length > 0 && onOpenPetPicker()}>
+        {garden && !failed && (
+          <Image
+            className="garden"
+            src={garden}
+            mode="aspectFill"
+            onError={() => setFailed(true)}
+          />
+        )}
+        <View className="stage-hud">
           <View className="stage-hud-panel">
             <View className="pet-hud-main">
-              <Text className="pet-name-text">{activePet?.name || "空的小院"}</Text>
-              <Text className={`pet-state-text pet-state-${activePet?.status || "empty"}`}>
-                {statusText}
-              </Text>
+              <View className="pet-identity" onClick={() => pets.length > 0 && onOpenPetPicker()}>
+                <Text className="pet-name-text">{activePet?.name || "空的小院"}</Text>
+                {activePet?.assetRef?.kind === "custom" && <Text>AI 生成</Text>}
+              </View>
+              {activePet && (
+                <Text className={`pet-state-text pet-state-${activePet.status}`}>{statusText}</Text>
+              )}
+              <Text className="resource-pill">积分 {balance}</Text>
             </View>
-            <View className="pet-hud-metrics">
+            {canFeed && (
               <View className="mini-hunger">
-                <Text className="mini-hunger-label">饱食</Text>
+                <Text>饱食</Text>
                 <View className="mini-hunger-track">
                   <View className="mini-hunger-fill" style={{ width: `${hungerPercent}%` }} />
                 </View>
-                <Text className="mini-hunger-value">{Math.round(hungerPercent)}%</Text>
+                <Text>{Math.round(hungerPercent)}%</Text>
               </View>
-              <View className="resource-pill">
-                <Text className="resource-label">积分</Text>
-                <Text className="resource-value">{balance}</Text>
-              </View>
-            </View>
+            )}
           </View>
         </View>
 
-        <View className="stage-pet-zone" onClick={onCuddle}>
+        <View className="stage-pet-zone" onClick={canFeed ? onCuddle : undefined}>
           <View className={`stage-speech speech-${feedbackKind}`}>
-            <Text className="stage-speech-text">{activePetLine}</Text>
+            <Text className="stage-speech-text">
+              {feedBurst && canFeed && feedbackKind === "feed"
+                ? `饱食 ${Math.round(feedBurst.hunger)}% · −${feedBurst.food.cost}分`
+                : activePetLine}
+            </Text>
           </View>
 
-          <View className="stage-pet-shadow" />
           {activePet ? (
             <PetSprite
               skin={activePet.skin}
@@ -109,23 +119,6 @@ export default function PetOverviewPanel({
               selected
               className="stage-pet-sprite"
             />
-          ) : (
-            <PetSprite
-              skin={selectedSkin}
-              size="xl"
-              mood="idle"
-              className="stage-pet-sprite stage-pet-empty"
-            />
-          )}
-
-          {feedBurst ? (
-            <View key={feedBurst.id} className="feed-burst stage-feed-burst">
-              <View className="feed-burst-food">
-                <FoodIcon food={feedBurst.food} />
-              </View>
-              <Text className="feed-burst-value">+{feedBurst.food.restoreHunger}</Text>
-              <Text className="feed-burst-cost">-{feedBurst.food.cost}分</Text>
-            </View>
           ) : null}
         </View>
 
@@ -136,19 +129,16 @@ export default function PetOverviewPanel({
 
           <View className="stage-actions">
             {canFeed ? (
-              <View className="stage-button action-cuddle" onClick={onCuddle}>
-                <Text className="stage-button-icon">♡</Text>
+              <View className="stage-button action-cuddle" onClick={canFeed ? onCuddle : undefined}>
                 <Text className="stage-button-text">抚摸</Text>
               </View>
             ) : null}
             {pets.length > 0 ? (
               <View className="stage-button action-pick" onClick={onOpenPetPicker}>
-                <Text className="stage-button-icon">⇄</Text>
-                <Text className="stage-button-text">选择宠物</Text>
+                <Text className="stage-button-text">换伙伴</Text>
               </View>
             ) : null}
             <View className="stage-button adopt-button" onClick={onOpenAdoption}>
-              <Text className="stage-button-icon">＋</Text>
               <Text className="stage-button-text">领养</Text>
             </View>
           </View>
@@ -187,7 +177,10 @@ export default function PetOverviewPanel({
                   </View>
                   <View className="pet-picker-copy">
                     <Text className="pet-picker-name">{pet.name}</Text>
-                    <Text className="pet-picker-status">{getStatusText(pet)}</Text>
+                    <Text className="pet-picker-status">
+                      {getStatusText(pet)}
+                      {pet.assetRef?.kind === "custom" ? " · AI 生成" : ""}
+                    </Text>
                   </View>
                   {activePetId === pet.id ? <Text className="pet-picker-current">当前</Text> : null}
                   {pet.assetRef?.kind === "custom" ? (

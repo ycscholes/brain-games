@@ -73,3 +73,9 @@
 - `tests/unit/remoteAssets.test.ts`：远程地址解析。
 - `tests/unit/customPetService.test.ts`：私有图片 URL 缓存。
 - `tests/unit/customPetDomain.test.js`：任务状态和错误分类。
+
+## 晴日小院显示约定
+
+顶部显示伙伴状态和可用积分，点击名字或「换伙伴」打开列表。喂食卡片显示原价和按当前饱食上限估算的恢复量，余额不足时改为显示差额。成功气泡使用结算后的饱食值。满饱食时继续喂食仍会扣分。空院和已离开的伙伴不展示喂食和抚摸入口。
+
+背景单独使用 `petCourtyardAssetVersion`，由小院页面加载 `/assets/games/pet-courtyard/v1/garden.jpg`。未发布或加载失败时保留天空与草地渐变，不阻塞领养、喂食和切换。标准宠物和食物仍按原版本加载。背景源文件位于 `asset-backups/aliyun-images/games/pet-courtyard/v1/garden.jpg`。

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Image, Text, View } from "@tarojs/components";
 import { resolveCachedFoodIconUrl, resolveFoodIconUrl } from "../../../config/remoteAssets";
-import type { FoodItem, PetData } from "../../../domain/pet/types";
+import { foodDisplay } from "../petFoodDisplay";
+import { MAX_HUNGER, type FoodItem, type PetData } from "../../../domain/pet/types";
 
 export interface PetFoodPanelProps {
   pet: PetData | null;
@@ -76,22 +77,32 @@ export default function PetFoodPanel({ pet, foods, balance, onFeed }: PetFoodPan
   }
 
   return (
-    <View className="food-dock">
-      {foods.map((food) => (
-        <View
-          key={food.id}
-          className={`food-button ${balance >= food.cost ? "food-button-ready" : "food-button-disabled"}`}
-          onClick={() => onFeed(food)}
-        >
-          <View className="food-button-icon">
-            <FoodIcon food={food} />
-          </View>
-          <View className="food-button-copy">
-            <Text className="food-button-name">{food.name}</Text>
-            <Text className="food-button-cost">{food.cost}分</Text>
-          </View>
-        </View>
-      ))}
+    <View>
+      <View className="food-title">
+        <Text>喂食</Text>
+        <Text className="food-hint">
+          {pet.hunger >= MAX_HUNGER ? "已吃饱，继续喂食仍扣分" : "花费积分 · 增加饱食"}
+        </Text>
+      </View>
+      <View className="food-dock">
+        {foods.map((food) => {
+          const { gain, shortfall } = foodDisplay(food, pet.hunger, balance);
+          return (
+            <View
+              key={food.id}
+              className={`food-button ${shortfall ? "shortfall" : ""}`}
+              onClick={() => onFeed(food)}
+            >
+              <FoodIcon food={food} />
+              <Text>{food.name}</Text>
+              <Text className="food-button-cost">
+                {food.cost}分 ·{" "}
+                <Text className="food-gain">{shortfall ? `差${shortfall}分` : `+${gain}`}</Text>
+              </Text>
+            </View>
+          );
+        })}
+      </View>
     </View>
   );
 }

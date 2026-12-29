@@ -56,7 +56,10 @@ export default function PetAdoptionPanel({
                 onClick={() => onSkinChange(skin)}
               >
                 <PetSprite skin={skin} size="sm" selected={selectedSkin === skin} />
-                <Text className="skin-name">{PET_SKIN_NAME[skin]}</Text>
+                <Text className="skin-name">
+                  {selectedSkin === skin ? "已选 " : ""}
+                  {PET_SKIN_NAME[skin]}
+                </Text>
               </View>
             ))}
           </View>
@@ -79,7 +82,7 @@ export default function PetAdoptionPanel({
           </Text>
         </View>
         <View className="stage-button custom-adoption-button" onClick={onOpenCustomPet}>
-          <Text className="stage-button-text">AI 自定义宠物 · 300 积分</Text>
+          <Text className="stage-button-text">AI 自定义宠物 · 预冻 300 积分</Text>
         </View>
       </View>
     </View>

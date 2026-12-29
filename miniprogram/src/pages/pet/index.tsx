@@ -25,7 +25,7 @@ import type { PetSpriteMood } from "../../domain/pet/sprite";
 import { deleteCustomPet } from "../../services/custom-pet/customPetService";
 import "./index.scss";
 
-type PetFeedbackKind = "idle" | "switch" | "feed" | "cuddle" | "error";
+type PetFeedbackKind = "idle" | "switch" | "feed" | "cuddle";
 
 export default function PetPage() {
   usePageShare("pages/pet/index");
@@ -77,11 +77,12 @@ export default function PetPage() {
   );
 
   const showFeedBurst = useCallback(
-    (food: FoodItem) => {
+    (food: FoodItem, hunger: number) => {
       clearFeedBurstTimer();
       setFeedBurst({
         id: Date.now(),
         food,
+        hunger,
       });
       feedBurstTimerRef.current = setTimeout(() => {
         setFeedBurst(null);
@@ -161,39 +162,17 @@ export default function PetPage() {
   const getStatusText = (pet: PetData) => {
     if (pet.status === "dead") return "已离开";
     if (pet.status === "hungry") return "需要喂食";
-    return "状态稳定";
+    return "状态好";
   };
 
   const activePetLine = useMemo(() => {
-    if (!activePet) {
-      return "小院还空着，先领养第一位伙伴吧。";
-    }
-
-    if (activePet.status === "dead") {
-      return `${activePet.name} 的小木牌还留在院子里。`;
-    }
-
-    if (feedbackKind === "feed") {
-      return `${activePet.name} 吃饱了，开心地摇了摇尾巴。`;
-    }
-
-    if (feedbackKind === "cuddle") {
-      return `${activePet.name} 贴过来蹭了蹭你。`;
-    }
-
-    if (feedbackKind === "switch") {
-      return `${activePet.name} 跑到了小院中央。`;
-    }
-
-    if (feedbackKind === "error") {
-      return "资源还差一点，先去完成训练吧。";
-    }
-
-    if (activePet.status === "hungry") {
-      return `${activePet.name} 的肚子咕咕叫，想吃点东西。`;
-    }
-
-    return `${activePet.name} 正在小院里等你。`;
+    if (!activePet) return "来领养一位伙伴吧！";
+    if (activePet.status === "dead") return "谢谢你陪我度过的时光。";
+    if (feedbackKind === "feed")
+      return activePet.status === "hungry" ? "还想再吃一点！" : "真好吃！";
+    if (feedbackKind === "cuddle") return "好舒服呀！";
+    if (feedbackKind === "switch") return "我来啦！";
+    return activePet.status === "hungry" ? "肚子咕咕叫了！" : "摸摸我的头吧！";
   }, [activePet, feedbackKind]);
 
   useEffect(() => {
@@ -204,12 +183,17 @@ export default function PetPage() {
     };
   }, [clearFeedBurstTimer, clearFeedbackTimer, clearPetMotionTimer]);
 
+  const previousId = useRef(activePetId);
   useEffect(() => {
-    if (activePetStatus) {
-      playPetMotion(activePetStatus === "dead" ? "idle" : "cuddle", 720);
-      playFeedback("switch", 1100);
+    if (previousId.current !== activePetId || activePetStatus === "dead") {
+      previousId.current = activePetId;
+      clearFeedBurstTimer();
+      setFeedBurst(null);
+      const arriving = activePetId && activePetStatus !== "dead";
+      playPetMotion(arriving ? "cuddle" : "idle", 720);
+      playFeedback(arriving ? "switch" : "idle", 1100);
     }
-  }, [activePetId, activePetStatus, playFeedback, playPetMotion]);
+  }, [activePetId, activePetStatus, clearFeedBurstTimer, playFeedback, playPetMotion]);
 
   const closeAdoptionDialog = useCallback(() => {
     setShowAdoptionDialog(false);
@@ -273,10 +257,10 @@ export default function PetPage() {
       const result = feedPet(activePet.id, food.restoreHunger, food.cost);
       if (!result.success) {
         let message = "积分不够";
-        if (result.pet && result.pet.status === "dead") {
+        if (!result.pet || result.pet.status === "dead") {
           message = "已离开的宠物无法喂食";
         }
-        playFeedback("error", 1200);
+        setStorageData(result.data);
         Taro.showToast({
           title: message,
           icon: "none",
@@ -287,7 +271,7 @@ export default function PetPage() {
       setStorageData(result.data);
       playPetMotion("feed", 760);
       playFeedback("feed", 1400);
-      showFeedBurst(food);
+      showFeedBurst(food, result.pet?.hunger ?? activePet.hunger);
     },
     [activePet, foodItems, playFeedback, playPetMotion, showFeedBurst],
   );
@@ -332,7 +316,6 @@ export default function PetPage() {
         orderedPets={orderedPets}
         activePet={activePet}
         activePetId={storageData.activePetId ?? undefined}
-        selectedSkin={selectedSkin}
         balance={storageData.balance}
         hungerPercent={hungerPercent}
         statusText={statusText}
@@ -352,7 +335,7 @@ export default function PetPage() {
         onFeed={(food) => handleFeed(food.id)}
       />
       <PetAdoptionPanel
-        visible={showAdoptionDialog}
+        visible={showAdoptionDialog && !showCustomPetFlow}
         nextAdoptionCost={nextAdoptionCost}
         selectedSkin={selectedSkin}
         newName={newName}
@@ -367,8 +350,12 @@ export default function PetPage() {
       />
       {showCustomPetFlow ? (
         <CustomPetFlow
-          onClose={() => setShowCustomPetFlow(false)}
+          onClose={() => {
+            setShowAdoptionDialog(false);
+            setShowCustomPetFlow(false);
+          }}
           onAdopted={() => {
+            setShowAdoptionDialog(false);
             setShowCustomPetFlow(false);
             loadAndRefreshPets();
           }}

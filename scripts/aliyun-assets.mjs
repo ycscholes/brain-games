@@ -74,6 +74,8 @@ if (kind === "audio") {
   }
   const runners = "games/bird-count/" + farm + "/runners.png";
   files.set(runners, runners);
+  const garden = "games/pet-courtyard/" + version("petCourtyardAssetVersion") + "/garden.jpg";
+  files.set(garden, garden);
   // Design previews and app icons are checked locally only.
   for (const file of [
     "pets/cat-reference-sheet.png",

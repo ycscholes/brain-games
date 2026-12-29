@@ -163,6 +163,10 @@ export async function resolveAudioAssetUrl(
   return options?.forceRefresh ? publicAssetUrl(path, options) : resolveAsset(path);
 }
 
+export function getPetGardenUrl(): string {
+  return resolveAsset(`assets/games/pet-courtyard/${remoteAssetManifest.petCourtyardAssetVersion}/garden.jpg`);
+}
+
 export function getGameAtlasUrls(key: GameAtlas): string[] {
   const path = gameAtlases[key];
   const primary = resolveAsset(path);

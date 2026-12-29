@@ -33,6 +33,8 @@ describe("HTTP remote assets", () => {
         `https://assets.example.test/assets/audio/v2/${scene}.m4a`,
       );
     }
+    const { getPetGardenUrl } = await import("../../src/config/remoteAssets");
+    expect(getPetGardenUrl()).toBe("https://assets.example.test/assets/games/pet-courtyard/v1/garden.jpg");
     expect(getGameAtlasUrls("vehicles")).toEqual([
       "https://assets.example.test/assets/games/traffic-escape/v9/vehicle-atlas.png",
     ]);

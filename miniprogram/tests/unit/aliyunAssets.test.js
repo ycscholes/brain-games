@@ -47,6 +47,7 @@ test("ECS dry run matches the runtime versions and excludes private and design f
   expect(images).toContain(
     "/assets/games/bird-count/" + manifest.farmRunnerAssetVersion + "/runners.png",
   );
+  expect(images).toContain("/assets/games/pet-courtyard/" + manifest.petCourtyardAssetVersion + "/garden.jpg");
   expect(images).not.toMatch(/\.env|reference-sheet|previews|app-icons|users\//);
   const audio = run("audio", "upload", "--dry-run");
   for (const name of ["home", "focus", "gauntlet", "tap", "correct", "wrong", "complete"]) {
