@@ -50,7 +50,8 @@ export default function FlipLightsStart() {
     <TrainingStart
       gameId="flip-lights"
       subtitle={`熄灭所有灯　·　已通关 ${clearedTotal} / ${FLIP_LIGHTS_LEVELS.length}`}
-      action={`${selected.number <= cleared ? "重玩" : "开始"}${tier.label}第 ${selected.number} 关　·　目标 ${selected.target} 步`}
+      action={`${selected.number <= cleared ? "重玩" : "开始"}${tier.label}第 ${selected.number} 关`}
+      actionDetail={`目标 ${selected.target} 步`}
       onStart={start}
     >
       <View className="training-box training-line">

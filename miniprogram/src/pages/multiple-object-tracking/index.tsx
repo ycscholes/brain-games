@@ -57,6 +57,7 @@ export default function MultipleObjectTrackingStart() {
     <TrainingStart
       gameId="multiple-object-tracking"
       subtitle="在移动干扰中持续锁定目标圆圈"
+      actionDetail={`追踪 ${INITIAL_TARGET_COUNT[rewardDifficulty]} 个`}
       best={best}
       onStart={startGame}
     >
@@ -113,7 +114,8 @@ export default function MultipleObjectTrackingStart() {
               >
                 <Text className="training-option">{getTrainingDifficultyLabel(difficulty)}</Text>
                 <Text className="training-caption">
-                  {difficulty === "normal" ? "2 目标 · 1.0x" : "3 目标 · 1.5x"}
+                  {INITIAL_TARGET_COUNT[difficulty]} 个目标 · {TRACKING_DURATION[difficulty] / 1000}{" "}
+                  秒
                 </Text>
               </View>
             ))}

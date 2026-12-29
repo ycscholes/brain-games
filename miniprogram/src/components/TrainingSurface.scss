@@ -13,7 +13,53 @@
 }
 
 .training-start {
-  padding-bottom: calc(176rpx + env(safe-area-inset-bottom));
+  padding-bottom: calc(184rpx + env(safe-area-inset-bottom));
+  --start-accent: var(--toy, #087365);
+  --start-tint: var(--wash, #d9f1e9);
+
+  .training-cover {
+    background: var(--start-tint);
+    color: #1c304e;
+    padding: 26rpx 32rpx;
+  }
+  .training-title {
+    margin: 12rpx 0 0;
+    letter-spacing: 2rpx;
+  }
+  .training-tag {
+    background: #ffdc86;
+    color: #563800;
+  }
+  .training-time,
+  .training-lead,
+  .training-best {
+    color: #233956;
+  }
+  .training-lead {
+    margin-top: 10rpx;
+  }
+  .training-best {
+    margin-top: 8rpx;
+  }
+  .training-chosen {
+    border-color: var(--start-accent);
+    background: var(--start-tint);
+  }
+}
+.start-heading,
+.start-meta {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+}
+.start-heading {
+  justify-content: space-between;
+  .art-icons,
+  .story-trophy {
+    width: 124rpx;
+    height: 124rpx;
+    flex: none;
+  }
 }
 .training-cover {
   padding: 32rpx 36rpx;
@@ -121,7 +167,8 @@
   bottom: 0;
   left: 0;
   right: 0;
-  padding: 22rpx 28rpx calc(28rpx + env(safe-area-inset-bottom));
+  padding: 20rpx 28rpx calc(32rpx + env(safe-area-inset-bottom));
+  box-shadow: 0 -8rpx 24rpx #1c304e0a;
   background: #f2f6f5;
 }
 .training-primary {
@@ -140,8 +187,73 @@
   transform: translateY(4rpx);
   box-shadow: 0 3rpx 0 #064f48;
 }
-.training-disabled {
-  opacity: 0.6;
+// Only the launch control gets a raised face. Results and notebook keep their own actions.
+.training-start .start-action {
+  width: 100%;
+  margin: 0;
+  padding: 16rpx 20rpx;
+  box-sizing: border-box;
+  min-height: max(48px, 108rpx);
+  border: 0;
+  border-radius: 32rpx;
+  gap: 18rpx;
+  line-height: 1.25;
+  background: linear-gradient(#ffffff12, transparent 70%), var(--start-accent);
+  box-shadow:
+    inset 0 4rpx 0 #ffffff36,
+    0 8rpx 0 #172f48,
+    0 14rpx 20rpx #102a431a;
+  color: #fff;
+  font-size: 36rpx;
+  letter-spacing: 1rpx;
+  cursor: pointer;
+  transition:
+    transform 90ms ease,
+    box-shadow 90ms ease;
+  &::after {
+    border: none;
+  }
+  &:active,
+  &.start-pressed {
+    transform: translateY(6rpx);
+    box-shadow:
+      inset 0 3rpx 0 #0002,
+      0 2rpx 0 #172f48;
+  }
+  &[disabled] {
+    background: #dce4e5;
+    color: #495e65;
+    box-shadow: 0 5rpx 0 #bccbce;
+    transform: none;
+    cursor: default;
+  }
+}
+.start-play-icon {
+  width: 54rpx;
+  height: 54rpx;
+  border-radius: 50%;
+  background: #ffda75;
+  box-shadow:
+    inset 0 3rpx 0 #fff2b5,
+    0 3rpx 0 #1c304e66;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  &::before {
+    content: "";
+    margin-left: 5rpx;
+    border-left: 19rpx solid #20344e;
+    border-top: 12rpx solid transparent;
+    border-bottom: 12rpx solid transparent;
+  }
+}
+.start-detail {
+  padding: 6rpx 16rpx;
+  font-size: 26rpx;
+  background: #10264042;
+  border-radius: 24rpx;
+  white-space: nowrap;
 }
 .training-totals {
   margin: 30rpx 0 6rpx;

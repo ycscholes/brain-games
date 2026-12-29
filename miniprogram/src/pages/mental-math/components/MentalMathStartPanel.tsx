@@ -61,6 +61,7 @@ export default function MentalMathStartPanel({
     <TrainingStart
       gameId="mental-math"
       subtitle="选择运算范围和模式，挑战连续答对"
+      action={gameMode === "timed" ? "开始 30 秒挑战" : "开始闯关"}
       best={highScore}
       onStart={onStart}
     >

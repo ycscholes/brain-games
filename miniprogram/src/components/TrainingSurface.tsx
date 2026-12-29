@@ -1,4 +1,4 @@
-import { Image, Text, View } from "@tarojs/components";
+import { Button, Image, Text, View } from "@tarojs/components";
 import Taro, { getCurrentInstance } from "@tarojs/taro";
 import { useEffect, useState, type ReactNode } from "react";
 import { collect } from "../domain/training/notebook";
@@ -16,6 +16,7 @@ interface StartProps {
   onStart: () => void;
   disabled?: boolean;
   action?: string;
+  actionDetail?: string;
   children: ReactNode;
 }
 
@@ -26,17 +27,29 @@ export function TrainingStart({
   onStart,
   disabled,
   action,
+  actionDetail,
   children,
 }: StartProps) {
   const game = getGameById(gameId);
+  const label = disabled ? "正在加载宠物图片…" : (action ?? "开始训练");
+  const detail = disabled ? undefined : actionDetail;
   return (
     <View className={`training-sheet training-start story-${gameId}`}>
       <View className="training-cover">
-        <View className="training-line">
-          <Text className="training-tag">{game?.skill}</Text>
-          <Text className="training-time">{game?.duration}</Text>
+        <View className="start-heading">
+          <View>
+            <View className="start-meta">
+              <Text className="training-tag">{game?.skill}</Text>
+              <Text className="training-time">{game?.duration}</Text>
+            </View>
+            <Text className="training-title">{game?.title ?? GAME_TITLE_MAP[gameId]}</Text>
+          </View>
+          <View
+            className={
+              gameId === "game-gauntlet" ? "art-cup story-trophy" : `art-icons toy-${gameId}`
+            }
+          />
         </View>
-        <Text className="training-title">{game?.title ?? GAME_TITLE_MAP[gameId]}</Text>
         <Text className="training-lead">{subtitle}</Text>
         {best != null && <Text className="training-best">当前设置最高分　{best}</Text>}
       </View>
@@ -46,12 +59,17 @@ export function TrainingStart({
         children
       )}
       <View className="training-dock">
-        <View
-          className={`training-primary ${disabled ? "training-disabled" : ""}`}
+        <Button
+          className="training-primary start-action"
+          hoverClass="start-pressed"
+          disabled={disabled}
+          ariaLabel={detail ? `${label}，${detail}` : label}
           onClick={disabled ? undefined : onStart}
         >
-          <Text>{disabled ? "正在加载宠物图片…" : (action ?? "开始训练")}</Text>
-        </View>
+          {!disabled && <View className="start-play-icon" />}
+          <Text className="start-label">{label}</Text>
+          {detail && <Text className="start-detail">{detail}</Text>}
+        </Button>
       </View>
     </View>
   );

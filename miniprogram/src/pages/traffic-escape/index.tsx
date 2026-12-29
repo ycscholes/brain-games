@@ -12,7 +12,7 @@ const STORAGE_KEY_PREFIX = "traffic_escape_best";
 const readBestScore = (difficulty: TrainingDifficulty) =>
   Number(Taro.getStorageSync(`${STORAGE_KEY_PREFIX}_${difficulty}`) || 0) || 0;
 const getDifficultyCopy = (difficulty: TrainingDifficulty) =>
-  difficulty === "hard" ? "6×6 · 十车深度车阵 · 8–12步" : "6×6 · 八车车阵";
+  difficulty === "hard" ? "6×6 · 十车 · 最少 8–9 步" : "6×6 · 八车车阵";
 
 function getForwardedGauntletQuery(runId: string) {
   const params = getCurrentInstance().router?.params ?? {};
@@ -53,6 +53,7 @@ export default function TrafficEscapeStart() {
     <TrainingStart
       gameId="traffic-escape"
       subtitle="调度车流，为红车打开出口"
+      actionDetail={getTrainingDifficultyLabel(difficulty)}
       best={best}
       onStart={startGame}
     >

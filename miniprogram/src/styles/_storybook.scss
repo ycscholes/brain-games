@@ -237,7 +237,7 @@ $blue: #3864cc;
     .training-dock {
       background: $paper;
     }
-    .training-primary {
+    .training-primary:not(.start-action) {
       background: var(--toy);
       box-shadow: 0 7px 0 #142448;
       color: white;
@@ -654,12 +654,13 @@ $blue: #3864cc;
       background: var(--wash);
       color: $ink;
     }
-    .training-primary {
+    .training-primary:not(.start-action) {
       background: var(--toy);
     }
   }
 }
 
+.start-heading .art-icons,
 .story-home .daily-pick .art-icons,
 .game-copy .art-icons,
 .lobby .tile .art-icons {

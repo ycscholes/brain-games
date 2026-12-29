@@ -82,8 +82,22 @@
       flex-direction: column;
       gap: 0.65rem;
     }
+    .training-start .training-cover {
+      background: var(--start-tint);
+      padding: 1rem;
+    }
+    .training-start .start-action {
+      min-height: 2.9rem;
+      font-size: 0.9rem;
+      gap: 0.45rem;
+      padding: 0.5rem;
+      &:hover:not([disabled]) {
+        filter: brightness(1.06);
+      }
+    }
     .training-dock {
       position: static;
+      box-shadow: none;
       width: 100%;
       margin: 0;
       align-self: start;
@@ -114,7 +128,7 @@
     .training-choice:hover {
       border-color: #31a18c;
     }
-    .training-primary:hover {
+    .training-primary:not(.start-action):hover {
       background: #075f54;
     }
 
