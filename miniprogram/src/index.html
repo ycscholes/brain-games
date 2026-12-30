@@ -27,10 +27,19 @@
     #app .taro_page .pet-stage { height:calc(100vh - 36px) }
     .tap, .tap body { overflow:hidden }
     .tap body { background:#fff8ed }
-    .tap { --nav-height:calc(48px + env(safe-area-inset-top, 0px)); background:#fff8ed }
+    .tap {
+      --tap-inset:env(safe-area-inset-top, 0px);
+      --nav-height:calc(48px + var(--tap-inset));
+      background:#fff8ed;
+    }
+    /* 402 × 874 TapTap capture: capsule y=74–106, centre y=90.
+       Fullscreen WebViews can report a zero top inset. */
+    @media (max-aspect-ratio:1/2) and (min-height:700px) {
+      .tap { --tap-inset:max(66px, env(safe-area-inset-top, 0px)) }
+    }
     .tap #return-home, #tap-nav { display:none }
     .tap #tap-nav:not([hidden]) {
-      position:fixed; z-index:100; top:env(safe-area-inset-top, 0px);
+      position:fixed; z-index:100; top:var(--tap-inset);
       left:max(10px, calc(50% - 260px)); display:flex; align-items:center;
       height:48px;
     }
@@ -45,7 +54,9 @@
       top:var(--nav-height); height:calc(100% - var(--nav-height));
     }
     .tap #app .taro_page .pet-stage { height:calc(100vh - var(--nav-height)); height:calc(100dvh - var(--nav-height)) }
-    .tap #app .story-home { padding-top:env(safe-area-inset-top, 0px) }
+    .tap #app .story-home { padding-top:var(--tap-inset);
+      background:linear-gradient(#a6dcff,#bde6ff) top/100% var(--tap-inset) no-repeat,#fff8ed;
+    }
     .tap #app .story-home .top-actions { left:16px; right:auto; top:4px; gap:6px }
     .tap #app .top-actions > taro-view-core { width:44px; height:44px }
     .tap #app .story-home .top-bar { padding-top:24px }
