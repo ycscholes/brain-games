@@ -4,10 +4,6 @@ import { resumeAudio, suspendAudio } from "./services/audio/audioFeedbackService
 import { reconnect } from "./services/syncRecovery";
 import "./app.scss";
 
-if (process.env.TARO_ENV === "h5") {
-  require("./styles/desktop.scss");
-}
-
 const CLOUD_SYNC_START_DELAY_MS = 1200;
 
 function App({ children }: PropsWithChildren) {

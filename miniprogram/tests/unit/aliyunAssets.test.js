@@ -64,3 +64,12 @@ test("rejects arbitrary files and missing ECS targets before starting Workbench"
   );
   expect(() => run("images", "upload", "pets/cat-idle.png")).toThrow(/ALIYUN_REGION/);
 });
+
+test("TapTap packages exactly the verified public image and audio paths", () => {
+  for (const kind of ["images", "audio"]) {
+    const manifest = JSON.parse(run(kind, "manifest"));
+    const published = run(kind, "upload", "--dry-run").split("\n").filter(line => line.startsWith("ECS "));
+    expect(manifest.map(item => "ECS /assets/" + item.path)).toEqual(published);
+    expect(manifest.length).toBeGreaterThan(0);
+  }
+});

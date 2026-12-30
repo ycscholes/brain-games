@@ -43,3 +43,4 @@ backend/**/*.py[cod]
 .trae/skills/
 miniprogram/.trae/skills/
 /miniprogram/dist-web/
+/miniprogram/dist-taptap/

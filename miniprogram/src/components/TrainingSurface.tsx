@@ -53,11 +53,7 @@ export function TrainingStart({
         <Text className="training-lead">{subtitle}</Text>
         {best != null && <Text className="training-best">当前设置最高分　{best}</Text>}
       </View>
-      {process.env.TARO_ENV === "h5" ? (
-        <View className="training-options">{children}</View>
-      ) : (
-        children
-      )}
+      {children}
       <View className="training-dock">
         <Button
           className="training-primary start-action"

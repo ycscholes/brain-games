@@ -23,13 +23,13 @@ const dry = args.includes("--dry-run");
 const names = args.filter((arg) => arg !== "--dry-run");
 if (
   !["images", "audio"].includes(kind) ||
-  !["check", "upload", "verify"].includes(action) ||
+  !["check", "upload", "verify", "manifest"].includes(action) ||
   names.length > 1 ||
-  (action === "check" && args.length) ||
+  (["check", "manifest"].includes(action) && args.length) ||
   (dry && action !== "upload")
 ) {
   throw Error(
-    "Expected images|audio check, verify [file] or upload [--dry-run] [file]",
+    "Expected images|audio check, manifest, verify [file] or upload [--dry-run] [file]",
   );
 }
 
@@ -106,13 +106,15 @@ for (const [file, path] of files) {
       hash: createHash("sha256").update(readFileSync(local)).digest("hex"),
     });
 }
-if (action === "check" || dry) {
+if (action === "manifest") {
+  process.stdout.write(JSON.stringify(plan));
+} else if (action === "check" || dry) {
   if (dry) for (const item of plan) console.log("ECS /assets/" + item.path);
   console.log(
     kind + ": " + (dry ? plan.length + " planned" : files.size + " checked"),
   );
-  process.exit(0);
 }
+if (action === "manifest" || action === "check" || dry) process.exit(0);
 
 const region = process.env.ALIYUN_REGION;
 const instance = process.env.ALIYUN_ECS_INSTANCE_ID;

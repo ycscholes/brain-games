@@ -21,6 +21,7 @@
     "test:puzzle-certification": "jest --runInBand tests/certification",
     "verify": "npm test && npm run typecheck && npm run lint && npm run format:check && npm run assets:check && npm run audio:check && npm run secrets:check && git diff --check",
     "build:weapp": "taro build --type weapp --no-check",
+    "build:taptap": "node scripts/build-taptap.mjs",
     "build:h5": "taro build --type h5",
     "build:ci": "npm run build:weapp",
     "assets:check": "node ../scripts/aliyun-assets.mjs images check",

@@ -49,8 +49,9 @@ function resolveEnvValue(key: string): string {
 export default defineConfig<"webpack5">(async (merge) => {
   const productionBuild = process.env.NODE_ENV !== "development";
   const webRelease = productionBuild && process.env.TARO_ENV === "h5";
+  const tapTap = webRelease && process.env.BRAIN_CHANNEL === "taptap";
   const apiBaseUrl = webRelease ? "" : resolveEnvValue("TARO_API_BASE_URL");
-  const assetBaseUrl = resolveEnvValue("TARO_ASSET_BASE_URL");
+  const assetBaseUrl = tapTap ? "." : resolveEnvValue("TARO_ASSET_BASE_URL");
   const devIdentity = resolveDevelopmentIdentity(
     resolveEnvValue("TARO_DEV_IDENTITY"),
     process.env.TARO_ENV,
@@ -67,7 +68,7 @@ export default defineConfig<"webpack5">(async (merge) => {
       828: 1.81 / 2,
     },
     sourceRoot: "src",
-    outputRoot: process.env.TARO_ENV === "h5" ? "dist-web/games" : "dist",
+    outputRoot: tapTap ? "dist-taptap/game" : process.env.TARO_ENV === "h5" ? "dist-web/games" : "dist",
     plugins: ["@tarojs/plugin-html"],
     // // 配置全局 Scss 变量
     // sass: {
@@ -139,7 +140,7 @@ export default defineConfig<"webpack5">(async (merge) => {
       },
     },
     h5: {
-      publicPath: "/games/",
+      publicPath: tapTap ? "./" : "/games/",
       router: { mode: "hash" },
       staticDirectory: "static",
       output: {
