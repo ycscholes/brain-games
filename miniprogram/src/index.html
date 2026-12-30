@@ -53,13 +53,27 @@
     .tap #app .taro_page:not([id^="/pages/index/index"]) {
       top:var(--nav-height); height:calc(100% - var(--nav-height));
     }
-    .tap #app .taro_page .pet-stage { height:calc(100vh - var(--nav-height)); height:calc(100dvh - var(--nav-height)) }
-    .tap #app .story-home { padding-top:var(--tap-inset);
-      background:linear-gradient(#a6dcff,#bde6ff) top/100% var(--tap-inset) no-repeat,#fff8ed;
+    .tap #app .taro_page[id^="/pages/pet/index"] { top:0; height:100% }
+    .tap #app .taro_page .pet-stage { height:100vh; height:100dvh }
+    .tap #app .pet-stage .stage-hud { margin-top:var(--nav-height) }
+    .tap #app :is(.settings-page, .training-records-page, .all-games-page) { background:#fff8ed }
+    /* Paint above the scrollport so the backdrop follows the page during navigation. */
+    .tap #app .taro_page {
+      box-shadow:0 calc(-1 * var(--nav-height)) 0 var(--tap-sky, #fff8ed);
     }
-    .tap #app .story-home .top-actions { left:16px; right:auto; top:4px; gap:6px }
+    .tap .taro_page:has(.training-play) { --tap-sky:#f2f6f5 }
+    .tap .taro_page:has(.netwalk-page.training-play) { --tap-sky:#ffefd5 }
+    .tap .taro_page:has(.farm-play, .tents-camp-page.training-play) { --tap-sky:#abe2fc }
+    .tap .taro_page:has(.traffic-play) { --tap-sky:#c1eaff }
+    .tap .taro_page:has(.story-radio.flip-play) { --tap-sky:#fff7e6 }
+    .tap .taro_page:has(.story-math.game-screen) { --tap-sky:#bee3ff }
+    .tap .taro_page:has(.story-memory.game-screen) { --tap-sky:#f1e6ff }
+    .tap #app .story-home .top-actions { left:16px; right:auto; top:calc(var(--tap-inset) + 4px); gap:6px }
     .tap #app .top-actions > taro-view-core { width:44px; height:44px }
-    .tap #app .story-home .top-bar { padding-top:24px }
+    .tap #app .story-home .top-bar {
+      height:calc(10.25rem + var(--tap-inset));
+      padding-top:calc(24px + var(--tap-inset));
+    }
     @media (max-height:640px) {
       .tap #app .traffic-play { gap:4px; padding-top:6px }
       .tap #app .traffic-controls-label { margin-bottom:6px }
