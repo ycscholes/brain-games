@@ -499,7 +499,7 @@ export function saveAppSettings(
 
 export function clearProductData() {
   const gameSpecificKeys: string[] = [
-    "play_observations_v1",
+    "play_observations_v1", "traffic_random_recent_v1", "traffic_campaign_v1",
     FLIP_LIGHTS_CLEARED_KEY, FLIP_LIGHTS_BEST_MOVES_KEY,
     "twenty_four_review_v1","math_coach_v1","net_perfect_v1","traffic_routes_v1", "twenty_four_independent_v1", "flip_lights_daily_v1",
   ];
@@ -540,7 +540,7 @@ export function clearProductData() {
     gameSpecificKeys.push(`sumplete_recent_${difficulty}`);
     gameSpecificKeys.push(`hidato_best_${difficulty}`);
     gameSpecificKeys.push(`code_breaker_best_${difficulty}`);
-    gameSpecificKeys.push(`traffic_escape_best_${difficulty}`);
+    gameSpecificKeys.push(`traffic_escape_best_${difficulty}`, `traffic_random_best_${difficulty}`, `traffic_random_best_moves_${difficulty}`);
     gameSpecificKeys.push(`traffic_escape_best_moves_${difficulty}`);
     for (const game of ["netwalk", "loop-line", "tents-camp"]) {
       gameSpecificKeys.push(`puzzle_deck_v1_${game}_${difficulty}`);

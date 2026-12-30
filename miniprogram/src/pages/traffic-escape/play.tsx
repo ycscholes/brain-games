@@ -37,6 +37,7 @@ import {
 } from "./vehicleAtlas";
 import { createTrafficDrag } from "./drag";
 import { levelOf, chapterOf, chapters, readCampaign } from "./campaign";
+import { isRandomPuzzle } from "./random";
 import "./index.scss";
 
 const STORAGE_KEY_PREFIX = "traffic_escape_best";
@@ -98,19 +99,21 @@ export default function TrafficEscapePlay() {
     (nextRun: TrafficEscapeRun, nextHints: number) => {
       const { payload } = nextRun;
       const durationSeconds = Math.max(1, Math.round((clock.now() - payload.startedAt) / 1_000));
+      const level = levelOf(payload.puzzle.id);
+      const random = isRandomPuzzle(payload.puzzle.id);
       const score = scoreTrafficEscapeGame({
+        optimalMoves: level || random ? payload.puzzle.solutionMoves.length : undefined,
         difficulty: payload.difficulty,
         elapsedSeconds: durationSeconds,
         moveCount: payload.trafficState.moveCount,
         hintCount: nextHints,
         completed: true,
       });
-      const best =
-        Number(Taro.getStorageSync(`${STORAGE_KEY_PREFIX}_${payload.difficulty}`) || 0) || 0;
-      const storageKey = `${STORAGE_KEY_PREFIX}_moves_${payload.difficulty}`;
+      const prefix = random ? "traffic_random_best" : STORAGE_KEY_PREFIX;
+      const best = Number(Taro.getStorageSync(`${prefix}_${payload.difficulty}`) || 0) || 0;
+      const storageKey = `${prefix}_moves_${payload.difficulty}`;
       const records: Record<string, number> = Taro.getStorageSync(storageKey) || {};
       const layout = trafficLayoutKey(payload.puzzle);
-      const level = levelOf(payload.puzzle.id);
       const prior = level ? readCampaign().records[level - 1]?.moves : records[layout];
       const bestMoves = Math.min(prior || Infinity, payload.trafficState.moveCount);
       allowSettledRef.current = true;
@@ -141,7 +144,7 @@ export default function TrafficEscapePlay() {
       delete records[layout];
       records[layout] = bestMoves;
       Taro.setStorageSync(storageKey, Object.fromEntries(Object.entries(records).slice(-100)));
-      if (score > best) Taro.setStorageSync(`${STORAGE_KEY_PREFIX}_${payload.difficulty}`, score);
+      if (score > best) Taro.setStorageSync(`${prefix}_${payload.difficulty}`, score);
       void Taro.redirectTo({
         url: `/pages/traffic-escape/result?runId=${encodeURIComponent(runId)}`,
       });
@@ -214,6 +217,7 @@ export default function TrafficEscapePlay() {
   if (!run || run.status !== "active") return null;
   const { payload } = run;
   const level = levelOf(payload.puzzle.id);
+  const random = isRandomPuzzle(payload.puzzle.id);
   const revise = (reset: boolean) => {
     if (drag.current) return;
     const updated = reviseRun(runId, reset);
@@ -338,7 +342,9 @@ export default function TrafficEscapePlay() {
               ? `${selectedVehicle.isTarget ? "红车" : "拖动车辆"} · 向${selectedVehicle.orientation === "vertical" ? "上 / 下" : "左 / 右"}拖动`
               : level
                 ? `第 ${level} 关 · ${chapters[chapterOf(level)]} · 最优 ${payload.puzzle.solutionMoves.length} 步`
-                : "让红车开到右侧出口"}
+                : random
+                  ? `随机挑战 · ${payload.difficulty === "hard" ? "困难" : "普通"} · 最优 ${payload.puzzle.solutionMoves.length} 步`
+                  : "让红车开到右侧出口"}
           </Text>
           <Text className="traffic-feedback-copy">{feedback}</Text>
         </View>
@@ -371,12 +377,12 @@ export default function TrafficEscapePlay() {
         </View>
         <View className="traffic-controls-card">
           <Text className="traffic-controls-label">
-            {level
+            {level || random
               ? "重置保留计时和提示次数 · 每次提示扣 4 分"
               : `一次拖动多格也算一步 · 参考 ${payload.puzzle.solutionMoves.length} 步`}
           </Text>
           <View className="traffic-tools">
-            {!!level && (
+            {(!!level || random) && (
               <>
                 <View
                   className="traffic-secondary-button traffic-secondary-button-text"
@@ -403,7 +409,7 @@ export default function TrafficEscapePlay() {
               }}
             >
               <Text className="traffic-secondary-button-text">
-                {level ? "提示一步" : "提示一步（−4 分）"}
+                {level || random ? "提示一步" : "提示一步（−4 分）"}
               </Text>
             </View>
           </View>

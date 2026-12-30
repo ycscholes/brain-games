@@ -1,6 +1,7 @@
 import Taro from "@tarojs/taro";
 import { CERTIFIED_TRAFFIC_ESCAPE_HARD_PUZZLES as routes } from "./hardPuzzles.generated";
-import { campaignLevel, saveCompletion } from "./campaign";
+import { chooseBoard, isRandomPuzzle, randomPuzzle } from "./random";
+import { campaignLevel, saveCompletion, readCampaign, levelOf } from "./campaign";
 import type { TrainingDifficulty } from "../../utils/trainingStorage";
 import {
   abandonGameRun,
@@ -14,6 +15,7 @@ import {
 import { settleGame } from "../../services/gameSettlementService";
 import type { GameSettlementInput, GameSettlementResult } from "../../domain/training/settlement";
 import {
+  trafficRewardScore,
   applyTrafficEscapeMove,
   isTrafficEscapeSolved,
   createTrafficEscapePuzzle,
@@ -107,9 +109,13 @@ export function settleTrafficEscapeCompletion(
 ): { run: TrafficEscapeRun; settlement: GameSettlementResult } | null {
   const settled = settleTrafficEscapeRun(runId, result);
   if (!settled) return null;
-  const settlement = settleGame(settlementInput);
+  const settlement = settleGame(singlePlayerInput(settled.payload, settlementInput));
   const { puzzle, trafficState, hintCount } = settled.payload;
-  if (!settlement.gauntletHandled && isTrafficEscapeSolved(puzzle, trafficState)) {
+  if (
+    !settlement.gauntletHandled &&
+    levelOf(puzzle.id) &&
+    isTrafficEscapeSolved(puzzle, trafficState)
+  ) {
     saveCompletion(puzzle.id, trafficState.moveCount, result.durationSeconds, hintCount);
   }
   const updated = updateSettledGameRunResult<TrafficEscapeRunPayload, TrafficEscapeRunResult>(
@@ -120,10 +126,13 @@ export function settleTrafficEscapeCompletion(
   return { run: updated ?? settled, settlement };
 }
 
-export function abandonTrafficEscapeRun(runId: string, settlementInput: GameSettlementInput): GameSettlementResult | null {
+export function abandonTrafficEscapeRun(
+  runId: string,
+  settlementInput: GameSettlementInput,
+): GameSettlementResult | null {
   const abandoned = abandonGameRun<TrafficEscapeRunPayload>("traffic-escape", runId);
   if (!abandoned) return null;
-  return settleGame(settlementInput);
+  return settleGame(singlePlayerInput(abandoned.payload, settlementInput));
 }
 
 export function startLevel(level: number) {
@@ -152,4 +161,33 @@ export function reviseRun(runId: string, reset: boolean) {
     history: history.slice(0, -1),
     trafficState: { ...inverse.state, moveCount: trafficState.moveCount - 1 },
   });
+}
+
+function singlePlayerInput(payload: TrafficEscapeRunPayload, input: GameSettlementInput) {
+  const id = payload.puzzle.id;
+  const level = levelOf(id);
+  if (!level && !isRandomPuzzle(id)) return input;
+  return {
+    ...input,
+    mode: level ? "campaign:" + level : "random",
+    rewardScore: trafficRewardScore(input.score, payload.difficulty),
+  };
+}
+
+export function startRandom() {
+  const key = "traffic_random_recent_v1";
+  const stored = Taro.getStorageSync(key);
+  const recent: number[] = Array.isArray(stored)
+    ? stored.filter(Number.isSafeInteger).slice(-30)
+    : [];
+  const index = chooseBoard(readCampaign().cleared, recent);
+  const puzzle = randomPuzzle(index);
+  const run = createTrafficEscapeRun(
+    puzzle.solutionMoves.length >= 10 ? "hard" : "normal",
+    undefined,
+    undefined,
+    puzzle,
+  );
+  Taro.setStorageSync(key, [...recent, index].slice(-30));
+  return run;
 }

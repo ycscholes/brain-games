@@ -329,7 +329,7 @@ export function solveTrafficEscapePuzzle(puzzle: TrafficEscapePuzzle, initialSta
   return solveTrafficEscapePuzzleDetailed(puzzle, initialState)?.moves ?? null;
 }
 
-function solveTrafficEscapePuzzleForHint(
+export function solveTrafficEscapePuzzleForHint(
   puzzle: TrafficEscapePuzzle,
   initialState: TrafficEscapeState,
 ) {
@@ -541,7 +541,14 @@ export function getTrafficEscapeHint(puzzle: TrafficEscapePuzzle, state: Traffic
   return solveTrafficEscapePuzzleForHint(puzzle, state)?.[0] ?? null;
 }
 
+// Single-player rewards use a common 40-point scale before the shared
+// difficulty conversion. The historical gauntlet keeps its original scores.
+export function trafficRewardScore(score: number, difficulty: TrafficEscapeDifficulty) {
+  return difficulty === "hard" ? (score * 40) / 50 : score;
+}
+
 export function scoreTrafficEscapeGame(params: {
+  optimalMoves?: number;
   difficulty: TrafficEscapeDifficulty;
   elapsedSeconds: number;
   moveCount: number;
@@ -550,11 +557,32 @@ export function scoreTrafficEscapeGame(params: {
 }) {
   if (!params.completed) return 0;
 
+  if (params.optimalMoves) {
+    const optimal = params.optimalMoves;
+    const base = params.difficulty === "hard" ? 36 : 20 + Math.min(6, optimal);
+    const fast = 30 + 10 * optimal;
+    const speed = params.elapsedSeconds <= fast ? 6 : params.elapsedSeconds <= fast * 1.5 ? 3 : 0;
+    const extra = Math.max(0, params.moveCount - optimal);
+    const efficiency =
+      extra === 0
+        ? 8
+        : extra <= Math.ceil(optimal / 4)
+          ? 6
+          : extra <= Math.ceil(optimal / 2)
+            ? 4
+            : extra <= optimal
+              ? 2
+              : 0;
+    return Math.max(8, base + speed + efficiency - 4 * params.hintCount);
+  }
+
   const baseScore = params.difficulty === "hard" ? 36 : 28;
   const fastThreshold = params.difficulty === "hard" ? 150 : 60;
   const mediumThreshold = params.difficulty === "hard" ? 210 : 100;
-  const speedBonus = params.elapsedSeconds <= fastThreshold ? 6 : params.elapsedSeconds <= mediumThreshold ? 4 : 0;
-  const moveBonus = params.moveCount <= 6 ? 6 : params.moveCount <= 10 ? 4 : params.moveCount <= 12 ? 2 : 0;
+  const speedBonus =
+    params.elapsedSeconds <= fastThreshold ? 6 : params.elapsedSeconds <= mediumThreshold ? 4 : 0;
+  const moveBonus =
+    params.moveCount <= 6 ? 6 : params.moveCount <= 10 ? 4 : params.moveCount <= 12 ? 2 : 0;
   const maxScore = params.difficulty === "hard" ? 50 : 40;
 
   return Math.max(8, Math.min(maxScore, baseScore + speedBonus + moveBonus - params.hintCount * 4));

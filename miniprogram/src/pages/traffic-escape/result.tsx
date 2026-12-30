@@ -7,7 +7,14 @@ import StickerShareButton from "../../components/stickers/StickerShareButton";
 import { usePageShare } from "../../utils/share";
 import { readGameRouteParams, replaceWithGamePlay } from "../../utils/gameRoute";
 import { levelOf, chapterOf, chapters, total, readCampaign } from "./campaign";
-import { startLevel, nextRouteIndex, createTrafficEscapeRun, readTrafficEscapeRun } from "./run";
+import { isRandomPuzzle } from "./random";
+import {
+  startRandom,
+  startLevel,
+  nextRouteIndex,
+  createTrafficEscapeRun,
+  readTrafficEscapeRun,
+} from "./run";
 
 export default function TrafficEscapeResult() {
   usePageShare("pages/traffic-escape/index");
@@ -21,6 +28,7 @@ export default function TrafficEscapeResult() {
   const { result } = run;
   const benchmark = run.payload.puzzle.solutionMoves.length;
   const level = levelOf(run.payload.puzzle.id);
+  const random = isRandomPuzzle(run.payload.puzzle.id);
   const chapter = chapters[chapterOf(level)];
   const summary =
     level === total
@@ -30,6 +38,10 @@ export default function TrafficEscapeResult() {
         : `第 ${level} 关通过 · ${chapter}`;
   const levels = () => void Taro.redirectTo({ url: "/pages/traffic-escape/levels" });
   const restart = () => {
+    if (random) {
+      void replaceWithGamePlay("traffic-escape", startRandom().runId, {});
+      return;
+    }
     if (level === total) return levels();
     if (level) {
       const next = startLevel(level + 1);
@@ -50,7 +62,11 @@ export default function TrafficEscapeResult() {
       points={result.awardedPoints}
       record={result.isNewBest}
       details={[
-        ...(level ? [summary] : []),
+        ...(level
+          ? [summary]
+          : random
+            ? [`随机挑战 · ${run.payload.difficulty === "hard" ? "困难" : "普通"} · 主线进度不变`]
+            : []),
         `红车已驶离 · 用时 ${result.durationSeconds} 秒`,
         `调度 ${result.moveCount} 次 · 使用提示 ${result.hintCount} 次`,
         `本布局最佳 ${result.bestMoves ?? result.moveCount} 步`,
@@ -61,7 +77,13 @@ export default function TrafficEscapeResult() {
             : "★ 完美通关 · 无提示达到最优步数",
       ]}
       restartLabel={
-        level === total ? "回顾全部关卡" : level ? `挑战第 ${level + 1} 关` : "挑战下一盘"
+        level === total
+          ? "回顾全部关卡"
+          : level
+            ? `挑战第 ${level + 1} 关`
+            : random
+              ? "再来一盘随机挑战"
+              : "挑战下一盘"
       }
       onReplay={() => {
         const next = createTrafficEscapeRun(

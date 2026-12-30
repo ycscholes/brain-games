@@ -24,6 +24,7 @@ import {
   recordTrainingSession,
   saveAppSettings,
 } from "../../src/utils/trainingStorage";
+import { trafficRewardScore } from "../../src/pages/traffic-escape/gameLogic";
 import { getMathStage } from "../../src/pages/mental-math/mathStages";
 
 describe("trainingStorage", () => {
@@ -223,6 +224,10 @@ describe("trainingStorage", () => {
     mockStorage.set("hidato_best_hard", "48");
     mockStorage.set("code_breaker_best_normal", "38");
     mockStorage.set("traffic_escape_best_hard", "48");
+    mockStorage.set("traffic_campaign_v1", "{}");
+    mockStorage.set("traffic_random_recent_v1", "[]");
+    mockStorage.set("traffic_random_best_normal", "36");
+    mockStorage.set("traffic_random_best_moves_hard", "{}");
     mockStorage.set("netwalk_best_normal", "40");
     mockStorage.set("game_gauntlet_session_v1", JSON.stringify({ id: "gauntlet_1" }));
     mockStorage.set("memory_highscore_shape_M1", JSON.stringify({ score: 42 }));
@@ -316,6 +321,9 @@ describe("trainingStorage", () => {
       expect(getAwardedPoints("sumplete-grid", 50, "hard")).toBe(60);
       expect(getAwardedPoints("traffic-escape", 40, "normal")).toBe(40);
       expect(getAwardedPoints("traffic-escape", 50, "hard")).toBe(60);
+      expect(getAwardedPoints("traffic-escape", trafficRewardScore(50, "hard"), "hard")).toBe(60);
+      expect(getAwardedPoints("traffic-escape", trafficRewardScore(46, "hard"), "hard")).toBe(55);
+      expect(getAwardedPoints("traffic-escape", trafficRewardScore(36, "normal"), "normal")).toBe(36);
       expect(getAwardedPoints("netwalk", 40, "normal")).toBe(40);
       expect(getAwardedPoints("netwalk", 50, "hard")).toBe(60);
     });

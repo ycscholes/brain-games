@@ -6,7 +6,8 @@ import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
 import { goToGamePlay, replaceWithGamePlay } from "../../utils/gameRoute";
 import { useAmbientMusic } from "../../hooks/useAmbientMusic";
 import { usePageShare } from "../../utils/share";
-import { createTrafficEscapeRun, startLevel } from "./run";
+import { challengeRange } from "./random";
+import { createTrafficEscapeRun, startLevel, startRandom } from "./run";
 import { chapterOf, chapters, readCampaign, total } from "./campaign";
 import "./campaign.scss";
 
@@ -31,10 +32,10 @@ export default function TrafficEscapeStart() {
   const chapter = chapterOf(current);
   const done = cleared === total;
   const levels = () => void Taro.navigateTo({ url: "/pages/traffic-escape/levels" });
-  const start = () => {
-    if (done) return levels();
+  const start = (random = false) => {
+    if (done && !random) return levels();
     if (busy.current) return;
-    const run = startLevel(current);
+    const run = random ? startRandom() : startLevel(current);
     if (run) {
       busy.current = true;
       void goToGamePlay("traffic-escape", run.runId).catch(() => {
@@ -48,7 +49,7 @@ export default function TrafficEscapeStart() {
       subtitle="调度车流，为红车打开出口"
       action={done ? "回顾关卡" : cleared ? "继续闯关" : "开始闯关"}
       actionDetail={done ? "全部通关" : `第 ${current} 关`}
-      onStart={start}
+      onStart={() => start()}
     >
       <View className="training-box">
         <View className="training-line">
@@ -75,6 +76,16 @@ export default function TrafficEscapeStart() {
           </Text>
           <Text className="route-star">★ 完美 {perfect} 关</Text>
         </View>
+      </View>
+      <View className="training-box route-random" onClick={() => start(true)}>
+        <View className="training-line">
+          <Text className="training-heading">随机挑战</Text>
+          <Text className="training-link">来一盘 ›</Text>
+        </View>
+        <Text className="training-rule">
+          按主线进度匹配 · 最优 {challengeRange(cleared).join("～")} 步
+        </Text>
+        <Text className="training-rule">独立计分，不影响主线解锁。</Text>
       </View>
       <View className="training-box">
         <Text className="training-heading">游戏规则</Text>

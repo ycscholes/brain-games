@@ -16,7 +16,7 @@ jest.mock("../../src/services/gameSettlementService", () => ({
 }));
 
 import {
-  startLevel, reviseRun,
+  startLevel, reviseRun, startRandom,
   readRouteProgress, markRoute, nextRouteIndex,
   abandonTrafficEscapeRun,
   createTrafficEscapeRun,
@@ -214,4 +214,61 @@ describe("fixed campaign", () => {
     }
     expect(readCampaign().cleared).toBe(0);
   });
+});
+
+test("random progression, replay and rewards stay separate from campaign records", () => {
+  mockStorage.clear();
+  mockSettleGame.mockReturnValue({ awardedPoints: 60, gauntletHandled: false });
+  const first = startRandom();
+  expect(first.payload.difficulty).toBe("normal");
+  for (let n = 1; n <= 60; n++) {
+    const { puzzle } = startLevel(n)!.payload;
+    saveCompletion(puzzle.id, puzzle.solutionMoves.length, 10, 0);
+  }
+  const before = readCampaign();
+  const { runId, payload } = startRandom();
+  expect(payload.difficulty).toBe("hard");
+  expect(payload.puzzle.solutionMoves.length).toBeGreaterThanOrEqual(12);
+  const trafficState = payload.puzzle.solutionMoves.reduce(
+    (s, m) => applyTrafficEscapeMove(payload.puzzle, s, m).state,
+    payload.trafficState,
+  );
+  updateTrafficEscapeRun(runId, { trafficState });
+  const result = {
+    score: 50,
+    durationSeconds: 40,
+    moveCount: trafficState.moveCount,
+    awardedPoints: 0,
+    isNewBest: true,
+    hintCount: 0,
+  };
+  const input = {
+    gameId: "traffic-escape" as const,
+    outcome: "completed" as const,
+    difficulty: "hard" as const,
+    score: 50,
+  };
+  expect(settleTrafficEscapeCompletion(runId, result, input)?.run.result?.awardedPoints).toBe(60);
+  expect(mockSettleGame).toHaveBeenLastCalledWith({ ...input, mode: "random", rewardScore: 40 });
+  expect(settleTrafficEscapeCompletion(runId, result, input)).toBeNull();
+  const replay = createTrafficEscapeRun("hard", undefined, undefined, payload.puzzle);
+  expect(replay.payload.puzzle).toEqual(payload.puzzle);
+  expect(startRandom().payload.puzzle.id).not.toBe(payload.puzzle.id);
+  expect(mockStorage.get("traffic_random_recent_v1")).toHaveLength(3);
+  expect(readCampaign()).toEqual(before);
+});
+
+test("interrupted campaigns identify the level without changing progress", () => {
+  mockStorage.clear();
+  const run = startLevel(1)!;
+  abandonTrafficEscapeRun(run.runId, {
+    gameId: "traffic-escape",
+    score: 0,
+    difficulty: "normal",
+    outcome: "interrupted",
+  });
+  expect(mockSettleGame).toHaveBeenLastCalledWith(
+    expect.objectContaining({ mode: "campaign:1", rewardScore: 0 }),
+  );
+  expect(readCampaign().cleared).toBe(0);
 });
