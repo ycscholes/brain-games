@@ -111,6 +111,20 @@ npm run assets:check    # 检查阿里云图片源文件
 
 网页、TapTap 和微信小程序共用 `miniprogram/src/pages/index/index.tsx` 和全部游戏页面。H5 使用本地存储，未启用微信登录、跨端同步或自动背景音乐。普通网页从同源 `/assets/` 加载资源，发布时仅上传 `games/`，沿用源站现有素材。
 
+### 双平台发布
+
+先提交本次改动，从 `miniprogram/` 运行 `npm run verify`，再使用同一 Git 提交构建和上传两个平台。修改 Traffic Escape 题库时，同时运行 `npm run test:puzzle-certification`。
+
+```bash
+bash scripts/release.sh build
+bash scripts/release.sh wechat 1.0.7 '交通逃脱关卡与操作更新'
+TAPTAP_DEV_ID=613566 TAPTAP_APP_ID=1237546 bash scripts/release.sh taptap
+```
+
+- `build` 只生成本地产物。两个上传子命令各自重新构建。微信版本号以后台版本列表为准，上传备注会附上 Git 提交号。
+- 微信上传使用已登录的微信开发者工具，首次需要启用服务端口。可通过 `WECHAT_DEVTOOLS_CLI` 指定安装位置。上传后进入[微信公众平台](https://mp.weixin.qq.com/)的版本管理，核对版本和备注，提交审核。审核通过后点击发布并核对线上版本。
+- TapTap 上传使用[官方 CLI](https://developer.taptap.cn/v3/cli/)，首次运行 `taptap-cli auth login` 授权。可通过 `TAPTAP_CLI` 指定 CLI 路径。上传后记录返回的 H5 版本 ID，在[项目后台](https://developer.taptap.cn/v3/613566/app/1237546/store/update)扫码自测、绑定该版本为主包，核对审核资料和上线安排后提审，再按选定的上线方式核对正式版本。
+
 ### TapTap 竖屏 H5
 
 从 `miniprogram/` 运行 `npm run build:taptap`（需 zip、unzip）。生成 `dist-taptap/brain-h5.zip`，仅含一个 `game/` 目录。构建使用相对路径，并按 `config/remote-assets.json` 和公开资源清单复制图像与音效，不改写普通网页和微信构建。运行 `python3 -m http.server 8080 --bind 127.0.0.1 -d dist-taptap`，访问 `http://127.0.0.1:8080/game/index.html` 检查首页、宠物、游戏和训练记录。上传时选择 H5 包、竖屏，核对版本 ID 后提审。
