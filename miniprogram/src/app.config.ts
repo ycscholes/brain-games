@@ -32,6 +32,7 @@ export default defineAppConfig({
     "pages/flip-lights/play",
     "pages/flip-lights/result",
     "pages/traffic-escape/index",
+    "pages/traffic-escape/levels",
     "pages/traffic-escape/play",
     "pages/traffic-escape/result",
     "pages/rock-paper-scissors/index",

@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
+import { View, Text } from "@tarojs/components";
 import Taro, { getCurrentInstance } from "@tarojs/taro";
 import RouteReview from "./RouteReview";
 import { TrainingResult } from "../../components/TrainingSurface";
 import StickerShareButton from "../../components/stickers/StickerShareButton";
 import { usePageShare } from "../../utils/share";
 import { readGameRouteParams, replaceWithGamePlay } from "../../utils/gameRoute";
-import { nextRouteIndex, createTrafficEscapeRun, readTrafficEscapeRun } from "./run";
+import { levelOf, chapterOf, chapters, total, readCampaign } from "./campaign";
+import { startLevel, nextRouteIndex, createTrafficEscapeRun, readTrafficEscapeRun } from "./run";
 
 export default function TrafficEscapeResult() {
   usePageShare("pages/traffic-escape/index");
@@ -18,7 +20,23 @@ export default function TrafficEscapeResult() {
   if (!run || run.status !== "settled" || !run.result) return null;
   const { result } = run;
   const benchmark = run.payload.puzzle.solutionMoves.length;
+  const level = levelOf(run.payload.puzzle.id);
+  const chapter = chapters[chapterOf(level)];
+  const summary =
+    level === total
+      ? `全部通关 · 完美 ${readCampaign().perfect} / ${total} 关`
+      : level % 10 === 0
+        ? `第 ${level} 关 · ${chapter} 全章完成`
+        : `第 ${level} 关通过 · ${chapter}`;
+  const levels = () => void Taro.redirectTo({ url: "/pages/traffic-escape/levels" });
   const restart = () => {
+    if (level === total) return levels();
+    if (level) {
+      const next = startLevel(level + 1);
+      if (next) void replaceWithGamePlay("traffic-escape", next.runId, {});
+      else levels();
+      return;
+    }
     const nextRun = createTrafficEscapeRun(
       run.payload.difficulty,
       run.payload.difficulty === "hard" ? nextRouteIndex(run.payload.puzzle.id) : Date.now(),
@@ -32,6 +50,7 @@ export default function TrafficEscapeResult() {
       points={result.awardedPoints}
       record={result.isNewBest}
       details={[
+        ...(level ? [summary] : []),
         `红车已驶离 · 用时 ${result.durationSeconds} 秒`,
         `调度 ${result.moveCount} 次 · 使用提示 ${result.hintCount} 次`,
         `本布局最佳 ${result.bestMoves ?? result.moveCount} 步`,
@@ -39,9 +58,11 @@ export default function TrafficEscapeResult() {
           ? `参考路线 ${benchmark} 步 · 还能少走 ${result.moveCount - benchmark} 步`
           : result.hintCount
             ? "已达参考步数，下次试试不用提示"
-            : "无提示达成参考步数",
+            : "★ 完美通关 · 无提示达到最优步数",
       ]}
-      restartLabel="挑战下一盘"
+      restartLabel={
+        level === total ? "回顾全部关卡" : level ? `挑战第 ${level + 1} 关` : "挑战下一盘"
+      }
       onReplay={() => {
         const next = createTrafficEscapeRun(
           run.payload.difficulty,
@@ -53,6 +74,11 @@ export default function TrafficEscapeResult() {
       }}
       onRestart={restart}
     >
+      {!!level && (
+        <View className="training-choice" onClick={levels}>
+          <Text className="training-option">选择关卡</Text>
+        </View>
+      )}
       <RouteReview puzzle={run.payload.puzzle} />
       <StickerShareButton
         gameTitle="车阵突围"

@@ -1,91 +1,88 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Text, View } from "@tarojs/components";
-import Taro, { getCurrentInstance, useDidShow, useLoad } from "@tarojs/taro";
+import Taro, { useDidShow } from "@tarojs/taro";
 import { TrainingStart } from "../../components/TrainingSurface";
 import { readGameGauntletModePreset } from "../../utils/gameGauntlet";
+import { goToGamePlay, replaceWithGamePlay } from "../../utils/gameRoute";
 import { useAmbientMusic } from "../../hooks/useAmbientMusic";
 import { usePageShare } from "../../utils/share";
-import { getTrainingDifficultyLabel, type TrainingDifficulty } from "../../utils/trainingStorage";
-import { createTrafficEscapeRun, readRouteProgress, nextRouteIndex } from "./run";
-
-const STORAGE_KEY_PREFIX = "traffic_escape_best";
-const readBestScore = (difficulty: TrainingDifficulty) =>
-  Number(Taro.getStorageSync(`${STORAGE_KEY_PREFIX}_${difficulty}`) || 0) || 0;
-const getDifficultyCopy = (difficulty: TrainingDifficulty) =>
-  difficulty === "hard" ? "6×6 · 十车 · 最少 8–9 步" : "6×6 · 八车 · 最少 3–7 步";
-
-function getForwardedGauntletQuery(runId: string) {
-  const params = getCurrentInstance().router?.params ?? {};
-  return Object.entries({ ...params, runId })
-    .filter(([, value]) => typeof value === "string")
-    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value as string)}`)
-    .join("&");
-}
+import { createTrafficEscapeRun, startLevel } from "./run";
+import { chapterOf, chapters, readCampaign, total } from "./campaign";
+import "./campaign.scss";
 
 export default function TrafficEscapeStart() {
   usePageShare("pages/traffic-escape/index");
-  const gauntletPreset = readGameGauntletModePreset();
-  const [difficulty, setDifficulty] = useState<TrainingDifficulty>(
-    gauntletPreset?.difficulty ?? "normal",
-  );
-  const [routes, setRoutes] = useState(readRouteProgress);
-  useDidShow(() => setRoutes(readRouteProgress()));
-  const [best, setBest] = useState(0);
-  useAmbientMusic(!gauntletPreset);
-  const refreshBest = useCallback(() => setBest(readBestScore(difficulty)), [difficulty]);
-  useLoad(refreshBest);
-  useDidShow(refreshBest);
-  useEffect(refreshBest, [refreshBest]);
-  const startGame = useCallback(() => {
-    const run = createTrafficEscapeRun(
-      difficulty,
-      difficulty === "hard" && !gauntletPreset ? nextRouteIndex() : Date.now(),
-    );
-    const query = getForwardedGauntletQuery(run.runId);
-    void (gauntletPreset ? Taro.redirectTo : Taro.navigateTo)({
-      url: `/pages/traffic-escape/play?${query}`,
-    });
-  }, [difficulty, gauntletPreset]);
+  const preset = readGameGauntletModePreset();
+  const busy = useRef(false);
+  const [progress, refresh] = useState(readCampaign);
+  useDidShow(() => {
+    busy.current = false;
+    refresh(readCampaign());
+  });
+  useAmbientMusic(!preset);
   useEffect(() => {
-    if (gauntletPreset) startGame();
-  }, [gauntletPreset, startGame]);
+    if (!preset || busy.current) return;
+    busy.current = true;
+    const run = createTrafficEscapeRun(preset.difficulty);
+    void replaceWithGamePlay("traffic-escape", run.runId);
+  }, [preset]);
+  if (preset) return null;
+  const { cleared, current, perfect } = progress;
+  const chapter = chapterOf(current);
+  const done = cleared === total;
+  const levels = () => void Taro.navigateTo({ url: "/pages/traffic-escape/levels" });
+  const start = () => {
+    if (done) return levels();
+    if (busy.current) return;
+    const run = startLevel(current);
+    if (run) {
+      busy.current = true;
+      void goToGamePlay("traffic-escape", run.runId).catch(() => {
+        busy.current = false;
+      });
+    }
+  };
   return (
     <TrainingStart
       gameId="traffic-escape"
       subtitle="调度车流，为红车打开出口"
-      actionDetail={getTrainingDifficultyLabel(difficulty)}
-      best={best}
-      onStart={startGame}
+      action={done ? "回顾关卡" : cleared ? "继续闯关" : "开始闯关"}
+      actionDetail={done ? "全部通关" : `第 ${current} 关`}
+      onStart={start}
     >
       <View className="training-box">
-        <Text className="training-heading">游戏规则</Text>
-        <Text className="training-rule">1. 车辆只能沿朝向直线移动，不能转弯。</Text>
-        <Text className="training-rule">2. 按住车辆拖动，松手停靠。一次拖动多格也只算一步。</Text>
-        <Text className="training-rule">3. 红车抵达右侧出口即通关；少移动、少提示得分更高。</Text>
-      </View>
-      {!gauntletPreset ? (
-        <View className="training-box">
-          <Text className="training-heading">选择路线难度</Text>
-          {difficulty === "hard" && (
-            <Text className="training-rule">
-              已通关 {routes.filter(Boolean).length}/{routes.length} · 无提示达标{" "}
-              {routes.filter((value) => value === 2).length} 盘。优先挑战未过关车阵，再优化步数。
-            </Text>
-          )}
-          <View className="training-choices">
-            {(["normal", "hard"] as const).map((value) => (
-              <View
-                key={value}
-                className={`training-choice ${difficulty === value ? "training-chosen" : ""}`}
-                onClick={() => setDifficulty(value)}
-              >
-                <Text className="training-option">{getTrainingDifficultyLabel(value)}</Text>
-                <Text className="training-caption">{getDifficultyCopy(value)}</Text>
-              </View>
-            ))}
-          </View>
+        <View className="training-line">
+          <Text className="training-heading">
+            {done ? "六章全部通关" : `第 ${chapter + 1} 章 · ${chapters[chapter]}`}
+          </Text>
+          <Text className="training-link" onClick={levels}>
+            选择关卡 ›
+          </Text>
         </View>
-      ) : null}
+        <View className="route-meter">
+          {chapters.map((name, i) => (
+            <View key={name} className="route-segment">
+              <View
+                className="route-fill"
+                style={{ width: Math.max(0, Math.min(100, (cleared - 10 * i) * 10)) + "%" }}
+              />
+            </View>
+          ))}
+        </View>
+        <View className="training-line">
+          <Text className="route-count">
+            已通关 {cleared} / {total}
+          </Text>
+          <Text className="route-star">★ 完美 {perfect} 关</Text>
+        </View>
+      </View>
+      <View className="training-box">
+        <Text className="training-heading">游戏规则</Text>
+        <Text className="training-rule">沿车身方向拖动，松手停靠。一次移动多格也只算一步。</Text>
+        <Text className="training-rule">
+          红车到达右侧出口即可解锁下一关。无提示达到最优步数可获完美星。
+        </Text>
+      </View>
     </TrainingStart>
   );
 }

@@ -1,5 +1,6 @@
 import Taro from "@tarojs/taro";
 import { CERTIFIED_TRAFFIC_ESCAPE_HARD_PUZZLES as routes } from "./hardPuzzles.generated";
+import { campaignLevel, saveCompletion } from "./campaign";
 import type { TrainingDifficulty } from "../../utils/trainingStorage";
 import {
   abandonGameRun,
@@ -13,6 +14,8 @@ import {
 import { settleGame } from "../../services/gameSettlementService";
 import type { GameSettlementInput, GameSettlementResult } from "../../domain/training/settlement";
 import {
+  applyTrafficEscapeMove,
+  isTrafficEscapeSolved,
   createTrafficEscapePuzzle,
   drawNormalRoute,
   createTrafficEscapeState,
@@ -27,6 +30,7 @@ export interface TrafficEscapeRunPayload {
   trafficState: TrafficEscapeState;
   selectedVehicleId: string;
   hintMove: TrafficEscapeMove | null;
+  history?: TrafficEscapeMove[];
   hintCount: number;
   startedAt: number;
 }
@@ -104,6 +108,10 @@ export function settleTrafficEscapeCompletion(
   const settled = settleTrafficEscapeRun(runId, result);
   if (!settled) return null;
   const settlement = settleGame(settlementInput);
+  const { puzzle, trafficState, hintCount } = settled.payload;
+  if (!settlement.gauntletHandled && isTrafficEscapeSolved(puzzle, trafficState)) {
+    saveCompletion(puzzle.id, trafficState.moveCount, result.durationSeconds, hintCount);
+  }
   const updated = updateSettledGameRunResult<TrafficEscapeRunPayload, TrafficEscapeRunResult>(
     "traffic-escape",
     runId,
@@ -116,4 +124,32 @@ export function abandonTrafficEscapeRun(runId: string, settlementInput: GameSett
   const abandoned = abandonGameRun<TrafficEscapeRunPayload>("traffic-escape", runId);
   if (!abandoned) return null;
   return settleGame(settlementInput);
+}
+
+export function startLevel(level: number) {
+  const entry = campaignLevel(level);
+  return entry && createTrafficEscapeRun(entry.difficulty, undefined, undefined, entry.puzzle);
+}
+
+// Undo and reset stay in the same timed attempt, including any hints spent.
+export function reviseRun(runId: string, reset: boolean) {
+  const run = readTrafficEscapeRun(runId);
+  if (!run || run.status !== "active") return null;
+  const { history = [], trafficState, puzzle } = run.payload;
+  if (reset)
+    return updateTrafficEscapeRun(runId, {
+      history: [],
+      trafficState: createTrafficEscapeState(puzzle),
+    });
+  const last = history[history.length - 1];
+  if (!last) return null;
+  const inverse = applyTrafficEscapeMove(puzzle, trafficState, {
+    vehicleId: last.vehicleId,
+    delta: -last.delta,
+  });
+  if (!inverse.moved) return null;
+  return updateTrafficEscapeRun(runId, {
+    history: history.slice(0, -1),
+    trafficState: { ...inverse.state, moveCount: trafficState.moveCount - 1 },
+  });
 }

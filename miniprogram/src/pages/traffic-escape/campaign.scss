@@ -1,0 +1,65 @@
+.route-meter,
+.route-segment {
+  display: flex;
+  gap: 8px;
+  margin: 26px 0 18px;
+}
+.route-segment {
+  flex: 1;
+  height: 18px;
+  background: #e4e9ed;
+  border-radius: 10px;
+  overflow: hidden;
+  margin: 0;
+}
+.route-fill {
+  background: #178778;
+  border-radius: 10px;
+}
+.route-count,
+.route-star {
+  font-size: 26px;
+  font-weight: 700;
+  color: #396568;
+}
+.route-star {
+  color: #955007;
+}
+.route-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px 10px;
+  margin-top: 20px;
+}
+.route-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 118px;
+  border-radius: 22px;
+  font-size: 21px;
+  font-weight: 600;
+  background: #edf0f2;
+  color: #647383;
+  line-height: 1.4;
+}
+.route-number {
+  font-size: 31px;
+  font-weight: 900;
+}
+.route-tile.route-next {
+  color: white;
+  background: #12786d;
+  box-shadow: 0 6px #095950;
+}
+.route-tile.route-clear {
+  color: #166554;
+  background: #d5f5e8;
+}
+.route-tile.route-star {
+  background: #ffedbf;
+}
+.route-chapter {
+  min-height: 58px;
+}

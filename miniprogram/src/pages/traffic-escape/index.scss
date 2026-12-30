@@ -298,3 +298,12 @@
 .traffic-overhead-short {
   background-size: 500% 150%;
 }
+
+.traffic-tools {
+  display: flex;
+  gap: 14px;
+  .traffic-secondary-button {
+    flex: 1;
+    min-height: 78px;
+  }
+}

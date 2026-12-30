@@ -7,7 +7,7 @@ import { shouldRedirectInvalidGameRun } from "../../utils/gameRoute";
 import { useGameAtlas } from "../../hooks/useGameAtlas";
 import {
   abandonTrafficEscapeRun,
-  markRoute,
+  reviseRun,
   readTrafficEscapeRun,
   settleTrafficEscapeCompletion,
   updateTrafficEscapeRun,
@@ -36,6 +36,7 @@ import {
   getTrafficVehicleAtlasMaskStyle,
 } from "./vehicleAtlas";
 import { createTrafficDrag } from "./drag";
+import { levelOf, chapterOf, chapters, readCampaign } from "./campaign";
 import "./index.scss";
 
 const STORAGE_KEY_PREFIX = "traffic_escape_best";
@@ -109,7 +110,9 @@ export default function TrafficEscapePlay() {
       const storageKey = `${STORAGE_KEY_PREFIX}_moves_${payload.difficulty}`;
       const records: Record<string, number> = Taro.getStorageSync(storageKey) || {};
       const layout = trafficLayoutKey(payload.puzzle);
-      const bestMoves = Math.min(records[layout] || Infinity, payload.trafficState.moveCount);
+      const level = levelOf(payload.puzzle.id);
+      const prior = level ? readCampaign().records[level - 1]?.moves : records[layout];
+      const bestMoves = Math.min(prior || Infinity, payload.trafficState.moveCount);
       allowSettledRef.current = true;
       const settled = settleTrafficEscapeCompletion(
         runId,
@@ -131,13 +134,13 @@ export default function TrafficEscapePlay() {
         },
       );
       if (!settled) return;
-      markRoute(payload);
+
       playComplete();
+      if (settled.settlement.gauntletHandled) return;
       // Keep only the 100 most recent layouts.
       delete records[layout];
       records[layout] = bestMoves;
       Taro.setStorageSync(storageKey, Object.fromEntries(Object.entries(records).slice(-100)));
-      if (settled.settlement.gauntletHandled) return;
       if (score > best) Taro.setStorageSync(`${STORAGE_KEY_PREFIX}_${payload.difficulty}`, score);
       void Taro.redirectTo({
         url: `/pages/traffic-escape/result?runId=${encodeURIComponent(runId)}`,
@@ -159,6 +162,7 @@ export default function TrafficEscapePlay() {
       const hintCount = run.payload.hintCount + (usedHint ? 1 : 0);
       const updated = updateTrafficEscapeRun(runId, {
         trafficState: result.state,
+        history: [...(run.payload.history ?? []), move],
         hintMove: null,
         hintCount,
       });
@@ -185,24 +189,39 @@ export default function TrafficEscapePlay() {
     [finishGame, run, runId],
   );
 
-  const backToStart = useCallback(() => {
-    if (!run || run.status !== "active") return;
-    const durationSeconds = Math.max(1, Math.round((clock.now() - run.payload.startedAt) / 1_000));
-    const settlement = abandonTrafficEscapeRun(runId, {
-      gameId: "traffic-escape",
-      score: 0,
-      durationSeconds,
-      difficulty: run.payload.difficulty,
-      outcome: "interrupted",
-    });
-    if (!settlement || settlement.gauntletHandled) return;
-    void Taro.navigateBack().catch(() => Taro.redirectTo({ url: "/pages/traffic-escape/index" }));
-  }, [clock, run, runId]);
+  const backToStart = useCallback(
+    (unloading = false) => {
+      if (!run || run.status !== "active") return;
+      const durationSeconds = Math.max(
+        1,
+        Math.round((clock.now() - run.payload.startedAt) / 1_000),
+      );
+      const settlement = abandonTrafficEscapeRun(runId, {
+        gameId: "traffic-escape",
+        score: 0,
+        durationSeconds,
+        difficulty: run.payload.difficulty,
+        outcome: "interrupted",
+      });
+      if (unloading || !settlement || settlement.gauntletHandled) return;
+      void Taro.navigateBack().catch(() => Taro.redirectTo({ url: "/pages/traffic-escape/index" }));
+    },
+    [clock, run, runId],
+  );
 
-  useUnload(backToStart);
+  useUnload(() => backToStart(true));
 
   if (!run || run.status !== "active") return null;
   const { payload } = run;
+  const level = levelOf(payload.puzzle.id);
+  const revise = (reset: boolean) => {
+    if (drag.current) return;
+    const updated = reviseRun(runId, reset);
+    if (updated) {
+      setRun(updated);
+      setFeedback(reset ? "已重置车阵，计时和提示次数保留。" : "已撤销上一步。");
+    }
+  };
   const selectedVehicle = payload.trafficState.vehicles.find((v) => v.id === preview?.id);
   const renderVehicle = (vehicle: TrafficVehicle) => {
     const selected = vehicle.id === preview?.id;
@@ -308,7 +327,7 @@ export default function TrafficEscapePlay() {
             <Text className="traffic-hud-value">{payload.hintCount}</Text>
           </View>
           <View className="traffic-hud-divider" />
-          <View onClick={backToStart}>
+          <View onClick={() => backToStart()}>
             <Text className="traffic-hud-label">返回</Text>
             <Text className="traffic-hud-value">‹</Text>
           </View>
@@ -317,7 +336,9 @@ export default function TrafficEscapePlay() {
           <Text className="traffic-feedback-title">
             {selectedVehicle
               ? `${selectedVehicle.isTarget ? "红车" : "拖动车辆"} · 向${selectedVehicle.orientation === "vertical" ? "上 / 下" : "左 / 右"}拖动`
-              : "让红车开到右侧出口"}
+              : level
+                ? `第 ${level} 关 · ${chapters[chapterOf(level)]} · 最优 ${payload.puzzle.solutionMoves.length} 步`
+                : "让红车开到右侧出口"}
           </Text>
           <Text className="traffic-feedback-copy">{feedback}</Text>
         </View>
@@ -350,18 +371,41 @@ export default function TrafficEscapePlay() {
         </View>
         <View className="traffic-controls-card">
           <Text className="traffic-controls-label">
-            一次拖动多格也算一步 · 参考 {payload.puzzle.solutionMoves.length} 步
+            {level
+              ? "重置保留计时和提示次数 · 每次提示扣 4 分"
+              : `一次拖动多格也算一步 · 参考 ${payload.puzzle.solutionMoves.length} 步`}
           </Text>
-          <View
-            className="traffic-secondary-button"
-            onClick={() => {
-              if (drag.current) return;
-              const hint = getTrafficEscapeHint(payload.puzzle, payload.trafficState);
-              if (hint) applyMove(hint, true);
-              else setFeedback("暂时找不到下一步，本次未扣分。");
-            }}
-          >
-            <Text className="traffic-secondary-button-text">💡 提示一步（−4 分）</Text>
+          <View className="traffic-tools">
+            {!!level && (
+              <>
+                <View
+                  className="traffic-secondary-button traffic-secondary-button-text"
+                  style={{ opacity: payload.trafficState.moveCount ? 1 : 0.45 }}
+                  onClick={() => revise(false)}
+                >
+                  撤销
+                </View>
+                <View
+                  className="traffic-secondary-button traffic-secondary-button-text"
+                  onClick={() => revise(true)}
+                >
+                  重置
+                </View>
+              </>
+            )}
+            <View
+              className="traffic-secondary-button"
+              onClick={() => {
+                if (drag.current) return;
+                const hint = getTrafficEscapeHint(payload.puzzle, payload.trafficState);
+                if (hint) applyMove(hint, true);
+                else setFeedback("暂时找不到下一步，本次未扣分。");
+              }}
+            >
+              <Text className="traffic-secondary-button-text">
+                {level ? "提示一步" : "提示一步（−4 分）"}
+              </Text>
+            </View>
           </View>
         </View>
       </View>
