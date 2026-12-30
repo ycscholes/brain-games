@@ -203,14 +203,28 @@ export function getTrafficEscapeStateKey(state: TrafficEscapeState) {
 
 export function getTrafficEscapeLegalMoves(puzzle: TrafficEscapePuzzle, state: TrafficEscapeState) {
   const moves: TrafficEscapeMove[] = [];
-  state.vehicles.forEach((vehicle) => {
-    for (const direction of [-1, 1]) {
-      for (let distance = 1; distance < puzzle.size; distance += 1) {
-        const move = { vehicleId: vehicle.id, delta: direction * distance };
-        if (applyTrafficEscapeMove(puzzle, state, move).moved) moves.push(move);
-      }
-    }
-  });
+  if (isTrafficEscapeSolved(puzzle, state)) return moves;
+  // Scan free cells once per lane. A slide cannot continue past the first obstacle.
+  const size = puzzle.size;
+  const occupied = new Uint8Array(size * size);
+  for (const car of state.vehicles) {
+    const stride = car.orientation === "horizontal" ? 1 : size;
+    for (let i = 0; i < car.length; i++) occupied[car.row * size + car.col + i * stride] = 1;
+  }
+  for (const car of state.vehicles) {
+    const horizontal = car.orientation === "horizontal";
+    const pos = horizontal ? car.col : car.row;
+    const stride = horizontal ? 1 : size;
+    const start = car.row * size + car.col;
+    for (let d = 1; d <= pos && !occupied[start - d * stride]; d++)
+      moves.push({ vehicleId: car.id, delta: -d });
+    for (
+      let d = 1;
+      pos + car.length + d <= size && !occupied[start + (car.length + d - 1) * stride];
+      d++
+    )
+      moves.push({ vehicleId: car.id, delta: d });
+  }
   return moves;
 }
 
@@ -333,26 +347,29 @@ export function solveTrafficEscapePuzzleForHint(
   puzzle: TrafficEscapePuzzle,
   initialState: TrafficEscapeState,
 ) {
-  const queue: Array<{ state: TrafficEscapeState; moves: TrafficEscapeMove[] }> = [
+  // Vehicle order and lanes never change in a search. Only the axis
+  // coordinate changes, so the ordered coordinates identify a state.
+  const keyOf = (vehicles: TrafficVehicle[]) =>
+    vehicles.map((v) => (v.orientation === "horizontal" ? v.col : v.row)).join(",");
+  const queue: { state: TrafficEscapeState; moves: TrafficEscapeMove[] }[] = [
     { state: initialState, moves: [] },
   ];
-  const visited = new Set([getTrafficEscapeStateKey(initialState)]);
-  const maxVisitedStates = 30_000;
-
-  for (let cursor = 0; cursor < queue.length && visited.size <= maxVisitedStates; cursor += 1) {
-    const current = queue[cursor];
-    if (isTrafficEscapeSolved(puzzle, current.state)) return current.moves;
-
-    for (const move of getTrafficEscapeLegalMoves(puzzle, current.state)) {
-      const result = applyTrafficEscapeMove(puzzle, current.state, move);
-      if (!result.moved) continue;
-      const key = getTrafficEscapeStateKey(result.state);
+  const visited = new Set([keyOf(initialState.vehicles)]);
+  for (let cursor = 0; cursor < queue.length && visited.size <= 30000; cursor++) {
+    const { state, moves } = queue[cursor];
+    if (isTrafficEscapeSolved(puzzle, state)) return moves;
+    for (const move of getTrafficEscapeLegalMoves(puzzle, state)) {
+      const vehicles = state.vehicles.slice();
+      const index = vehicles.findIndex((v) => v.id === move.vehicleId);
+      const car = vehicles[index];
+      const axis = car.orientation === "horizontal" ? "col" : "row";
+      vehicles[index] = { ...car, [axis]: car[axis] + move.delta };
+      const key = keyOf(vehicles);
       if (visited.has(key)) continue;
       visited.add(key);
-      queue.push({ state: result.state, moves: [...current.moves, move] });
+      queue.push({ state: { vehicles, moveCount: state.moveCount + 1 }, moves: [...moves, move] });
     }
   }
-
   return null;
 }
 

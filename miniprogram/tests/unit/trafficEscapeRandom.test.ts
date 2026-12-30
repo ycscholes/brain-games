@@ -103,3 +103,23 @@ test("optimal solutions earn full efficiency at every length, hints and overtime
     expect(trafficRewardScore(score, difficulty)).toBeLessThanOrEqual(40);
   }
 });
+
+test("post-campaign rotations reach rare boards without frequent seven-step jumps", () => {
+  const rng = createSeededRandom(774);
+  const recent: number[] = [];
+  const seen = new Set<number>();
+  const available = randomBoards.filter((row) => row.split(":")[1].length >= 24).length;
+  let previous = 0,
+    jumps = 0;
+  for (let i = 0; i < 5000; i++) {
+    const index = chooseBoard(60, recent, rng);
+    const distance = randomBoards[index].split(":")[1].length / 2;
+    if (i && Math.abs(distance - previous) >= 7) jumps++;
+    previous = distance;
+    seen.add(index);
+    recent.push(index);
+    if (recent.length > 30) recent.shift();
+  }
+  expect(seen.size / available).toBeGreaterThan(0.95);
+  expect(jumps).toBeLessThan(50);
+});

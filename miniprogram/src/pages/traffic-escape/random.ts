@@ -41,23 +41,29 @@ export function chooseBoard(cleared: number, recent: number[], random = Math.ran
   const roll = random();
   const from = roll < 0.2 ? low : roll < 0.8 ? low + width : high - width + 1;
   const to = roll < 0.2 ? low + width - 1 : roll < 0.8 ? high - width : high;
+  // Keep variety and smooth transitions as constraints. Weight the remaining
+  // boards instead of throwing out every board with a familiar ending.
   const penalty = (x: (typeof catalog)[number]) =>
-    (x.kind === previous?.kind ? 16 : 0) +
-    (last.length === 4 && kinds.size < 3 && kinds.has(x.kind) ? 8 : 0) +
-    (x.steps < from || x.steps > to ? 4 : 0) +
-    (x.ending === previous?.ending ? 2 : 0) +
-    (kinds.has(x.kind) ? 1 : 0);
+    (x.kind === previous?.kind ? 8 : 0) +
+    (last.length === 4 && kinds.size < 3 && kinds.has(x.kind) ? 4 : 0) +
+    (previous && Math.abs(previous.steps - x.steps) > 6 ? 2 : 0) +
+    (x.steps < from || x.steps > to ? 1 : 0);
   let best = Infinity;
-  const pool: number[] = [];
+  let weight = 0;
+  const pool: { index: number; limit: number }[] = [];
   for (const x of eligible) {
     const cost = penalty(x);
+    if (cost > best) continue;
     if (cost < best) {
       pool.length = 0;
+      weight = 0;
       best = cost;
     }
-    if (cost === best) pool.push(x.index);
+    weight += (x.ending === previous?.ending ? 1 : 3) * (kinds.has(x.kind) ? 1 : 2);
+    pool.push({ index: x.index, limit: weight });
   }
-  return pool[Math.floor(random() * pool.length)];
+  const ticket = random() * weight;
+  return pool.find((x) => ticket < x.limit)!.index;
 }
 
 // Each vehicle is a base-36 cell and a length (+2 for vertical).

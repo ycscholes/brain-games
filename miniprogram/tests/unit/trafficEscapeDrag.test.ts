@@ -14,3 +14,28 @@ test("vertical drag respects a blocked direction and snaps symmetrically", () =>
   expect(track({ clientX: 5, clientY: 140 }).delta).toBe(-2);
   expect(track(start).blocked).toBe(false);
 });
+
+test("a touch before measurement keeps its origin until the board is ready", () => {
+  let width = 0;
+  const track = createTrafficDrag(true, start, () => width, [-1, 1, 2]);
+  const point = { clientX: 178, clientY: 210 };
+  expect(track(point)).toEqual({ delta: 0, offset: 0, blocked: false });
+  width = 50;
+  expect(track(point)).toEqual({ delta: 2, offset: 78, blocked: false });
+});
+
+test("queued drags determine free cells after the previous slide has been applied", () => {
+  let width = 0;
+  let free: number[] = [];
+  const track = createTrafficDrag(
+    true,
+    start,
+    () => width,
+    () => free,
+  );
+  const point = { clientX: 200, clientY: 200 };
+  expect(track(point).delta).toBe(0);
+  free = [1, 2];
+  width = 50;
+  expect(track(point).delta).toBe(2);
+});

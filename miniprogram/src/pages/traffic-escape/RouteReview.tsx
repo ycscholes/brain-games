@@ -4,7 +4,6 @@ import {
   createTrafficEscapeState,
   applyTrafficEscapeMove,
   type TrafficEscapePuzzle,
-  solveTrafficEscapePuzzle,
 } from "./gameLogic";
 
 export default function RouteReview({ puzzle }: { puzzle: TrafficEscapePuzzle }) {
@@ -12,15 +11,7 @@ export default function RouteReview({ puzzle }: { puzzle: TrafficEscapePuzzle })
   const [moves, setMoves] = useState<typeof puzzle.solutionMoves>();
   if (!moves)
     return (
-      <View
-        className="training-choice"
-        onClick={() =>
-          setMoves(
-            solveTrafficEscapePuzzle(puzzle, createTrafficEscapeState(puzzle)) ??
-              puzzle.solutionMoves,
-          )
-        }
-      >
+      <View className="training-choice" onClick={() => setMoves(puzzle.solutionMoves)}>
         <Text className="training-option">逐步复盘参考路线</Text>
       </View>
     );

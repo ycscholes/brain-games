@@ -16,17 +16,20 @@ jest.mock("../../src/services/gameSettlementService", () => ({
 }));
 
 import {
-  startLevel, reviseRun, startRandom,
-  readRouteProgress, markRoute, nextRouteIndex,
+  startLevel,
+  reviseRun,
+  startRandom,
+  readRouteProgress,
+  markRoute,
+  nextRouteIndex,
   abandonTrafficEscapeRun,
   createTrafficEscapeRun,
   readTrafficEscapeRun,
   settleTrafficEscapeCompletion,
-  settleTrafficEscapeRun,
   updateTrafficEscapeRun,
 } from "../../src/pages/traffic-escape/run";
-import {readCampaign,saveCompletion} from "../../src/pages/traffic-escape/campaign";
-import {applyTrafficEscapeMove} from "../../src/pages/traffic-escape/gameLogic";
+import { readCampaign, saveCompletion } from "../../src/pages/traffic-escape/campaign";
+import { applyTrafficEscapeMove } from "../../src/pages/traffic-escape/gameLogic";
 import { settleGame } from "../../src/services/gameSettlementService";
 
 const mockSettleGame = settleGame as jest.Mock;
@@ -54,56 +57,59 @@ describe("traffic escape run", () => {
     expect(restored?.payload.puzzle.id).toBe(run.payload.puzzle.id);
   });
 
-  test("persists moves and settles its score snapshot once", () => {
-    const run = createTrafficEscapeRun("hard", 29, 1_000);
-    const updated = updateTrafficEscapeRun(run.runId, { hintCount: 2, selectedVehicleId: "vehicle-3" });
-
-    expect(updated?.payload).toMatchObject({ hintCount: 2, selectedVehicleId: "vehicle-3" });
-    expect(settleTrafficEscapeRun(run.runId, {
-      score: 88,
-      awardedPoints: 12,
-      durationSeconds: 49,
-      moveCount: 9,
+  test("rejects premature settlement and derives the score from the saved final move", () => {
+    const { runId, payload } = startLevel(1)!;
+    const updated = updateTrafficEscapeRun(runId, { hintCount: 2, selectedVehicleId: "v4" });
+    expect(updated?.payload).toMatchObject({ hintCount: 2, selectedVehicleId: "v4" });
+    expect(settleTrafficEscapeCompletion(runId, 49)).toBeNull();
+    expect(mockSettleGame).not.toHaveBeenCalled();
+    expect(readTrafficEscapeRun(runId)?.status).toBe("active");
+    const trafficState = payload.puzzle.solutionMoves.reduce(
+      (state, m) => applyTrafficEscapeMove(payload.puzzle, state, m).state,
+      payload.trafficState,
+    );
+    updateTrafficEscapeRun(runId, { trafficState });
+    expect(settleTrafficEscapeCompletion(runId, 49)?.run.result).toMatchObject({
+      score: 28,
       hintCount: 2,
-      isNewBest: true,
-    })).toMatchObject({ status: "settled", result: { score: 88, awardedPoints: 12 } });
-    expect(settleTrafficEscapeRun(run.runId, {
-      score: 99,
-      awardedPoints: 15,
-      durationSeconds: 42,
-      moveCount: 8,
-      hintCount: 1,
-      isNewBest: true,
-    })).toBeNull();
+      moveCount: 2,
+      awardedPoints: 21,
+    });
+    expect(settleTrafficEscapeCompletion(runId, 42)).toBeNull();
+    expect(mockSettleGame).toHaveBeenCalledTimes(1);
+    expect(mockSettleGame).toHaveBeenCalledWith(
+      expect.objectContaining({
+        score: 28,
+        rewardScore: 28,
+        mode: "campaign:1",
+        difficulty: "normal",
+      }),
+    );
+    expect(readTrafficEscapeRun(runId)).toMatchObject({
+      status: "settled",
+      result: { score: 28, awardedPoints: 21 },
+    });
+    expect(readCampaign().perfect).toBe(0);
   });
 
-  test("settles the game service once after the run becomes settled", () => {
-    const run = createTrafficEscapeRun("normal", 31, 1_000);
-    const settlementInput = {
-      gameId: "traffic-escape" as const,
-      score: 88,
-      difficulty: "normal" as const,
-      durationSeconds: 49,
-      outcome: "completed" as const,
-    };
-    const result = {
-      score: 88,
-      awardedPoints: 0,
-      durationSeconds: 49,
-      moveCount: 9,
-      hintCount: 2,
-      isNewBest: true,
-    };
-
-    expect(settleTrafficEscapeCompletion(run.runId, result, settlementInput)).toMatchObject({
-      settlement: { awardedPoints: 21 },
+  test("a hard gauntlet leg uses classic scoring, no single-player best or unlock", () => {
+    const { runId, payload } = createTrafficEscapeRun("hard", 29);
+    const trafficState = payload.puzzle.solutionMoves.reduce(
+      (state, m) => applyTrafficEscapeMove(payload.puzzle, state, m).state,
+      payload.trafficState,
+    );
+    updateTrafficEscapeRun(runId, { trafficState });
+    mockSettleGame.mockReturnValueOnce({ awardedPoints: 60, gauntletHandled: true });
+    expect(settleTrafficEscapeCompletion(runId, 150)?.run.result?.score).toBe(46);
+    expect(mockSettleGame).toHaveBeenCalledWith({
+      gameId: "traffic-escape",
+      score: 46,
+      difficulty: "hard",
+      durationSeconds: 150,
+      outcome: "completed",
     });
-    expect(settleTrafficEscapeCompletion(run.runId, { ...result, score: 99 }, { ...settlementInput, score: 99 })).toBeNull();
-    expect(mockSettleGame).toHaveBeenCalledTimes(1);
-    expect(readTrafficEscapeRun(run.runId)).toMatchObject({
-      status: "settled",
-      result: { score: 88, awardedPoints: 21 },
-    });
+    expect(mockStorage.has("traffic_escape_best_hard")).toBe(false);
+    expect(readCampaign().cleared).toBe(0);
   });
 
   test("abandons before recording one interrupted settlement and ignores a second interruption", () => {
@@ -120,10 +126,10 @@ describe("traffic escape run", () => {
       return { awardedPoints: 0, gauntletHandled: false, record: {} };
     });
 
-    expect(abandonTrafficEscapeRun(run.runId, settlementInput)).toMatchObject({
+    expect(abandonTrafficEscapeRun(run.runId, 12)).toMatchObject({
       awardedPoints: 0,
     });
-    expect(abandonTrafficEscapeRun(run.runId, settlementInput)).toBeNull();
+    expect(abandonTrafficEscapeRun(run.runId, 12)).toBeNull();
     expect(mockSettleGame).toHaveBeenCalledTimes(1);
     expect(mockSettleGame).toHaveBeenCalledWith(settlementInput);
     expect(readTrafficEscapeRun(run.runId)?.status).toBe("abandoned");
@@ -133,17 +139,17 @@ describe("traffic escape run", () => {
 test("hard routes cover the pool before revisiting assisted clears", () => {
   mockStorage.clear();
   const seen = new Set();
-  for (let i=0;i<36;i++) {
-    const {payload} = createTrafficEscapeRun("hard",nextRouteIndex());
+  for (let i = 0; i < 36; i++) {
+    const { payload } = createTrafficEscapeRun("hard", nextRouteIndex());
     seen.add(payload.puzzle.id);
     payload.trafficState.moveCount = payload.puzzle.solutionMoves.length;
-    payload.hintCount = i===4 ? 1 : 0;
+    payload.hintCount = i === 4 ? 1 : 0;
     markRoute(payload);
     payload.hintCount = 1;
     markRoute(payload);
   }
   expect(seen.size).toBe(36);
-  expect(readRouteProgress().filter(n => n===2)).toHaveLength(35);
+  expect(readRouteProgress().filter((n) => n === 2)).toHaveLength(35);
   expect(nextRouteIndex()).toBe(4);
 });
 
@@ -169,23 +175,16 @@ describe("fixed campaign", () => {
         payload.trafficState,
       );
       updateTrafficEscapeRun(runId, { trafficState });
-      const result = {
-        score: 20,
-        awardedPoints: 0,
-        durationSeconds: 20,
-        moveCount: trafficState.moveCount,
-        hintCount: 0,
-        isNewBest: false,
-      };
-      const input = {
-        gameId: "traffic-escape" as const,
-        difficulty: payload.difficulty,
-        outcome: "completed" as const,
-        score: 20,
-        durationSeconds: 20,
-      };
-      expect(settleTrafficEscapeCompletion(runId, result, input)).not.toBeNull();
-      expect(settleTrafficEscapeCompletion(runId, result, input)).toBeNull();
+      const expected = n > 30 ? 50 : 34 + Math.min(6, trafficState.moveCount);
+      expect(settleTrafficEscapeCompletion(runId, 20)?.run.result?.score).toBe(expected);
+      expect(mockSettleGame).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          mode: "campaign:" + n,
+          score: expected,
+          rewardScore: n > 30 ? 40 : expected,
+        }),
+      );
+      expect(settleTrafficEscapeCompletion(runId, 20)).toBeNull();
     }
     expect(readCampaign()).toMatchObject({ cleared: 60, perfect: 60, current: 60 });
   });
@@ -234,23 +233,11 @@ test("random progression, replay and rewards stay separate from campaign records
     payload.trafficState,
   );
   updateTrafficEscapeRun(runId, { trafficState });
-  const result = {
-    score: 50,
-    durationSeconds: 40,
-    moveCount: trafficState.moveCount,
-    awardedPoints: 0,
-    isNewBest: true,
-    hintCount: 0,
-  };
-  const input = {
-    gameId: "traffic-escape" as const,
-    outcome: "completed" as const,
-    difficulty: "hard" as const,
-    score: 50,
-  };
-  expect(settleTrafficEscapeCompletion(runId, result, input)?.run.result?.awardedPoints).toBe(60);
-  expect(mockSettleGame).toHaveBeenLastCalledWith({ ...input, mode: "random", rewardScore: 40 });
-  expect(settleTrafficEscapeCompletion(runId, result, input)).toBeNull();
+  expect(settleTrafficEscapeCompletion(runId, 40)?.run.result?.awardedPoints).toBe(60);
+  expect(mockSettleGame).toHaveBeenLastCalledWith(
+    expect.objectContaining({ score: 50, mode: "random", rewardScore: 40, difficulty: "hard" }),
+  );
+  expect(settleTrafficEscapeCompletion(runId, 40)).toBeNull();
   const replay = createTrafficEscapeRun("hard", undefined, undefined, payload.puzzle);
   expect(replay.payload.puzzle).toEqual(payload.puzzle);
   expect(startRandom().payload.puzzle.id).not.toBe(payload.puzzle.id);
@@ -261,12 +248,7 @@ test("random progression, replay and rewards stay separate from campaign records
 test("interrupted campaigns identify the level without changing progress", () => {
   mockStorage.clear();
   const run = startLevel(1)!;
-  abandonTrafficEscapeRun(run.runId, {
-    gameId: "traffic-escape",
-    score: 0,
-    difficulty: "normal",
-    outcome: "interrupted",
-  });
+  abandonTrafficEscapeRun(run.runId, 5);
   expect(mockSettleGame).toHaveBeenLastCalledWith(
     expect.objectContaining({ mode: "campaign:1", rewardScore: 0 }),
   );
