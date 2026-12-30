@@ -25,12 +25,43 @@
     body:not(:has(.taro_page_show:not(.taro_page_shade):not([id^="/pages/index/index"]))) #return-home { display:none }
     #app .taro_page:not([id^="/pages/index/index"]) { top:36px; height:calc(100% - 36px); min-height:0 }
     #app .taro_page .pet-stage { height:calc(100vh - 36px) }
+    .tap, .tap body { overflow:hidden }
+    .tap body { background:#fff8ed }
+    .tap { --nav-height:calc(48px + env(safe-area-inset-top, 0px)); background:#fff8ed }
+    .tap #return-home, #tap-nav { display:none }
+    .tap #tap-nav:not([hidden]) {
+      position:fixed; z-index:100; top:env(safe-area-inset-top, 0px);
+      left:max(10px, calc(50% - 260px)); display:flex; align-items:center;
+      height:48px;
+    }
+    #tap-nav button {
+      background:white; color:#1c304e; border:1px solid #eadfce;
+      font:600 15px/1 sans-serif; height:44px; width:68px; padding:0;
+      border-radius:22px 0 0 22px; touch-action:manipulation;
+    }
+    #tap-nav #tap-home { border-radius:0 22px 22px 0; border-left:0 }
+    #tap-nav button:active { background:#d8edff }
+    .tap #app .taro_page:not([id^="/pages/index/index"]) {
+      top:var(--nav-height); height:calc(100% - var(--nav-height));
+    }
+    .tap #app .taro_page .pet-stage { height:calc(100vh - var(--nav-height)); height:calc(100dvh - var(--nav-height)) }
+    .tap #app .story-home { padding-top:env(safe-area-inset-top, 0px) }
+    .tap #app .story-home .top-actions { left:16px; right:auto; top:4px; gap:6px }
+    .tap #app .top-actions > taro-view-core { width:44px; height:44px }
+    .tap #app .story-home .top-bar { padding-top:24px }
+    @media (max-height:640px) {
+      .tap #app .traffic-play { gap:4px; padding-top:6px }
+      .tap #app .traffic-controls-label { margin-bottom:6px }
+    }
   </style>
   <title>曦曦的脑部锻炼</title>
   <script><%= htmlWebpackPlugin.options.script %></script>
 </head>
 <body>
   <a href="#/pages/index/index" id="return-home">‹ 首页</a>
+  <nav id="tap-nav" aria-label="游戏导航" hidden>
+    <button id="tap-back">‹ 返回</button><button id="tap-home">首页</button>
+  </nav>
   <div id="app"></div>
 </body>
 </html>

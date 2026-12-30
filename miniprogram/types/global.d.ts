@@ -35,3 +35,5 @@ declare namespace NodeJS {
   }
 }
 declare const __CUSTOM_PET_GENERATION_ENABLED__: boolean;
+
+declare const __TAPTAP__: boolean;
