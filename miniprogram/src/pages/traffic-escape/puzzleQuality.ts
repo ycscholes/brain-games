@@ -178,7 +178,7 @@ function isExactMoveLegal(
   return applyTrafficEscapeMove(puzzle, state, move).moved;
 }
 
-function getDependencyDepth(
+export function getDependencyDepth(
   puzzle: TrafficEscapePuzzle,
   solutionMoves: TrafficEscapeMove[],
 ) {
